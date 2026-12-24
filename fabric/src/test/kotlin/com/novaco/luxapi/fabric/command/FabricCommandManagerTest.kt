@@ -5,6 +5,7 @@ import com.novaco.luxapi.commons.command.CommandProcessor
 import com.novaco.luxapi.commons.command.annotation.Command
 import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.core.command.MinecraftCommandSender
+import com.novaco.luxapi.fabric.player.FabricLuxPlayer
 import net.minecraft.SharedConstants
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.Bootstrap
@@ -26,6 +27,22 @@ class DummyFabricCommand {
      * Fallback execution method required by CommandProcessor.
      */
     fun execute(sender: CommandSender) {
+    }
+}
+
+/**
+ * A command that needs a permission and remembers who ran it.
+ */
+@Command(name = "luxsecured", permission = "luxapi.test.secured")
+class SecuredFabricCommand {
+
+    var sender: CommandSender? = null
+
+    /**
+     * Remembers the sender.
+     */
+    fun execute(sender: CommandSender) {
+        this.sender = sender
     }
 }
 
@@ -101,6 +118,7 @@ class FabricCommandManagerTest {
         whenever(mockPlayer.scoreboardName).thenReturn("Admin")
         whenever(mockPlayer.uuid).thenReturn(UUID.randomUUID())
         whenever(mockPlayer.clientInformation()).thenReturn(mockClientInfo)
+        whenever(mockClientInfo.language()).thenReturn("en_us")
 
         dispatcher.execute("luxfabric give 100", mockSource)
 
@@ -134,5 +152,31 @@ class FabricCommandManagerTest {
         val senderCaptor = argumentCaptor<CommandSender>()
         verify(processorSpy).process(senderCaptor.capture(), any())
         assertTrue(senderCaptor.firstValue is MinecraftCommandSender)
+    }
+
+    /**
+     * Tests that a player command is hidden without permission and receives a FabricLuxPlayer.
+     */
+    @Test
+    fun `test players only see commands they may use`() {
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        val manager = FabricCommandManager()
+        val command = SecuredFabricCommand()
+        manager.setDispatcher(dispatcher)
+        manager.register(command)
+
+        val source = mock<CommandSourceStack>()
+        val player = mock<ServerPlayer>()
+        whenever(source.isPlayer).thenReturn(true)
+        whenever(source.playerOrException).thenReturn(player)
+        whenever(player.createCommandSourceStack()).thenReturn(source)
+
+        val root = dispatcher.root.getChild("luxsecured")
+        assertFalse(root.canUse(source))
+
+        whenever(source.hasPermission(4)).thenReturn(true)
+        assertTrue(root.canUse(source))
+        dispatcher.execute("luxsecured", source)
+        assertSame(player, (command.sender as FabricLuxPlayer).parent)
     }
 }

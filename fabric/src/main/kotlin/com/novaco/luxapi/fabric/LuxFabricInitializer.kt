@@ -8,13 +8,11 @@ import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.chat.placeholder.DefaultPlayerProvider
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.command.injector.InjectorRegistry
-import com.novaco.luxapi.commons.command.sender.CommandSender
-import com.novaco.luxapi.commons.command.tab.TabHandler
-import com.novaco.luxapi.commons.command.tab.TabRegistry
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.permission.PermissionChecker
 import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.core.command.ServerPlayerInjector
 import com.novaco.luxapi.core.server.LuxServerManager
 import com.novaco.luxapi.fabric.command.FabricCommandManager
 import com.novaco.luxapi.fabric.permission.FabricPermissionChecker
@@ -103,16 +101,7 @@ class LuxFabricInitializer : ModInitializer {
             playerManager = manager
             InjectorRegistry.registerPlayerInjector(manager, playerLookupService)
             InjectorRegistry.registerOfflinePlayerInjector(manager, playerLookupService)
-
-            InjectorRegistry.register<ServerPlayer> { _, args, index ->
-                if (args.size > index) server.playerList.getPlayerByName(args[index]) else null
-            }
-
-            TabRegistry.register(ServerPlayer::class.java, object : TabHandler {
-                override fun getSuggestions(sender: CommandSender, args: Array<String>): List<String> {
-                    return server.playerList.players.map { it.scoreboardName }
-                }
-            })
+            InjectorRegistry.register(ServerPlayerInjector(server))
 
             logger.info("LuxAPI Player Injector (Fabric) registered successfully!")
         }
