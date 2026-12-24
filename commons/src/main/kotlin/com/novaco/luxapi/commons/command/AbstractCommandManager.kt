@@ -15,10 +15,20 @@ abstract class AbstractCommandManager : CommandManager {
     /**
      * Registers a command instance by wrapping it in a CommandProcessor.
      *
-     * @param commandInstance An object annotated with @LuxCommand.
+     * @param commandInstance An object annotated with [Command].
      */
-    override fun register(commandInstance: Any) {
-        val processor = CommandProcessor(commandInstance)
+    override fun register(commandInstance: Any) = register(commandInstance, *emptyArray())
+
+    /**
+     * Registers a command whose sub-commands are spread over several classes.
+     *
+     * @param command An object annotated with [Command].
+     * @param groups Objects whose class is annotated with
+     * [com.novaco.luxapi.commons.command.annotation.SubCommand]. The name and permission of that
+     * annotation apply to every sub-command in the class.
+     */
+    fun register(command: Any, vararg groups: Any) {
+        val processor = CommandProcessor(command, groups.asList())
         val annotation = processor.commandInfo
 
         registeredCommands[annotation.name.lowercase()] = processor

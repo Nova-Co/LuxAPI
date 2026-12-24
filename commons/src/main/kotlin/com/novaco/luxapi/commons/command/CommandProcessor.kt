@@ -1,255 +1,224 @@
 package com.novaco.luxapi.commons.command
 
+import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.command.annotation.Command
-import com.novaco.luxapi.commons.command.annotation.SubCommand
-import com.novaco.luxapi.commons.command.annotation.TabComplete
 import com.novaco.luxapi.commons.command.exception.CommandParseException
-import com.novaco.luxapi.commons.command.injector.CompletingInjector
-import com.novaco.luxapi.commons.command.injector.InjectorRegistry
 import com.novaco.luxapi.commons.command.sender.CommandSender
-import com.novaco.luxapi.commons.command.tab.TabHandler
-import com.novaco.luxapi.commons.command.tab.TabRegistry
 import com.novaco.luxapi.commons.permission.LuxPermissions
-import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.reflection.DirectInvoker
 import org.slf4j.LoggerFactory
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The reflection-based execution engine that discovers, parses, and invokes command methods.
- * Automatically handles string argument injection and permission validation.
+ * Runs the methods of one annotated command class: finds the method for the typed words, checks
+ * permissions, converts the arguments and reports mistakes to the sender.
  *
- * @param commandInstance The object instance annotated with @Command.
+ * @param commandInstance The object whose class has [Command].
+ * @param groups Objects whose class has [com.novaco.luxapi.commons.command.annotation.SubCommand],
+ * each adding its sub-commands to this command.
  */
-class CommandProcessor(private val commandInstance: Any) {
+class CommandProcessor @JvmOverloads constructor(
+    private val commandInstance: Any,
+    groups: List<Any> = emptyList()
+) {
 
     private companion object {
         val logger = LoggerFactory.getLogger(CommandProcessor::class.java)
     }
 
-    val subCommands = mutableMapOf<String, Method>()
-
-    /**
-     * One shared instance per @TabComplete handler class, reused across every
-     * tab-completion request instead of reflecting a new instance per keystroke.
-     * Safe because [TabHandler] implementations are required to be stateless.
-     */
-    private val tabHandlerCache = ConcurrentHashMap<Class<out TabHandler>, TabHandler>()
-
     val commandInfo: Command = commandInstance.javaClass.getAnnotation(Command::class.java)
         ?: throw IllegalArgumentException("Class ${commandInstance.javaClass.simpleName} is missing the @Command annotation.")
 
-    private val mainExecuteMethods: List<Method> = findMainExecuteMethods()
+    private val tree = CommandTree(commandInstance, groups)
+
+    /**
+     * The sub-command methods by their full path, e.g. `"npc edit"`. Aliases have their own entries.
+     * Changing this map has no effect on the command.
+     */
+    val subCommands: MutableMap<String, Method> = tree.methods.toMutableMap()
 
     init {
         LuxPermissions.declare(commandInfo.permission)
-        commandInstance.javaClass.declaredMethods.forEach { method ->
-            method.getAnnotation(SubCommand::class.java)?.let { subAnnotation ->
-                subCommands[subAnnotation.name.lowercase()] = method
-                subAnnotation.aliases.forEach { alias ->
-                    subCommands[alias.lowercase()] = method
-                }
-                LuxPermissions.declare(subAnnotation.permission)
-            }
-        }
+        tree.endpoints.flatMap { it.permissions }.distinct().forEach { LuxPermissions.declare(it) }
     }
 
     /**
-     * Processes a raw command request and routes it to the appropriate method.
+     * Tells whether the sender may run at least one part of this command. Platforms use it to hide
+     * the command from everyone else.
      *
-     * @param sender The entity dispatching the command.
-     * @param args The raw string arguments.
+     * @param sender The sender to check.
+     */
+    fun canUse(sender: CommandSender): Boolean =
+        hasCommandPermission(sender) && tree.endpoints.any { it.isAllowed(sender) }
+
+    /**
+     * Runs the method that matches the typed words.
+     *
+     * @param sender The sender who typed the command.
+     * @param args The words after the command name.
      */
     fun process(sender: CommandSender, args: Array<String>) {
         try {
-            if (commandInfo.permission.isNotEmpty() && !sender.hasPermission(commandInfo.permission)) {
-                throw CommandParseException("§cYou do not have permission to execute this command.")
+            if (!hasCommandPermission(sender)) {
+                throw CommandParseException(
+                    CommandMessages.get(sender, "no_permission", "§cYou do not have permission to execute this command.")
+                )
             }
-
-            if (args.isNotEmpty() && subCommands.containsKey(args[0].lowercase())) {
-                val subMethod = subCommands[args[0].lowercase()]!!
-                val subAnnotation = subMethod.getAnnotation(SubCommand::class.java)!!
-
-                if (subAnnotation.permission.isNotEmpty() && !sender.hasPermission(subAnnotation.permission)) {
-                    throw CommandParseException("§cYou do not have permission for this sub-command.")
-                }
-
-                val remainingArgs = args.drop(1).toTypedArray()
-                val methodArgs = buildArgumentsForMethod(subMethod, sender, remainingArgs)
-                DirectInvoker.invoke(subMethod, commandInstance, methodArgs)
-                return
-            }
-
-            val targetMainMethod = mainExecuteMethods.firstOrNull { it.parameterCount - 1 == args.size }
-                ?: mainExecuteMethods.first()
-
-            val mainArgs = buildArgumentsForMethod(targetMainMethod, sender, args)
-            DirectInvoker.invoke(targetMainMethod, commandInstance, mainArgs)
-
-        } catch (e: InvocationTargetException) {
-            val cause = e.cause
-            if (cause is CommandParseException) {
-                sender.sendMessage(cause.errorMessage)
-            } else {
-                logger.error("Unhandled exception while executing command '{}'", commandInfo.name, cause)
-                sender.sendMessage("§cAn internal error occurred while executing this command.")
-            }
+            dispatch(sender, tree.match(args.asList()))
         } catch (e: CommandParseException) {
             sender.sendMessage(e.errorMessage)
-        } catch (e: IllegalAccessException) {
+        } catch (e: Exception) {
             logger.error("Unexpected exception while executing command '{}'", commandInfo.name, e)
-            sender.sendMessage("§cAn unexpected error occurred.")
-        } catch (e: IllegalStateException) {
-            logger.error("Unexpected exception while executing command '{}'", commandInfo.name, e)
-            sender.sendMessage("§cAn unexpected error occurred.")
-        } catch (e: IllegalArgumentException) {
-            logger.error("Unexpected exception while executing command '{}'", commandInfo.name, e)
-            sender.sendMessage("§cAn unexpected error occurred.")
+            sender.sendMessage(CommandMessages.get(sender, "unexpected_error", "§cAn unexpected error occurred."))
         }
     }
 
     /**
-     * Dynamically compiles the argument array required to invoke the target method.
+     * Suggests completions for the last word of [args], leaving out sub-commands the sender may not
+     * use. Platforms still have to filter the result by what is typed, e.g. with
+     * [com.novaco.luxapi.commons.command.tab.TabUtils.filter].
      *
-     * @param method The target execution method.
-     * @param sender The original command dispatcher.
-     * @param args The raw command arguments.
-     * @return An array of injected objects ready for reflective invocation.
-     */
-    private fun buildArgumentsForMethod(method: Method, sender: CommandSender, args: Array<String>): Array<Any?> {
-        val parameters = method.parameterTypes
-        val result = arrayOfNulls<Any>(parameters.size)
-
-        if (parameters.isEmpty()) {
-            throw IllegalStateException("Method ${method.name} must have at least one parameter (CommandSender or LuxPlayer).")
-        }
-
-        val senderParamType = parameters[0]
-        if (senderParamType == LuxPlayer::class.java && sender !is LuxPlayer) {
-            throw CommandParseException("§cThis command can only be executed by a player.")
-        }
-        if (!CommandSender::class.java.isAssignableFrom(senderParamType)) {
-            throw IllegalStateException("The first parameter of ${method.name} must be a CommandSender or LuxPlayer.")
-        }
-        result[0] = sender
-
-        var argIndex = 0
-        for (i in 1 until parameters.size) {
-            val paramType = wrapPrimitive(parameters[i])
-            val injector = InjectorRegistry.getInjector(paramType as Class<Any>)
-                ?: throw IllegalStateException("No ArgumentInjector found for type: ${paramType.simpleName}")
-            result[i] = injector.instantiate(sender, args, argIndex)
-            argIndex++
-        }
-
-        return result
-    }
-
-    /**
-     * Evaluates and returns all valid main execution methods available in the command class.
-     *
-     * @return A list of methods sorted by parameter capacity in descending order.
-     */
-    private fun findMainExecuteMethods(): List<Method> {
-        val methods = commandInstance.javaClass.declaredMethods.filter {
-            java.lang.reflect.Modifier.isPublic(it.modifiers) &&
-                    !it.isSynthetic &&
-                    it.parameterCount >= 1 &&
-                    CommandSender::class.java.isAssignableFrom(it.parameterTypes[0]) &&
-                    !it.isAnnotationPresent(SubCommand::class.java)
-        }
-        if (methods.isEmpty()) {
-            throw IllegalArgumentException("No valid main execute method found in ${commandInstance.javaClass.simpleName}.")
-        }
-        return methods.sortedByDescending { it.parameterCount }
-    }
-
-    /**
-     * Contextually generates a list of tab completion suggestions for the provided input state.
-     *
-     * @param sender The entity requesting auto-completion.
-     * @param args The current string array captured from the client.
-     * @return A list of relevant suggestion strings.
+     * @param sender The sender who is typing.
+     * @param args The words typed so far. The last one may be empty.
+     * @return Texts that can replace the last word.
      */
     fun getSuggestions(sender: CommandSender, args: Array<String>): List<String> {
-        val currentInput = args.lastOrNull()?.lowercase() ?: ""
+        return try {
+            if (hasCommandPermission(sender)) suggest(sender, args.asList().ifEmpty { listOf("") }) else emptyList()
+        } catch (e: Exception) {
+            logger.error("Failed to suggest completions for command '{}'", commandInfo.name, e)
+            emptyList()
+        }
+    }
 
-        if (args.size <= 1) {
-            val suggestions = mutableListOf<String>()
-            suggestions.addAll(subCommands.keys.filter { it.startsWith(currentInput) })
-            mainExecuteMethods.forEach { method ->
-                suggestions.addAll(getParameterSuggestions(method, sender, args))
+    private fun suggest(sender: CommandSender, words: List<String>): List<String> {
+        val match = tree.match(words.dropLast(1))
+        val names = if (match.rest.isEmpty()) {
+            match.node.children.filterValues { it.allowed(sender).isNotEmpty() }.keys
+                .filter { it.startsWith(words.last(), ignoreCase = true) }
+        } else {
+            emptyList()
+        }
+        val values = match.node.endpoints
+            .filter { it.isAllowed(sender) }
+            .flatMap { it.suggest(sender, match.rest + words.last()) }
+        return (names + values).distinct()
+    }
+
+    private fun hasCommandPermission(sender: CommandSender): Boolean =
+        commandInfo.permission.isEmpty() || sender.hasPermission(commandInfo.permission)
+
+    private fun dispatch(sender: CommandSender, match: CommandTree.Match) {
+        val node = match.node
+        if (node.endpoints.isEmpty()) return listSubCommands(sender, match)
+
+        val allowed = node.endpoints.filter { it.isAllowed(sender) }
+        if (allowed.isEmpty()) throw noSubCommandPermission(sender)
+
+        val endpoint = choose(allowed, match.rest)
+        when {
+            endpoint != null -> run(sender, endpoint, match.rest)
+            node.children.isNotEmpty() && allowed.all { it.parameterCount == 0 } -> listSubCommands(sender, match)
+            else -> {
+                sender.sendMessage(CommandMessages.get(sender, "too_many_arguments", "§cError: Too many arguments."))
+                allowed.forEach { sendUsage(sender, it) }
             }
-            return suggestions.distinct()
         }
-
-        if (subCommands.containsKey(args[0].lowercase())) {
-            val subMethod = subCommands[args[0].lowercase()]!!
-            return getParameterSuggestions(subMethod, sender, args.drop(1).toTypedArray())
-        }
-
-        val targetMainMethod = mainExecuteMethods.firstOrNull { it.parameterCount - 1 >= args.size }
-            ?: mainExecuteMethods.first()
-        return getParameterSuggestions(targetMainMethod, sender, args)
     }
 
     /**
-     * Retrieves contextual parameter suggestions utilizing the TabRegistry or explicit annotations.
-     *
-     * @param method The target execution method containing the parameters.
-     * @param sender The entity requesting auto-completion.
-     * @param args The current raw arguments.
-     * @return A list of relevant suggestion strings.
+     * Picks the overload for the number of typed arguments: an exact match first, then one whose
+     * defaults cover the rest, then the closest one that needs more.
      */
-    private fun getParameterSuggestions(method: Method, sender: CommandSender, args: Array<String>): List<String> {
-        val paramIndex = args.size
-        val parameters = method.parameterTypes
+    private fun choose(endpoints: List<CommandEndpoint>, words: List<String>): CommandEndpoint? {
+        return endpoints.firstOrNull { it.count(words) == it.parameterCount }
+            ?: endpoints.lastOrNull { it.accepts(it.count(words)) }
+            ?: endpoints.lastOrNull { it.count(words) <= it.parameterCount }
+    }
 
-        if (paramIndex >= parameters.size) return emptyList()
+    private fun run(sender: CommandSender, endpoint: CommandEndpoint, words: List<String>) {
+        endpoint.checkSender(sender)
+        val values = try {
+            endpoint.bind(sender, words)
+        } catch (e: CommandParseException) {
+            sender.sendMessage(e.errorMessage)
+            sendUsage(sender, endpoint)
+            return
+        }
+        if (!endpoint.async) return invoke(sender, endpoint, values) { it() }
 
-        val paramAnnotations = method.parameterAnnotations[paramIndex]
-        paramAnnotations.filterIsInstance<TabComplete>().firstOrNull()?.let { tabAnnotation ->
-            try {
-                val handlerClass = tabAnnotation.value.java
-                val handler = tabHandlerCache.computeIfAbsent(handlerClass) {
-                    it.getDeclaredConstructor().newInstance()
+        val scheduler = LuxAPI.getScheduler()
+        scheduler.runAsync {
+            invoke(sender, endpoint, values) { report -> scheduler.run { report() } }
+        }
+    }
+
+    /**
+     * Calls the method. Problems are sent to the sender from inside [report], which decides the
+     * thread.
+     */
+    private fun invoke(
+        sender: CommandSender,
+        endpoint: CommandEndpoint,
+        values: Array<Any?>,
+        report: (() -> Unit) -> Unit
+    ) {
+        try {
+            DirectInvoker.invoke(endpoint.method, endpoint.target, values)
+        } catch (e: InvocationTargetException) {
+            val cause = e.cause
+            val rejected = endpoint.rejectedNull(sender, cause, values)
+            when {
+                cause is CommandParseException -> report { sender.sendMessage(cause.errorMessage) }
+                rejected != null -> report {
+                    sender.sendMessage(rejected)
+                    sendUsage(sender, endpoint)
                 }
-                return handler.getSuggestions(sender, args)
-            } catch (e: Exception) {
-                logger.error("Failed to resolve TabHandler '{}'", tabAnnotation.value.simpleName, e)
-                return emptyList()
+                else -> {
+                    logger.error("Unhandled exception while executing command '{}'", commandInfo.name, cause)
+                    report {
+                        sender.sendMessage(
+                            CommandMessages.get(sender, "internal_error", "§cAn internal error occurred while executing this command.")
+                        )
+                    }
+                }
             }
         }
-
-        val targetParam = wrapPrimitive(parameters[paramIndex])
-        TabRegistry.getHandler(targetParam)?.let { handler ->
-            return handler.getSuggestions(sender, args)
-        }
-
-        // Fallback: an injector that also knows how to complete its own type gets used
-        // here, so command authors don't have to write a dedicated TabHandler for it.
-        (InjectorRegistry.getInjector(targetParam) as? CompletingInjector<*>)?.let { injector ->
-            return injector.getSuggestions(sender, args, args.size - 1)
-        }
-
-        return emptyList()
     }
 
-    /**
-     * Normalizes primitive class structures to their generic object wrappers.
-     *
-     * @param clazz The raw class structure.
-     * @return The normalized class object.
-     */
-    private fun wrapPrimitive(clazz: Class<*>): Class<*> {
-        return when (clazz) {
-            Int::class.javaPrimitiveType -> Int::class.javaObjectType
-            Boolean::class.javaPrimitiveType -> Boolean::class.javaObjectType
-            Double::class.javaPrimitiveType -> Double::class.javaObjectType
-            Float::class.javaPrimitiveType -> Float::class.javaObjectType
-            else -> clazz
+    private fun listSubCommands(sender: CommandSender, match: CommandTree.Match) {
+        val available = match.node.allowed(sender).filter { it.path.isNotEmpty() }
+        if (available.isEmpty()) throw noSubCommandPermission(sender)
+
+        match.rest.firstOrNull()?.let {
+            sender.sendMessage(
+                CommandMessages.get(sender, "unknown_subcommand", "§cUnknown sub-command '{input}'.", mapOf("input" to it))
+            )
+        }
+        sender.sendMessage(CommandMessages.get(sender, "subcommands", "§7Available sub-commands:"))
+        available.sortedBy { it.path.joinToString(" ") }.forEach { endpoint ->
+            val usage = endpoint.usage(commandInfo.name)
+            sender.sendMessage(
+                if (endpoint.description.isEmpty()) {
+                    CommandMessages.get(sender, "subcommand", "§e{usage}", mapOf("usage" to usage))
+                } else {
+                    CommandMessages.get(
+                        sender, "subcommand_described", "§e{usage} §7- {description}",
+                        mapOf("usage" to usage, "description" to endpoint.description)
+                    )
+                }
+            )
         }
     }
+
+    private fun sendUsage(sender: CommandSender, endpoint: CommandEndpoint) {
+        sender.sendMessage(
+            CommandMessages.get(sender, "usage", "§7Usage: {usage}", mapOf("usage" to endpoint.usage(commandInfo.name)))
+        )
+    }
+
+    private fun noSubCommandPermission(sender: CommandSender) = CommandParseException(
+        CommandMessages.get(sender, "no_subcommand_permission", "§cYou do not have permission for this sub-command.")
+    )
 }

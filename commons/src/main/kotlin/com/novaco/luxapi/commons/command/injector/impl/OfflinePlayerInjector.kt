@@ -1,8 +1,10 @@
 package com.novaco.luxapi.commons.command.injector.impl
 
+import com.novaco.luxapi.commons.command.CommandMessages
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.CompletingInjector
 import com.novaco.luxapi.commons.command.sender.CommandSender
+import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.OfflinePlayer
 import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
@@ -11,6 +13,7 @@ import com.novaco.luxapi.commons.player.PlayerManager
  * An [ArgumentInjector] that resolves a player's name into an [OfflinePlayer], succeeding
  * whether or not the target is currently online. Prefer [PlayerInjector] when the command
  * only makes sense for an online player (e.g. it needs to send them a message directly).
+ * `@s` means the player who typed the command.
  * Also a [CompletingInjector]; suggestions only cover currently-online players since
  * [lookupService] has no enumeration, so an offline target still resolves on submit even
  * though tab-complete won't surface it.
@@ -28,7 +31,12 @@ class OfflinePlayerInjector(
 
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): OfflinePlayer {
         val targetName = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Please specify a player name.")
+            ?: throw PlayerMessages.missing(sender)
+
+        if (targetName == PlayerMessages.SELF) {
+            val self = sender as? LuxPlayer ?: throw PlayerMessages.notAPlayer(sender)
+            return OfflinePlayer(self.uniqueId, self.name)
+        }
 
         playerManager.getPlayer(targetName)?.let { online ->
             lookupService.record(online.uniqueId, online.name)
@@ -36,7 +44,12 @@ class OfflinePlayerInjector(
         }
 
         val uuid = lookupService.resolveUuid(targetName)
-            ?: throw CommandParseException("§cError: '$targetName' has never joined this server.")
+            ?: throw CommandParseException(
+                CommandMessages.get(
+                    sender, "player_never_joined", "§cError: '{player}' has never joined this server.",
+                    mapOf("player" to targetName)
+                )
+            )
 
         return OfflinePlayer(uuid, lookupService.resolveName(uuid) ?: targetName)
     }

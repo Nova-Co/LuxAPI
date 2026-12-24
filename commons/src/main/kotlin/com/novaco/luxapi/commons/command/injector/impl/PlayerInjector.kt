@@ -27,7 +27,8 @@ class PlayerInjector(
     override val convertedClass: Class<LuxPlayer> = LuxPlayer::class.java
 
     /**
-     * Instantiates a [LuxPlayer] from the command arguments by looking up their name.
+     * Instantiates a [LuxPlayer] from the command arguments by looking up their name. `@s` means the
+     * player who typed the command.
      *
      * @param sender The entity that executed the command.
      * @param args The array of string arguments from the command.
@@ -37,10 +38,13 @@ class PlayerInjector(
      */
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): LuxPlayer {
         val targetName = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Please specify a player name.")
+            ?: throw PlayerMessages.missing(sender)
 
-        val resolved = playerManager.getPlayer(targetName)
-            ?: throw CommandParseException("§cError: Could not find player '$targetName'. They might be offline.")
+        val resolved = if (targetName == PlayerMessages.SELF) {
+            sender as? LuxPlayer ?: throw PlayerMessages.notAPlayer(sender)
+        } else {
+            playerManager.getPlayer(targetName) ?: throw PlayerMessages.notFound(sender, targetName)
+        }
 
         lookupService?.record(resolved.uniqueId, resolved.name)
         return resolved

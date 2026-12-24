@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.command.injector.impl
 
+import com.novaco.luxapi.commons.command.CommandMessages
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.ArgumentInjector
 import com.novaco.luxapi.commons.command.sender.CommandSender
@@ -25,9 +26,13 @@ class IntegerInjector : ArgumentInjector<Int> {
      */
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): Int {
         val arg = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Missing integer argument at position ${index + 1}.")
+            ?: throw CommandParseException(
+                CommandMessages.get(sender, "missing_number", "§cError: Please specify a number.")
+            )
 
         return arg.toIntOrNull()
-            ?: throw CommandParseException("§cError: '$arg' is not a valid number!")
+            ?: throw CommandParseException(
+                CommandMessages.get(sender, "invalid_number", "§cError: '{value}' is not a valid number!", mapOf("value" to arg))
+            )
     }
 }

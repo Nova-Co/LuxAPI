@@ -8,7 +8,8 @@ object TabUtils {
 
     /**
      * Filters a list of raw suggestions based on the last argument typed by the sender.
-     * Automatically handles case-insensitive partial matching.
+     * Automatically handles case-insensitive partial matching. A suggestion in quotes also matches
+     * when the sender has not typed the opening quote yet.
      *
      * @param suggestions The complete list of possible completions.
      * @param args The current command arguments array.
@@ -21,6 +22,6 @@ object TabUtils {
 
         val lastInput = args.last().lowercase()
 
-        return suggestions.filter { it.lowercase().startsWith(lastInput) }
+        return suggestions.filter { it.lowercase().startsWith(lastInput) || it.lowercase().startsWith("\"$lastInput") }
     }
 }

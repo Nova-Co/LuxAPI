@@ -1,6 +1,8 @@
 package com.novaco.luxapi.commons.command.injector
 
+import com.novaco.luxapi.commons.command.injector.impl.ChoiceInjector
 import com.novaco.luxapi.commons.command.injector.impl.IntegerInjector
+import com.novaco.luxapi.commons.command.injector.impl.NumberInjector
 import com.novaco.luxapi.commons.command.injector.impl.OfflinePlayerInjector
 import com.novaco.luxapi.commons.command.injector.impl.PlayerInjector
 import com.novaco.luxapi.commons.command.injector.impl.StringInjector
@@ -21,6 +23,10 @@ object InjectorRegistry {
     init {
         register(IntegerInjector())
         register(StringInjector())
+        register(NumberInjector(Long::class.javaObjectType) { it.toLongOrNull() })
+        register(NumberInjector(Double::class.javaObjectType) { text -> text.toBigDecimalOrNull()?.toDouble()?.takeIf { it.isFinite() } })
+        register(NumberInjector(Float::class.javaObjectType) { text -> text.toBigDecimalOrNull()?.toFloat()?.takeIf { it.isFinite() } })
+        register(ChoiceInjector(Boolean::class.javaObjectType, mapOf("true" to true, "false" to false)))
     }
 
     /**
@@ -29,7 +35,7 @@ object InjectorRegistry {
      * @param injector The ArgumentInjector implementation to register.
      */
     fun <T : Any> register(injector: ArgumentInjector<T>) {
-        injectors[injector.convertedClass] = injector
+        injectors[injector.convertedClass.kotlin.javaObjectType] = injector
     }
 
     /**
@@ -47,15 +53,22 @@ object InjectorRegistry {
     }
 
     /**
-     * Retrieves an appropriate injector for the specified class type.
+     * Retrieves an appropriate injector for the specified class type. Enums need no registration:
+     * unless one was registered, they are read by constant name, ignoring upper and lower case.
      *
      * @param clazz The target class to evaluate.
      * @return The registered ArgumentInjector, or null if unsupported.
      */
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> getInjector(clazz: Class<T>): ArgumentInjector<T>? {
-        return injectors[clazz] as? ArgumentInjector<T>
+        val type = clazz.kotlin.javaObjectType
+        val injector = injectors[type]
+            ?: if (type.isEnum) injectors.computeIfAbsent(type) { enumInjector(type) } else null
+        return injector as? ArgumentInjector<T>
     }
+
+    private fun <T : Any> enumInjector(type: Class<T>): ArgumentInjector<T> =
+        ChoiceInjector(type, type.enumConstants.associateBy { (it as Enum<*>).name.lowercase() })
 
     /**
      * Registers the platform-dependent PlayerInjector.
