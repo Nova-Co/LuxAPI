@@ -25,6 +25,9 @@ import org.bukkit.plugin.Plugin
  */
 class BukkitEventBridge(private val plugin: Plugin, private val playerManager: BukkitPlayerManager) : Listener {
 
+    @Volatile
+    private var stopped = false
+
     /**
      * Registers this bridge with the Bukkit plugin manager.
      */
@@ -40,6 +43,7 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: BukkitPlayerQuitEvent) {
+        if (stopped) return
         val luxPlayer = playerManager.getPlayer(event.player.uniqueId)
         if (luxPlayer != null) {
             EventBus.fire(PlayerQuitEvent(luxPlayer))
@@ -48,11 +52,19 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
     }
 
     /**
-     * Announces the stop while the owning plugin is still enabled, before players are removed.
+     * Sends the quit event for everyone still online, then the stop event, while the owning plugin
+     * is still enabled. Bukkit removes players only after plugins are disabled, so their own quit
+     * events would come too late.
      */
     @EventHandler
     fun onDisable(event: PluginDisableEvent) {
-        if (event.plugin == plugin) EventBus.fire(ServerStopEvent())
+        if (event.plugin != plugin || stopped) return
+        stopped = true
+        playerManager.getOnlinePlayers().forEach { player ->
+            EventBus.fire(PlayerQuitEvent(player))
+            playerManager.logout(player.uniqueId)
+        }
+        EventBus.fire(ServerStopEvent())
     }
 
     @EventHandler
