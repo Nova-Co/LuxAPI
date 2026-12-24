@@ -2,6 +2,8 @@ package com.novaco.luxapi.database.service.impl
 
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.database.config.DatabaseConfig
+import com.novaco.luxapi.database.dialect.DatabaseDialect
+import com.novaco.luxapi.database.dialect.DatabaseDialects
 import com.novaco.luxapi.database.service.DatabaseService
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -12,64 +14,50 @@ import java.util.concurrent.CompletableFuture
 
 /**
  * The HikariCP implementation of the DatabaseService.
- * Automatically routes and pools connections for both SQLite and MySQL/MariaDB environments.
+ * Connects as the [DatabaseDialect] named by [DatabaseConfig.type] says.
+ *
+ * @throws IllegalArgumentException If no dialect is registered for the type.
+ * @throws IllegalStateException If the JDBC driver is missing.
  */
 class HikariDatabaseProvider(
-    private val config: DatabaseConfig,
-    private val dataFolder: File
+    config: DatabaseConfig,
+    dataFolder: File
 ) : DatabaseService {
 
     private val logger = LoggerFactory.getLogger(HikariDatabaseProvider::class.java)
     private val dataSource: HikariDataSource
 
+    /**
+     * The kind of database this connects to.
+     */
+    internal val dialect: DatabaseDialect = requireNotNull(DatabaseDialects.find(config.type)) {
+        "Unknown database type '${config.type}'. Supported types: ${DatabaseDialects.types().joinToString()}"
+    }
+
     init {
+        if (dialect.isLocalFile) dataFolder.mkdirs()
+
         val hikariConfig = HikariConfig()
-
-        if (config.type.equals("SQLITE", ignoreCase = true)) {
-            setupSQLite(hikariConfig)
-        } else {
-            setupMySQL(hikariConfig)
+        try {
+            hikariConfig.driverClassName = dialect.driver
+        } catch (e: RuntimeException) {
+            throw IllegalStateException(
+                "The driver for ${dialect.type} is missing. Add the dependency ${dialect.dependency} to your mod", e
+            )
         }
-
+        hikariConfig.jdbcUrl = dialect.url(config, dataFolder)
+        if (!dialect.isLocalFile) {
+            hikariConfig.username = config.username
+            hikariConfig.password = config.password
+        }
+        dialect.driverProperties.forEach(hikariConfig::addDataSourceProperty)
+        hikariConfig.maximumPoolSize = dialect.poolSize
+        hikariConfig.minimumIdle = minOf(MINIMUM_IDLE, dialect.poolSize)
         hikariConfig.connectionTimeout = 10000
         hikariConfig.leakDetectionThreshold = 5000
         hikariConfig.poolName = "LuxAPI-DbPool"
 
         this.dataSource = HikariDataSource(hikariConfig)
-    }
-
-    /**
-     * Configures the Hikari pool specifically for local SQLite files.
-     */
-    private fun setupSQLite(hikariConfig: HikariConfig) {
-        if (!dataFolder.exists()) dataFolder.mkdirs()
-        val dbFile = File(dataFolder, "${config.databaseName}.db")
-
-        hikariConfig.jdbcUrl = "jdbc:sqlite:${dbFile.absolutePath}"
-        hikariConfig.driverClassName = "org.sqlite.JDBC"
-
-        hikariConfig.maximumPoolSize = 1
-        hikariConfig.connectionTestQuery = "SELECT 1"
-    }
-
-    /**
-     * Configures the Hikari pool for remote MySQL or MariaDB servers.
-     */
-    private fun setupMySQL(hikariConfig: HikariConfig) {
-        val protocol = if (config.type.equals("MARIADB", ignoreCase = true)) "mariadb" else "mysql"
-
-        hikariConfig.jdbcUrl = "jdbc:$protocol://${config.host}:${config.port}/${config.databaseName}?useSSL=false&autoReconnect=true"
-        hikariConfig.username = config.username
-        hikariConfig.password = config.password
-
-        hikariConfig.driverClassName = if (protocol == "mariadb") "org.mariadb.jdbc.Driver" else "com.mysql.cj.jdbc.Driver"
-
-        hikariConfig.maximumPoolSize = 10
-        hikariConfig.minimumIdle = 2
-
-        hikariConfig.addDataSourceProperty("cachePrepStmts", "true")
-        hikariConfig.addDataSourceProperty("prepStmtCacheSize", "250")
-        hikariConfig.addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
     }
 
     /**
@@ -112,5 +100,9 @@ class HikariDatabaseProvider(
         if (!dataSource.isClosed) {
             dataSource.close()
         }
+    }
+
+    private companion object {
+        const val MINIMUM_IDLE = 2
     }
 }

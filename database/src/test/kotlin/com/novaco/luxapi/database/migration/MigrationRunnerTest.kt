@@ -12,16 +12,18 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.sql.SQLException
 
-class MigrationRunnerTest {
+open class MigrationRunnerTest {
 
-    private lateinit var service: DatabaseService
+    protected open val databaseType = "SQLITE"
+
+    protected lateinit var service: DatabaseService
 
     @BeforeEach
     fun setUp(@TempDir tempDir: File) {
         MigrationRunner.reset()
 
         val config = DatabaseConfig().apply {
-            type = "SQLITE"
+            type = databaseType
             databaseName = "migration_runner_test"
         }
         service = HikariDatabaseProvider(config, tempDir)
@@ -75,7 +77,7 @@ class MigrationRunnerTest {
     }
 
     @Test
-    fun `test failed migration rolls back and aborts`() {
+    open fun `test failed migration rolls back and aborts`() {
         MigrationRunner.register(
             "economy",
             Migration(1, "broken") { conn ->
@@ -97,5 +99,36 @@ class MigrationRunnerTest {
                 assertEquals(0, resultSet.getInt(1), "Table creation must be rolled back on migration failure.")
             }
         }
+    }
+}
+
+/**
+ * Runs the migration tests on an H2 file.
+ */
+class MigrationRunnerH2Test : MigrationRunnerTest() {
+    override val databaseType = "H2"
+
+    /**
+     * H2 keeps tables created by a failed migration, as MySQL does, but undoes changed rows.
+     */
+    @Test
+    override fun `test failed migration rolls back and aborts`() {
+        MigrationRunner.register(
+            "economy",
+            Migration(1, "table") { conn -> conn.createStatement().use { it.execute("CREATE TABLE t (id INTEGER)") } },
+            Migration(2, "broken") { conn ->
+                conn.createStatement().use { it.execute("INSERT INTO t VALUES (1)") }
+                throw SQLException("simulated failure")
+            }
+        )
+
+        assertThrows(SQLException::class.java) { MigrationRunner.applyPending(service) }
+
+        assertEquals(0, count("t"))
+        assertEquals(1, count("schema_migrations"))
+    }
+
+    private fun count(table: String): Int = service.getConnection().use { connection ->
+        connection.createStatement().executeQuery("SELECT COUNT(*) FROM $table").use { it.next(); it.getInt(1) }
     }
 }
