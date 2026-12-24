@@ -6,9 +6,11 @@ import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.service.ServiceManager
 import com.novaco.luxapi.database.attribute.AttributeManager
 import com.novaco.luxapi.database.config.DatabaseConfig
+import com.novaco.luxapi.database.config.RedisConfig
 import com.novaco.luxapi.database.migration.MigrationRunner
 import com.novaco.luxapi.database.service.DatabaseService
 import com.novaco.luxapi.database.service.impl.HikariDatabaseProvider
+import com.novaco.luxapi.database.store.RedisDataStore
 import com.novaco.luxapi.database.store.SqlDataStore
 import org.slf4j.LoggerFactory
 import java.io.File
@@ -20,15 +22,17 @@ object LuxDatabase {
 
     private val logger = LoggerFactory.getLogger(LuxDatabase::class.java)
     private var ownService: DatabaseService? = null
+    private var ownRedis: RedisDataStore? = null
 
     /**
      * Connects to the database and starts the module. Call this once during startup.
      *
      * @param config The connection settings. The defaults use a local SQLite file, no setup needed.
-     * @param dataFolder The folder for the SQLite file. Created if missing.
+     * @param dataFolder The folder for the SQLite or H2 file. Created if missing.
      */
     fun init(config: DatabaseConfig, dataFolder: File) {
-        shutdown()
+        stopAttributes()
+        closeDatabase()
         val service = HikariDatabaseProvider(config, dataFolder)
         ServiceManager.register(DatabaseService::class.java, service)
         ownService = service
@@ -41,8 +45,7 @@ object LuxDatabase {
      * registered your own, and starts loading and saving attributes.
      */
     fun init() {
-        EventBus.unregister(AttributeManager)
-        EventBus.register(AttributeManager)
+        startAttributes()
 
         LuxAPI.getService<DatabaseService>()?.let { service ->
             MigrationRunner.applyPending(service)
@@ -57,15 +60,48 @@ object LuxDatabase {
     }
 
     /**
-     * Saves all attributes, waits for the database, and closes the connection if
-     * [init] with a config opened it. Call this from `onDisable()` on Bukkit. Fabric and NeoForge
-     * do not need it: data is saved when the server stops, and the connection stays open for the
-     * next world.
+     * Keeps [com.novaco.luxapi.database.attribute.Attributes] in Redis instead of the SQL database.
+     * Call this once during startup, before or after [init], or without [init] if you need no SQL.
+     * Needs the dependency `redis.clients:jedis` in your mod.
+     *
+     * @throws IllegalStateException If Jedis is missing or Redis cannot be reached.
+     */
+    fun useRedis(config: RedisConfig) {
+        val store = try {
+            RedisDataStore(config)
+        } catch (e: NoClassDefFoundError) {
+            throw IllegalStateException("The Redis client is missing. Add the dependency redis.clients:jedis to your mod", e)
+        }
+        stopAttributes()
+        closeRedis()
+        ownRedis = store
+        ServiceManager.register(DataStore::class.java, store)
+        startAttributes()
+    }
+
+    /**
+     * Saves all attributes, waits for the database, and closes the connections that
+     * [init] with a config and [useRedis] opened. Call this from `onDisable()` on Bukkit. Fabric
+     * and NeoForge do not need it: data is saved when the server stops, and the connections stay
+     * open for the next world.
      */
     fun shutdown() {
+        stopAttributes()
+        closeDatabase()
+        closeRedis()
+    }
+
+    private fun startAttributes() {
+        EventBus.unregister(AttributeManager)
+        EventBus.register(AttributeManager)
+    }
+
+    private fun stopAttributes() {
         AttributeManager.stop()
         EventBus.unregister(AttributeManager)
+    }
 
+    private fun closeDatabase() {
         val service = ownService ?: return
         ownService = null
         service.close()
@@ -73,5 +109,12 @@ object LuxDatabase {
             ServiceManager.unregister(DatabaseService::class.java)
             if (LuxAPI.getService<DataStore>() is SqlDataStore) ServiceManager.unregister(DataStore::class.java)
         }
+    }
+
+    private fun closeRedis() {
+        val store = ownRedis ?: return
+        ownRedis = null
+        store.close()
+        if (LuxAPI.getService<DataStore>() === store) ServiceManager.unregister(DataStore::class.java)
     }
 }
