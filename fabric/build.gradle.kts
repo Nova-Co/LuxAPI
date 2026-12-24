@@ -18,7 +18,9 @@ dependencies {
     modImplementation("net.fabricmc:fabric-loader:0.16.2")
     modImplementation("net.fabricmc.fabric-api:fabric-api:0.102.0+1.21.1")
     modImplementation("net.fabricmc:fabric-language-kotlin:1.12.1+kotlin.2.0.20")
-    modImplementation("me.lucko:fabric-permissions-api:0.3.3")
+    modImplementation("me.lucko:fabric-permissions-api:0.3.3") {
+        isTransitive = false
+    }
     include("me.lucko:fabric-permissions-api:0.3.3")
 
     implementation(project(":commons"))
@@ -46,6 +48,15 @@ tasks.withType<JavaCompile> {
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
     kotlinOptions.jvmTarget = "21"
+}
+
+tasks.processResources {
+    val props = mapOf("version" to project.version)
+    inputs.properties(props)
+
+    filesMatching("fabric.mod.json") {
+        expand(props)
+    }
 }
 
 tasks.withType<ShadowJar> {
