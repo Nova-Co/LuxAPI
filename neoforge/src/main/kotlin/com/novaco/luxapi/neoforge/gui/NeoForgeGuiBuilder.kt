@@ -9,8 +9,6 @@ import com.novaco.luxapi.commons.gui.GuiBuilder
 class NeoForgeGuiBuilder : GuiBuilder() {
 
     override fun build(): Gui {
-        val gui = NeoForgeGui(title, rows, items)
-        startAnimations(gui)
-        return gui
+        return finish(NeoForgeGui(title, rows, items))
     }
 }

@@ -1,28 +1,34 @@
 package com.novaco.luxapi.neoforge.gui
 
 import com.novaco.luxapi.commons.gui.ClickType
-import com.novaco.luxapi.commons.gui.GuiClickEvent
 import com.novaco.luxapi.neoforge.player.NeoForgeLuxPlayer
+import net.minecraft.world.SimpleContainer
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.MenuType
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.ItemStack
 
 /**
  * A custom implementation of ChestMenu designed to intercept and manage
  * inventory click packets safely within the NeoForge platform.
  */
-class NeoForgeMenu(
+class NeoForgeMenu @JvmOverloads constructor(
     containerId: Int,
     playerInventory: net.minecraft.world.entity.player.Inventory,
-    val gui: NeoForgeGui
+    val gui: NeoForgeGui,
+    surface: SimpleContainer = gui.container
 ) : ChestMenu(
     getMenuType(gui.rows),
     containerId,
     playerInventory,
-    gui.container,
+    surface,
     gui.rows
 ) {
 
+    /**
+     * Intercepts the click before the game moves any item and hands it to the GUI.
+     */
     override fun clicked(
         slotId: Int,
         button: Int,
@@ -30,27 +36,22 @@ class NeoForgeMenu(
         player: Player
     ) {
         if (slotId in 0 until (gui.rows * 9)) {
-            val guiItem = gui.getItem(slotId)
-
-            if (guiItem != null) {
-                val luxPlayer = NeoForgeLuxPlayer(player as net.minecraft.server.level.ServerPlayer)
-                val mappedClick = mapClickType(clickType, button)
-
-                val event = GuiClickEvent(luxPlayer, slotId, mappedClick, gui)
-                guiItem.clickHandler?.invoke(event)
-
-                if (event.isCancelled) {
-                    return
-                }
-            } else {
-                return
-            }
+            if (clickType == net.minecraft.world.inventory.ClickType.PICKUP_ALL) return
+            val luxPlayer = NeoForgeLuxPlayer(player as net.minecraft.server.level.ServerPlayer)
+            val mayMove = gui.click(luxPlayer, slotId, mapClickType(clickType, button))
+            if (!mayMove || player.containerMenu !== this) return
         } else if (clickType == net.minecraft.world.inventory.ClickType.QUICK_MOVE) {
             return
         }
 
         super.clicked(slotId, button, clickType, player)
     }
+
+    /**
+     * Keeps a double click in the player's own inventory from collecting matching items out of the GUI.
+     */
+    override fun canTakeItemForPickAll(stack: ItemStack, slot: Slot): Boolean =
+        slot.container !== container && super.canTakeItemForPickAll(stack, slot)
 
     /**
      * Fired by vanilla when this menu closes for [player], whether via [NeoForgeGui.close] or a
@@ -63,6 +64,9 @@ class NeoForgeMenu(
     }
 
     companion object {
+        /**
+         * Resolves the native menu type for a number of rows.
+         */
         fun getMenuType(rows: Int): MenuType<ChestMenu> {
             return when (rows) {
                 1 -> MenuType.GENERIC_9x1
@@ -75,6 +79,9 @@ class NeoForgeMenu(
             }
         }
 
+        /**
+         * Translates a native click into LuxAPI's [ClickType].
+         */
         fun mapClickType(clickType: net.minecraft.world.inventory.ClickType, button: Int): ClickType {
             return when (clickType) {
                 net.minecraft.world.inventory.ClickType.PICKUP -> if (button == 0) ClickType.LEFT else ClickType.RIGHT

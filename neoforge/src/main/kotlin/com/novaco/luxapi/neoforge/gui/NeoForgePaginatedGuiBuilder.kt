@@ -9,8 +9,6 @@ import com.novaco.luxapi.commons.gui.PaginatedGuiBuilder
 class NeoForgePaginatedGuiBuilder : PaginatedGuiBuilder() {
 
     override fun build(): PaginatedGui {
-        val gui = NeoForgePaginatedGui(title, rows, items, globalItemList, contentSlotList)
-        startAnimations(gui)
-        return gui
+        return finish(NeoForgePaginatedGui(title, rows, items, contentPanes()))
     }
 }
