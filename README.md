@@ -158,26 +158,65 @@ A minimal, working example for each module. All snippets assume `LuxAPI.init()` 
 
 ### `commons`
 
-Declare a command with annotations, register it, and reach for the scheduler:
+The tick-based scheduler is available everywhere through `LuxAPI`:
 
 ```kotlin
-@Command(name = "heal", aliases = ["hp"], permission = "mymod.heal")
-class HealCommand {
-    @SubCommand(name = "self", permission = "mymod.heal.self")
-    fun healSelf(sender: CommandSender) {
-        val player = sender.asPlayer() ?: return
-        // ... apply healing via your platform's player object
-    }
-}
-
-// during startup, on whichever platform's CommandManager you're using:
-commandManager.register(HealCommand())
-
-// tick-based scheduler, available everywhere via LuxAPI
 LuxAPI.getScheduler().runRepeating(0L, 20L) {
     println("Runs every second")
 }
 ```
+
+#### Commands
+
+The same class works on Fabric, NeoForge and Bukkit:
+
+```kotlin
+@Command(name = "shop", aliases = ["store"], permission = "mymod.shop")
+class ShopCommand {
+
+    @SubCommand("")
+    fun open(player: LuxPlayer) = player.sendMessage("Welcome!")
+
+    @SubCommand("give", permission = "mymod.shop.give", description = "Give tokens to a player")
+    fun give(
+        sender: CommandSender,
+        @Arg("player", default = "@s") target: LuxPlayer,
+        @Arg("amount", default = "1") amount: Int,
+        @Arg("reason", optional = true, greedy = true) reason: String?
+    ) {
+        sender.sendMessage("${target.name} received $amount. ${reason.orEmpty()}")
+    }
+
+    @Async
+    @SubCommand("stats reload", aliases = ["refresh"])
+    fun reload(sender: CommandSender) { /* slow work off the main thread */ }
+}
+
+// Fabric: LuxFabricInitializer.commandManager, NeoForge: LuxNeoForgeInitializer.commandManager,
+// Bukkit: BukkitCommandManager(plugin)
+commandManager.register(ShopCommand())
+```
+
+- **Sender:** the first parameter. Use `LuxPlayer` for commands only players can run, `CommandSender` to allow the console too.
+- **Arguments:** `Int`, `Long`, `Double`, `Float`, `Boolean`, `String`, enums, `LuxPlayer`, `OfflinePlayer` and the platform's own player type. Add your own type with `InjectorRegistry.register`. Without `@Arg` an argument is required.
+- **Typing:** `"two words"` counts as one argument and `@s` means the sender. Wrong, missing or extra arguments show the usage line.
+- **Nested names:** put spaces in the name (`"stats reload"`). The longest matching name wins, and `""` is the method that runs when no sub-command is typed.
+- **Permissions:** a sender does not see commands, sub-commands or suggestions they may not use.
+- **`@Async`:** arguments are read on the main thread and the method runs off it. Go back with `LuxAPI.getScheduler().run { }` before touching players or worlds.
+
+Split a large command over several classes by putting `@SubCommand` on the class. Its name and permission apply to everything inside:
+
+```kotlin
+@SubCommand("npc", permission = "mymod.shop.npc")
+class NpcCommands {
+    @SubCommand("edit")
+    fun edit(sender: CommandSender, @Arg("name") name: String) { /* /shop npc edit <name> */ }
+}
+
+commandManager.register(ShopCommand(), NpcCommands())
+```
+
+To translate the built-in messages, add `luxapi.command.*` keys to your language files, e.g. `luxapi.command.usage` with the placeholder `{usage}`. The keys are listed in `CommandMessages`.
 
 #### GUIs
 
