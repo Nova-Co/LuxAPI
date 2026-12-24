@@ -41,7 +41,7 @@ You're building a Minecraft mod or a Cobblemon sidemod and don't want to write y
 | `fabric` | Fabric platform bootstrap (`LuxFabricInitializer`) — wires `commons`/`core` providers to Fabric implementations. |
 | `neoforge` | NeoForge platform bootstrap (`LuxNeoForgeInitializer`) — same job as `fabric`, for NeoForge. |
 | `cobblemon` | The main event — Cobblemon-specific hooks: world bosses, dialogue/NPCs, battle scripting, PC/party storage, dynamic spawning, economy hooks, cinematic FX. Entry point: `LuxCobblemon`. |
-| `database` | Optional async database layer (`LuxDatabase`) and `PersistentAttribute` player-data framework, auto-detected by `cobblemon` at runtime if present. |
+| `database` | Optional async database layer (`LuxDatabase`) with saved player and shared data (`Attributes`, `PersistentAttribute`), used by `cobblemon` at runtime if present. |
 | `economy` | Standalone Bukkit-side plugin (`LuxEconomy`, ships as `LuxEcoCore`) exposing the `LuxEconomyCore` contract for a bridge plugin to connect Vault to a Cobblemon-adjacent currency source. Deliberately has no `commons`/`core`/Cobblemon coupling. |
 | `bukkit` | Bukkit/Spigot platform layer (`LuxBukkitBridge`) — player/GUI/event/scheduler wrappers plus the annotation-driven command engine, mirroring what `fabric`/`neoforge` provide. A library module (no `plugin.yml` of its own), meant to be shaded into a consumer plugin. |
 
@@ -345,28 +345,66 @@ SpawnInterceptor.onPokemonSpawn { event ->
 
 ### `database`
 
-Define a `PersistentAttribute` for per-player data and let `AttributeManager` handle load/save on join/quit:
+Save plain Kotlin classes without writing SQL. SQLite is the default and needs no setup:
+
+```kotlin
+// once, during startup:
+LuxDatabase.init(DatabaseConfig(), dataFolder)
+
+data class Wallet(var coins: Long = 0, var gems: Int = 0)
+
+val wallets = Attributes.player("mymod:wallet") { Wallet() }
+    .onLoad { player, wallet -> player.sendMessage("You have ${wallet.coins} coins") }
+
+// online players (null while the data is still loading):
+wallets[player]?.let { it.coins += 50 }
+
+// anyone, online or offline; saved right away, and undone if the block throws:
+wallets.edit(uuid) { coins += 100 }
+wallets.read(uuid).thenAccept { println(it.coins) }
+```
+
+Data shared by several players, loaded while at least one of them is online:
+
+```kotlin
+val guilds = Attributes.shared("mymod:guild", { player -> guildIdOf(player) }) { Guild() }
+
+guilds[player]?.let { it.bank += 10 }
+guilds.refresh(player) // after the player changed guild
+```
+
+- Values are saved when the player leaves, every 5 minutes if they changed (`Attributes.autoSaveTicks`), and when the server stops.
+- Read and change values on the main thread. `onLoad`, `edit` and `read` already run there.
+- If loading fails, the error is logged, the value stays `null`, and the stored data is not overwritten.
+- Fields you add later start with their default. Use simple fields: numbers, text, `UUID`, lists, maps and other plain classes.
+- On Bukkit, call `LuxDatabase.shutdown()` from `onDisable()`. If you create the `DatabaseService` yourself, keep it open until the server has stopped.
+
+When data must be queried by column, e.g. for a ranking, write the SQL yourself with a `PersistentAttribute`. Create its table with `registerMigrations`:
 
 ```kotlin
 class PlayerWallet(uuid: UUID) : PersistentAttribute(uuid) {
     var coins: Long = 0
 
     override fun loadData(service: DatabaseService) {
-        // query `service`, populate `coins`
+        coins = service.query("SELECT coins FROM wallets WHERE uuid = ?").bind(uuid)
+            .map { it.getLong("coins") }.executeOne() ?: 0
     }
 
     override fun saveData(service: DatabaseService) {
-        // persist `coins` via `service`
+        service.update("REPLACE INTO wallets (uuid, coins) VALUES (?, ?)").bind(uuid, coins).execute()
+    }
+
+    override fun onLoaded() {
+        // runs on the main thread
     }
 }
 
-// during startup:
-LuxDatabase.init()
 AttributeManager.registerAttribute(PlayerWallet::class.java)
 
-// anywhere you have a LuxPlayer:
 val wallet = luxPlayer.getAttribute<PlayerWallet>()
 ```
+
+To store other text by key, use the `DataStore` service from `commons`; `LuxDatabase.init` registers an SQL implementation, and you can register your own.
 
 ### `economy`
 

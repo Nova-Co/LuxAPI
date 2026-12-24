@@ -10,6 +10,11 @@ Per-release detail (when a release warrants more than a summary line) lives in `
 - Moving from one GUI to another no longer closes the first one on the client, so the cursor stays in place for any size, and the new title is always shown.
 - Fixed GUI bugs: paged items ignored clicks, one viewer's page changed every viewer's screen, items and click handlers from the previous GUI stayed behind, `customModelData` was ignored on Fabric and NeoForge, items could be pulled out by double click (all platforms) or pushed in by shift click and drag (Bukkit), and animations never resumed after reopening.
 - Changed: `NeoForgeGui.itemsMap` (protected) is gone; use `getItem`/`setItem`. The slots of a paged area only show its pages, so a static item placed there is no longer visible. Async animation items are placed on the main thread.
+- Added `Attributes`: save plain Kotlin classes per player or shared by a group, without SQL, with `edit`/`read` for offline players and an `onLoad` callback. `LuxDatabase.init(config, dataFolder)` sets up the database in one call, and `LuxDatabase.shutdown()` saves and closes it.
+- Added `DataStore` (text by key) and `ServerStopEvent` to `commons`, and `PersistentAttribute.onLoaded()`.
+- Fixed `PersistentAttribute` data loss: on SQLite, loading through `service.query` kept the defaults; a quick rejoin could load old data; nothing was saved when a Fabric or NeoForge server stopped.
+- Fixed `PokemonPersistenceBridge` saving and loading, which always failed. Call `saveToDatabaseAsync` on the main thread.
+- Changed: SQL errors inside `loadData`/`saveData` now throw instead of returning an empty result, so a failed load leaves `isLoaded` false. Both run on LuxAPI's own database threads instead of through `DatabaseService.executeAsync`. The migrations table can now be created on MySQL.
 - Maven coordinates changed: the group is now `io.github.nova-co` (was `com.novaco.luxapi`). Kotlin/Java source packages (`com.novaco.luxapi.*`) are unchanged, so only dependency declarations in consumer builds need updating.
 - Publishing now targets Maven Central through the `com.vanniktech.maven.publish` plugin, with a manual/release-triggered `publish.yml` workflow that builds and tests before publishing.
 - README usage and dependency instructions updated for the new coordinates.
