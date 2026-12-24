@@ -37,9 +37,8 @@ object LuxBukkitBridge {
      *
      * @param plugin The consuming plugin instance.
      * @param initPackage If set, [com.novaco.luxapi.commons.init.InitializationTask] classes
-     * under this package are auto-discovered and run (via [ClasspathInitScanner], the
-     * classpath-walking backend — appropriate here since a Bukkit plugin jar is a plain
-     * flat classpath, unlike Fabric/NeoForge's isolated mod classloaders). Left null to skip.
+     * under this package are found in the plugin's own jar and run (via [ClasspathInitScanner]).
+     * Left null to skip.
      * @return The [BukkitPlayerManager] backing this bridge, for direct use by the caller.
      */
     fun initialize(plugin: Plugin, initPackage: String? = null): BukkitPlayerManager {
@@ -60,7 +59,9 @@ object LuxBukkitBridge {
 
         BukkitEventBridge(plugin, playerManager).register()
         BukkitGuiListener(plugin).register()
-        BukkitPlaceholderExpansion.register(playerManager)
+        if (plugin.server.pluginManager.getPlugin("PlaceholderAPI") != null) {
+            BukkitPlaceholderExpansion.register(playerManager)
+        }
 
         if (initPackage != null) {
             val ranCount = ClasspathInitScanner.scanAndRun(initPackage, plugin.javaClass.classLoader)
