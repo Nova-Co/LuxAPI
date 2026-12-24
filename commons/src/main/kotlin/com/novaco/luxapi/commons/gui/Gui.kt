@@ -28,6 +28,11 @@ interface Gui {
     fun getItem(slot: Int): GuiItem?
 
     /**
+     * Retrieves the item [player] sees at the specified slot, including items of their current page.
+     */
+    fun getItem(player: LuxPlayer, slot: Int): GuiItem? = getItem(slot)
+
+    /**
      * Refreshes the items currently displayed in the GUI without closing the container.
      * Useful for real-time data updates or animations.
      */
@@ -46,12 +51,14 @@ interface Gui {
     fun hasViewers(): Boolean
 
     /**
-     * Increments whenever this instance's content is overwritten by a *different* logical
-     * screen reusing the same underlying container (see the inventory-reuse optimization in
-     * each platform's `open`). [hasViewers] alone can't detect this, since the player is still
-     * viewing a menu — just not the one this instance originally represented. Long-running tasks
-     * bound to a specific instance (e.g. [GuiBuilder]'s animated slots) capture this value at
-     * start and compare it on every tick, self-cancelling if it no longer matches.
+     * True if [player] currently has this GUI open. Implementations that don't track individual
+     * players answer with [hasViewers].
      */
-    val generation: Int
+    fun isViewing(player: LuxPlayer): Boolean = hasViewers()
+
+    /**
+     * Changes when an implementation reuses this instance for a different screen, which stops the
+     * animations started before. LuxAPI's own GUIs never do this, so theirs is always 0.
+     */
+    val generation: Int get() = 0
 }

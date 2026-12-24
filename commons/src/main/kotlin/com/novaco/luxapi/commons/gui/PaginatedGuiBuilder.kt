@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.gui
 
+import com.novaco.luxapi.commons.player.LuxPlayer
+
 /**
  * A specialized builder for creating multi-page graphical user interfaces.
  * Automatically distributes a list of items across multiple pages.
@@ -10,6 +12,10 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
     protected val contentSlotList = mutableListOf<Int>()
     protected var nextButtonSlot: Int = -1
     protected var previousButtonSlot: Int = -1
+    private val panes = mutableListOf<GuiPane>()
+
+    internal override val pageSteps: Map<Int, Int>
+        get() = mapOf(nextButtonSlot to 1, previousButtonSlot to -1)
 
     override fun title(title: String): PaginatedGuiBuilder {
         super.title(title)
@@ -35,7 +41,41 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
         super.fillEmpty(item)
         return this
     }
-    // -----------------------------------------------------------------
+
+    override fun border(item: GuiItem): PaginatedGuiBuilder = fillBorder(item)
+
+    override fun onClose(handler: (LuxPlayer) -> Unit): PaginatedGuiBuilder {
+        super.onClose(handler)
+        return this
+    }
+
+    /**
+     * Adds a rectangular area with its own coordinates. Set the number of rows first. Panes with
+     * pages all follow the same page number.
+     *
+     * @param x The left column of the area, from 0 to 8.
+     * @param y The top row of the area, counted from 0.
+     */
+    fun pane(x: Int, y: Int, width: Int, height: Int, block: GuiPane.() -> Unit): PaginatedGuiBuilder {
+        require(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 9 && y + height <= rows) {
+            "A ${width}x$height pane at ($x, $y) does not fit in a GUI with $rows rows"
+        }
+        val slots = (y until y + height).flatMap { row -> (x until x + width).map { column -> row * 9 + column } }
+        val pane = GuiPane(slots, width).apply(block)
+        if (pane.isPaged) {
+            require(panes.none { other -> other.slots.any { it in pane.slots } }) { "Paged panes must not overlap" }
+            panes += pane
+        } else {
+            pane.fixedItemsBySlot().forEach { (slot, item) -> setItem(slot, item) }
+        }
+        return this
+    }
+
+    /**
+     * Every paged area of this GUI, including the one made from [globalItems] and [contentSlots].
+     */
+    protected fun contentPanes(): List<GuiPane> =
+        if (contentSlotList.isEmpty()) panes.toList() else panes + GuiPane.of(contentSlotList.toList(), globalItemList)
 
     /**
      * Adds a list of items to be distributed across pages.
@@ -54,7 +94,8 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
     }
 
     /**
-     * Sets the slot and item for the next page navigation.
+     * Sets the slot and item of the button that shows the next page. The page changes by itself;
+     * a click handler on [item] runs first, for example to play a sound.
      */
     fun nextButton(slot: Int, item: GuiItem): PaginatedGuiBuilder {
         this.nextButtonSlot = slot
@@ -63,7 +104,8 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
     }
 
     /**
-     * Sets the slot and item for the previous page navigation.
+     * Sets the slot and item of the button that shows the previous page. The page changes by itself;
+     * a click handler on [item] runs first, for example to play a sound.
      */
     fun previousButton(slot: Int, item: GuiItem): PaginatedGuiBuilder {
         this.previousButtonSlot = slot

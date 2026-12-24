@@ -1,12 +1,14 @@
 package com.novaco.luxapi.commons.gui
 
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.scheduler.LuxTask
 
 /**
  * A builder pattern for constructing instances of LuxGui efficiently.
  * Supports automated filling and complex layout configurations.
  */
+@GuiDsl
 abstract class GuiBuilder {
 
     protected var title: String = "Menu"
@@ -24,6 +26,12 @@ abstract class GuiBuilder {
     )
 
     private val animatedItems = mutableMapOf<Int, AnimatedSlot>()
+    private val closeHandlers = mutableListOf<(LuxPlayer) -> Unit>()
+
+    /**
+     * How many pages each page button moves its viewer, by slot.
+     */
+    internal open val pageSteps: Map<Int, Int> get() = emptyMap()
 
     /**
      * Sets the display title of the graphical user interface.
@@ -75,6 +83,20 @@ abstract class GuiBuilder {
     }
 
     /**
+     * Short name for [fillBorder].
+     */
+    open fun border(item: GuiItem): GuiBuilder = fillBorder(item)
+
+    /**
+     * Runs [handler] once for each player who leaves the GUI, whether they closed it, moved to
+     * another screen or disconnected. A GUI opened from [handler] appears on the next tick.
+     */
+    open fun onClose(handler: (LuxPlayer) -> Unit): GuiBuilder {
+        closeHandlers += handler
+        return this
+    }
+
+    /**
      * Fills all empty slots in the current GUI layout with a specific item.
      */
     open fun fillEmpty(item: GuiItem): GuiBuilder {
@@ -94,7 +116,8 @@ abstract class GuiBuilder {
      * @param period Ticks between updates.
      * @param initialDelay Ticks before the first update. Defaults to [period].
      * @param async Whether updates run on [com.novaco.luxapi.commons.scheduler.LuxScheduler.runRepeatingAsync]
-     * instead of the main thread. Only safe if [supplier] does no platform/inventory API calls itself.
+     * instead of the main thread. Only safe if [supplier] does no platform/inventory API calls itself;
+     * the item it returns is placed on the main thread.
      * @param supplier Produces the item to display each time the slot updates.
      */
     open fun setAnimatedItem(
@@ -113,34 +136,61 @@ abstract class GuiBuilder {
     }
 
     /**
-     * Starts the scheduled updates for any slot registered via [setAnimatedItem], against the
-     * now-built [gui]. Each platform's `build()` must call this after constructing its [Gui]
-     * instance — it's not automatic, since a builder has nothing to schedule against until then.
-     * Each animated slot's task self-cancels via [Gui.hasViewers] once nobody's watching, so a
-     * closed GUI's animation doesn't run forever. It also self-cancels if [Gui.generation] has
-     * moved on since this task started, meaning [gui] now represents a different logical screen
-     * (via another `Gui`'s inventory-reuse open) than the one this animation was built for.
+     * Applies close handlers, page buttons and animations to the now-built [gui]. Each platform's
+     * `build()` returns the result of this.
+     */
+    protected fun <G : AbstractGui<*>> finish(gui: G): G {
+        gui.configure(closeHandlers.toList(), pageSteps)
+        startAnimations(gui)
+        return gui
+    }
+
+    /**
+     * Schedules the slots registered via [setAnimatedItem] against the now-built [gui]. [finish]
+     * already calls this; call it directly only from a builder for a custom [Gui] implementation.
+     *
+     * An [AbstractGui] runs its animations only while someone is viewing it. For any other [Gui]
+     * they start right away and stop for good once [Gui.hasViewers] is false or [Gui.generation]
+     * has changed.
      */
     protected fun startAnimations(gui: Gui) {
         if (animatedItems.isEmpty()) return
+        val slots = animatedItems.toMap()
+        if (gui is AbstractGui<*>) {
+            gui.animateWith { schedule(gui, slots) }
+        } else {
+            schedule(gui, slots)
+        }
+    }
+
+    private fun schedule(gui: Gui, slots: Map<Int, AnimatedSlot>): List<LuxTask> {
         val scheduler = LuxAPI.getScheduler()
         val startGeneration = gui.generation
 
-        animatedItems.forEach { (slot, spec) ->
+        return slots.map { (slot, spec) ->
             var task: LuxTask? = null
+
+            fun place(item: GuiItem) {
+                if (!gui.hasViewers()) return
+                gui.setItem(slot, item)
+                gui.refreshAll()
+            }
+
             val tick = Runnable {
                 if (!gui.hasViewers() || gui.generation != startGeneration) {
                     task?.cancel()
                     return@Runnable
                 }
-                gui.setItem(slot, spec.supplier())
-                gui.refreshAll()
+                val item = spec.supplier()
+                if (spec.async) scheduler.run { place(item) } else place(item)
             }
-            task = if (spec.async) {
+            val started = if (spec.async) {
                 scheduler.runRepeatingAsync(spec.initialDelay, spec.period, tick)
             } else {
                 scheduler.runRepeating(spec.initialDelay, spec.period, tick)
             }
+            task = started
+            started
         }
     }
 
