@@ -55,6 +55,19 @@ class DatabaseDialectsTest {
     }
 
     @Test
+    fun `only MySQL asks for an encrypted connection`() {
+        val config = DatabaseConfig()
+        assertEquals(
+            "jdbc:mysql://127.0.0.1:3306/lux_data?sslMode=PREFERRED&autoReconnect=true",
+            DatabaseDialects.find("MYSQL")!!.url(config, folder)
+        )
+        assertEquals(
+            "jdbc:mariadb://127.0.0.1:3306/lux_data?useSSL=false&autoReconnect=true",
+            DatabaseDialects.find("MARIADB")!!.url(config, folder)
+        )
+    }
+
+    @Test
     fun `registered dialect stores data with its own SQL`() {
         DatabaseDialects.register(PlainH2)
         val store = SqlDataStore(provider("plain"))

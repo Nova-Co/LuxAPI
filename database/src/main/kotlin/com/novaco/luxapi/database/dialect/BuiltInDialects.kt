@@ -37,7 +37,8 @@ internal abstract class MySqlFamilyDialect(
     type: String,
     driver: String,
     dependency: String,
-    private val protocol: String
+    private val protocol: String,
+    private val encryption: String
 ) : DatabaseDialect(type, driver, dependency) {
     override val driverProperties = mapOf(
         "cachePrepStmts" to "true",
@@ -47,17 +48,18 @@ internal abstract class MySqlFamilyDialect(
     override val createDataTable = super.createDataTable + " DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"
 
     override fun url(config: DatabaseConfig, dataFolder: File) =
-        "jdbc:$protocol://${config.host}:${config.port}/${config.databaseName}?useSSL=false&autoReconnect=true"
+        "jdbc:$protocol://${config.host}:${config.port}/${config.databaseName}?$encryption&autoReconnect=true"
 }
 
 /**
- * A MySQL server.
+ * A MySQL server. The connection is encrypted when the server supports it, which the default login of
+ * MySQL 8 needs. The certificate is not checked.
  */
 internal object MySqlDialect :
-    MySqlFamilyDialect("MYSQL", "com.mysql.cj.jdbc.Driver", "com.mysql:mysql-connector-j", "mysql")
+    MySqlFamilyDialect("MYSQL", "com.mysql.cj.jdbc.Driver", "com.mysql:mysql-connector-j", "mysql", "sslMode=PREFERRED")
 
 /**
  * A MariaDB server.
  */
 internal object MariaDbDialect :
-    MySqlFamilyDialect("MARIADB", "org.mariadb.jdbc.Driver", "org.mariadb.jdbc:mariadb-java-client", "mariadb")
+    MySqlFamilyDialect("MARIADB", "org.mariadb.jdbc.Driver", "org.mariadb.jdbc:mariadb-java-client", "mariadb", "useSSL=false")

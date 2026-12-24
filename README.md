@@ -507,6 +507,8 @@ LuxDatabase.init(ConfigService.load(DatabaseConfig::class.java, dataFolder), dat
 
 H2 and MySQL cannot undo a `CREATE TABLE` when a migration fails, so put each one in its own `Migration`.
 
+`MYSQL` encrypts the connection when the server supports it, but does not check the certificate. MySQL 8 users with the default login (`caching_sha2_password`) need this, so leave TLS on in the server. A server that only offers TLS 1.0 or 1.1 cannot be used: turn on TLS 1.2, or turn TLS off. `MARIADB` does not encrypt.
+
 To support another database, describe it once and register it before `init`:
 
 ```kotlin
