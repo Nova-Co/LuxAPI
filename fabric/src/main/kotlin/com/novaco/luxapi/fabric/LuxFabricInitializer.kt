@@ -23,6 +23,7 @@ import com.novaco.luxapi.fabric.gui.FabricPaginatedGuiBuilder
 import com.novaco.luxapi.fabric.player.FabricPlayerManager
 import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.fabric.scheduler.FabricLuxScheduler
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
@@ -99,6 +100,7 @@ class LuxFabricInitializer : ModInitializer {
 
             val manager = FabricPlayerManager(server)
             playerManager = manager
+            ServiceManager.register(PlayerManager::class.java, manager)
             InjectorRegistry.registerPlayerInjector(manager, playerLookupService)
             InjectorRegistry.registerOfflinePlayerInjector(manager, playerLookupService)
             InjectorRegistry.register(ServerPlayerInjector(server))
@@ -108,6 +110,7 @@ class LuxFabricInitializer : ModInitializer {
 
         ServerLifecycleEvents.SERVER_STOPPED.register { _ ->
             EventBus.fire(ServerStopEvent())
+            ServiceManager.unregister(PlayerManager::class.java)
             LuxServerManager.clear()
             playerManager = null
         }

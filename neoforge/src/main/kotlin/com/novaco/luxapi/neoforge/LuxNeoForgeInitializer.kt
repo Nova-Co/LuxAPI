@@ -23,6 +23,7 @@ import com.novaco.luxapi.neoforge.gui.NeoForgePaginatedGuiBuilder
 import com.novaco.luxapi.neoforge.player.NeoForgePlayerManager
 import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.neoforge.scheduler.NeoForgeLuxScheduler
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionResult
@@ -100,6 +101,7 @@ class LuxNeoForgeInitializer(modEventBus: IEventBus) {
 
         val manager = NeoForgePlayerManager(server)
         playerManager = manager
+        ServiceManager.register(PlayerManager::class.java, manager)
         InjectorRegistry.registerPlayerInjector(manager, playerLookupService)
         InjectorRegistry.registerOfflinePlayerInjector(manager, playerLookupService)
         InjectorRegistry.register(ServerPlayerInjector(server))
@@ -109,6 +111,7 @@ class LuxNeoForgeInitializer(modEventBus: IEventBus) {
 
     private fun onServerStopped(event: ServerStoppedEvent) {
         EventBus.fire(ServerStopEvent())
+        ServiceManager.unregister(PlayerManager::class.java)
         LuxServerManager.clear()
         playerManager = null
     }
