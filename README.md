@@ -179,6 +179,52 @@ LuxAPI.getScheduler().runRepeating(0L, 20L) {
 }
 ```
 
+#### GUIs
+
+The same code opens a chest GUI on Fabric, NeoForge and Bukkit:
+
+```kotlin
+gui("Shop", rows = 6) {
+    border(item("black_stained_glass_pane"))
+    pane(x = 1, y = 1, width = 7, height = 4) {
+        pages(products) { product ->
+            item(product.icon, product.name) { event -> buy(event.player, product) }.singleClick()
+        }
+    }
+    nextButton(53, item("arrow", "Next"))
+    previousButton(45, item("arrow", "Previous"))
+    onClose { player -> save(player) }
+}.open(player)
+```
+
+- **Slots** count from 0, left to right and top to bottom. A `pane` has its own coordinates, starting at its top-left corner.
+- **Pages** belong to each viewer, and the next/previous buttons work by themselves. The list passed to `pages` is read again on every page change and `refresh(player)`, so change the list and refresh to update the screen.
+- **Moving between GUIs** keeps the player's cursor where it is, whatever the size of either GUI. Call `open` on the next one directly; don't close the current one first.
+- **`onClose`** runs once per viewer, whether they closed the GUI, moved to another screen or disconnected. You may open another GUI from it; it appears on the next tick.
+- **Items stay in the GUI** unless a click handler sets `event.isCancelled = false`.
+
+Every item can be protected against repeated or slow clicks:
+
+| Call | Effect |
+|---|---|
+| `.cooldown(1000)` | Ignores more clicks from the same player for 1000 ms. |
+| `.singleClick()` | Runs once per player until they open the GUI again. |
+| `.async()` | Runs the handler off the main thread. Go back with `LuxAPI.getScheduler().run { }` before touching the GUI, player or world. |
+
+`GuiScreens` has ready-made screens, each opened for one player: `confirm`, `selectOne`, `selectMany`, `number` and `toggle`. Leaving a question unanswered counts as cancelling.
+
+```kotlin
+GuiScreens.confirm(player, "Sell this Pokémon?", onCancel = { menu.open(it) }) { sell(it) }
+
+GuiScreens.number(player, "How many?", initial = 1, range = 1..64) { buyer, amount -> buy(buyer, amount) }
+
+GuiScreens.selectOne(player, "Choose a warp", warps, { item("ender_pearl", it.name) }) { traveller, warp ->
+    warp.teleport(traveller)
+}
+```
+
+Pass a `ScreenButtons` to translate or restyle their buttons. `LuxAPI.createMenu()` and `LuxAPI.createPaginatedMenu()` still return the plain builders if you prefer chained calls.
+
 #### Permissions
 
 Command permissions are checked through one platform-independent entry point, `LuxPermissions`, which works for players, console and command blocks alike. Each platform registers a `PermissionChecker` at startup, so you never branch on platform:

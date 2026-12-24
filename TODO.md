@@ -201,6 +201,14 @@
 - [ ] **Starter template:** minimal repo with shading and run configs preconfigured.
 - [ ] README becomes an index pointing to the above; keep it in sync with each phase.
 
+## 🟡 Phase 26: GUI, Attribute, Command & Player Uplift (in progress, started 2026-12-24)
+*Goal: more capable and easier to use than separate per-platform implementations, without breaking existing consumers. Built one block at a time, in this order.*
+- [x] **GUI engine** (`commons/gui/AbstractGui`): layout, paging, clicks, viewer tracking and close handling live in `commons`; `fabric`, `neoforge` and `bukkit` only draw and open. Adds the `gui { }` DSL, `GuiPane`, `GuiScreens` and per-item cooldown/single click/async. Replaces the old "reuse the open container when the sizes match" path, which left the previous title, items and handlers behind.
+- [ ] **GUI in-game check:** confirm on real Fabric, NeoForge and Bukkit clients that the cursor stays in place between GUIs of equal and different sizes, that ESC, death and disconnect all fire `onClose`, and that items cannot be taken by shift click, double click, drag, number keys or offhand swap.
+- [ ] **Attribute:** save/load ordering on quick rejoin, saving on server stop, offline and shared attributes, loaded callback.
+- [ ] **Command:** nested subcommands, default argument values, async execution, quoted arguments, more built-in argument types, hiding commands the sender may not use.
+- [ ] **Player:** working titles on Fabric/NeoForge, teleport, sounds, action bar, closing inventories, inventory snapshots, logout eviction that cannot drop a rejoined player.
+
 ## ⚪ Phase 25: Backlog, Deferred by Decision (2026-11-03)
 *Deliberately not scheduled. Revisit only when a real consumer asks.*
 - [ ] **Proxy support (Velocity/Bungee):** deferred. Groundwork only: keep `commons` free of single-process assumptions, and introduce a `MessageBus` contract with an in-process default so a networked implementation can be added later without breaking consumers. Build the proxy module when a consumer needs cross-server data.
