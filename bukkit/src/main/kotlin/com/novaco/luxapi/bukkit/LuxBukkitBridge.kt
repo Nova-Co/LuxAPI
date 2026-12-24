@@ -9,8 +9,11 @@ import com.novaco.luxapi.bukkit.placeholder.BukkitPlaceholderExpansion
 import com.novaco.luxapi.bukkit.player.BukkitPlayerManager
 import com.novaco.luxapi.bukkit.scheduler.BukkitLuxScheduler
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.command.injector.InjectorRegistry
 import com.novaco.luxapi.commons.init.ClasspathInitScanner
 import com.novaco.luxapi.commons.permission.PermissionChecker
+import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.service.ServiceManager
 import org.bukkit.plugin.Plugin
 
@@ -24,6 +27,9 @@ import org.bukkit.plugin.Plugin
  * own `onEnable()`, passing itself as the [Plugin] Bukkit's APIs require.
  */
 object LuxBukkitBridge {
+
+    /** Remembers the players seen by commands, so offline ones can still be found by name. */
+    val playerLookupService: PlayerLookupService = InMemoryPlayerLookupService()
 
     /**
      * Initializes all Bukkit platform bridges and registers them with LuxAPI's `commons` layer.
@@ -41,6 +47,8 @@ object LuxBukkitBridge {
         ServiceManager.register(PermissionChecker::class.java, BukkitPermissionChecker())
 
         val playerManager = BukkitPlayerManager()
+        InjectorRegistry.registerPlayerInjector(playerManager, playerLookupService)
+        InjectorRegistry.registerOfflinePlayerInjector(playerManager, playerLookupService)
 
         val scheduler = BukkitLuxScheduler(plugin)
         LuxAPI.schedulerProvider = { scheduler }

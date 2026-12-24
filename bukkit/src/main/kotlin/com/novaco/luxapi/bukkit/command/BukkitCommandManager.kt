@@ -4,9 +4,9 @@ import com.novaco.luxapi.bukkit.command.injector.BukkitMaterialInjector
 import com.novaco.luxapi.bukkit.command.injector.BukkitPlayerInjector
 import com.novaco.luxapi.bukkit.command.injector.BukkitWorldInjector
 import com.novaco.luxapi.bukkit.command.tab.BukkitPlayerTabHandler
+import com.novaco.luxapi.commons.command.AbstractCommandManager
 import com.novaco.luxapi.commons.command.CommandManager
 import com.novaco.luxapi.commons.command.CommandProcessor
-import com.novaco.luxapi.commons.command.annotation.Command
 import com.novaco.luxapi.commons.command.injector.InjectorRegistry
 import com.novaco.luxapi.commons.command.tab.TabRegistry
 import org.bukkit.Bukkit
@@ -22,7 +22,7 @@ import java.lang.reflect.Field
  * It also automatically initializes platform-specific argument injectors and tab handlers.
  * * @property plugin The Bukkit plugin instance that is registering the commands.
  */
-class BukkitCommandManager(private val plugin: Plugin) : CommandManager {
+class BukkitCommandManager(private val plugin: Plugin) : AbstractCommandManager() {
 
     private val commandMap: SimpleCommandMap
 
@@ -56,31 +56,19 @@ class BukkitCommandManager(private val plugin: Plugin) : CommandManager {
     }
 
     /**
-     * Registers an annotated command instance directly into the Bukkit runtime.
-     * Validates the presence of the [Command] annotation, wraps the execution logic
-     * inside a [BukkitCommandWrapper], and injects it into the server's command map.
+     * Adds a command to the server's command map, under the plugin's name as the fallback prefix.
      *
-     * @param commandInstance The object instance containing the command execution methods.
-     * @throws IllegalArgumentException If the provided instance is not annotated with [Command].
+     * @param processor The command to add.
      */
-    override fun register(commandInstance: Any) {
-        val clazz = commandInstance.javaClass
-        if (!clazz.isAnnotationPresent(Command::class.java)) {
-            throw IllegalArgumentException("Command instance must be annotated with @Command")
-        }
-
-        val annotation = clazz.getAnnotation(Command::class.java)
-        val processor = CommandProcessor(commandInstance)
-
+    override fun registerToPlatform(processor: CommandProcessor) {
+        val info = processor.commandInfo
         val bukkitCommand = BukkitCommandWrapper(
-            name = annotation.name,
-            description = annotation.description,
-            usageMessage = "/${annotation.name}",
-            aliases = annotation.aliases.toList(),
+            name = info.name,
+            description = info.description,
+            usageMessage = "/${info.name}",
+            aliases = info.aliases.toList(),
             processor = processor
         )
-
-        // Inject the command using the plugin's name as the fallback prefix
         commandMap.register(plugin.name.lowercase(), bukkitCommand)
     }
 }

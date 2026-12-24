@@ -1,13 +1,18 @@
 package com.novaco.luxapi.bukkit.command
 
+import com.novaco.luxapi.bukkit.player.BukkitLuxPlayer
 import com.novaco.luxapi.commons.command.CommandProcessor
+import com.novaco.luxapi.commons.command.tab.TabUtils
+import com.novaco.luxapi.commons.command.sender.CommandSender as LuxSender
 import org.bukkit.command.Command
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 
 /**
  * Acts as a bridge between Bukkit's native command execution system and LuxAPI's core processing logic.
  * This wrapper intercepts standard Bukkit commands and forwards them to the internal [CommandProcessor]
- * after adapting the command sender and safely filtering the arguments.
+ * after adapting the command sender and safely filtering the arguments. Players are passed on as
+ * [BukkitLuxPlayer], everything else as [BukkitCommandSender].
  */
 class BukkitCommandWrapper(
     name: String,
@@ -16,6 +21,18 @@ class BukkitCommandWrapper(
     aliases: List<String>,
     private val processor: CommandProcessor
 ) : Command(name, description, usageMessage, aliases) {
+
+    init {
+        processor.commandInfo.permission.takeIf { it.isNotEmpty() }?.let { permission = it }
+    }
+
+    /**
+     * Hides the command from anyone who may not use any part of it.
+     *
+     * @param target The sender to check.
+     * @return true if the sender may run the command or one of its sub-commands.
+     */
+    override fun testPermissionSilent(target: CommandSender): Boolean = processor.canUse(wrap(target))
 
     /**
      * Executes the given command.
@@ -28,10 +45,7 @@ class BukkitCommandWrapper(
      * @return true if the command was successfully processed.
      */
     override fun execute(sender: CommandSender, commandLabel: String, args: Array<out String>): Boolean {
-        val luxSender = BukkitCommandSender(sender)
-        val safeArgs = args.filterNotNull().toTypedArray()
-
-        processor.process(luxSender, safeArgs)
+        processor.process(wrap(sender), args.filter { it.isNotEmpty() }.toTypedArray())
         return true
     }
 
@@ -48,9 +62,10 @@ class BukkitCommandWrapper(
      */
     @Throws(IllegalArgumentException::class)
     override fun tabComplete(sender: CommandSender, alias: String, args: Array<out String>): List<String> {
-        val luxSender = BukkitCommandSender(sender)
-        val safeArgs = args.filterNotNull().toTypedArray()
-
-        return processor.getSuggestions(luxSender, safeArgs)
+        val words = (args.dropLast(1).filter { it.isNotEmpty() } + args.lastOrNull().orEmpty()).toTypedArray()
+        return TabUtils.filter(processor.getSuggestions(wrap(sender), words), words)
     }
+
+    private fun wrap(sender: CommandSender): LuxSender =
+        if (sender is Player) BukkitLuxPlayer(sender) else BukkitCommandSender(sender)
 }

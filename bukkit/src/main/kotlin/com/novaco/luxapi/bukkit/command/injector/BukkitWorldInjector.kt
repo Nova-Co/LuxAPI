@@ -1,5 +1,6 @@
 package com.novaco.luxapi.bukkit.command.injector
 
+import com.novaco.luxapi.commons.command.CommandMessages
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.CompletingInjector
 import com.novaco.luxapi.commons.command.sender.CommandSender
@@ -16,10 +17,15 @@ class BukkitWorldInjector : CompletingInjector<World> {
 
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): World {
         val worldName = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Please specify a world name.")
+            ?: throw CommandParseException(CommandMessages.get(sender, "missing_world", "§cError: Please specify a world name."))
 
         return Bukkit.getWorld(worldName)
-            ?: throw CommandParseException("§cError: Could not find world '$worldName'.")
+            ?: throw CommandParseException(
+                CommandMessages.get(
+                    sender, "world_not_found", "§cError: Could not find world '{world}'.",
+                    mapOf("world" to worldName)
+                )
+            )
     }
 
     override fun getSuggestions(sender: CommandSender, args: Array<String>, index: Int): List<String> {

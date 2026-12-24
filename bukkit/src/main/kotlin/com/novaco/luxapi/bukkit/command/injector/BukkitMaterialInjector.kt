@@ -1,5 +1,6 @@
 package com.novaco.luxapi.bukkit.command.injector
 
+import com.novaco.luxapi.commons.command.CommandMessages
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.CompletingInjector
 import com.novaco.luxapi.commons.command.sender.CommandSender
@@ -16,10 +17,15 @@ class BukkitMaterialInjector : CompletingInjector<Material> {
 
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): Material {
         val materialName = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Please specify a material.")
+            ?: throw CommandParseException(CommandMessages.get(sender, "missing_material", "§cError: Please specify a material."))
 
         return Material.matchMaterial(materialName)
-            ?: throw CommandParseException("§cError: Unknown material '$materialName'.")
+            ?: throw CommandParseException(
+                CommandMessages.get(
+                    sender, "material_not_found", "§cError: Unknown material '{material}'.",
+                    mapOf("material" to materialName)
+                )
+            )
     }
 
     override fun getSuggestions(sender: CommandSender, args: Array<String>, index: Int): List<String> {

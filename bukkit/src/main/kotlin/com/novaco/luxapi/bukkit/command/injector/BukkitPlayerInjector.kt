@@ -2,7 +2,9 @@ package com.novaco.luxapi.bukkit.command.injector
 
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.ArgumentInjector
+import com.novaco.luxapi.commons.command.injector.impl.PlayerMessages
 import com.novaco.luxapi.commons.command.sender.CommandSender
+import com.novaco.luxapi.commons.player.LuxPlayer
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 
@@ -22,6 +24,7 @@ class BukkitPlayerInjector : ArgumentInjector<Player> {
      * Instantiates and returns a Bukkit [Player] based on the provided command arguments.
      * Extracts the player's name from the arguments array at the specified index,
      * and attempts to find an exact match for an online player on the server.
+     * `@s` means the player who typed the command.
      *
      * @param sender The entity executing the command.
      * @param args The full array of string arguments provided in the command.
@@ -31,11 +34,15 @@ class BukkitPlayerInjector : ArgumentInjector<Player> {
      */
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): Player {
         val targetName = args.getOrNull(index)
-            ?: throw CommandParseException("§cError: Please specify a player name.")
+            ?: throw PlayerMessages.missing(sender)
+
+        if (targetName == PlayerMessages.SELF) {
+            return (sender as? LuxPlayer)?.parent as? Player ?: throw PlayerMessages.notAPlayer(sender)
+        }
 
         val player = Bukkit.getPlayerExact(targetName)
         if (player == null || !player.isOnline) {
-            throw CommandParseException("§cError: Could not find player '$targetName'. They might be offline.")
+            throw PlayerMessages.notFound(sender, targetName)
         }
 
         return player
