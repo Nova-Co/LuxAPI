@@ -1,5 +1,6 @@
 package com.novaco.luxapi.core.text
 
+import com.novaco.luxapi.commons.extensions.colorize
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
@@ -11,14 +12,28 @@ import net.minecraft.network.chat.TextColor
 object TextUtils {
 
     private val HEX_TOKEN = Regex("&#([A-Fa-f0-9]{6})")
+    private val HEX_COLOR = Regex("(?i)§x((?:§[0-9A-F]){6})")
     private val LEGACY_CODE = Regex("(?i)[&§][0-9A-FK-OR]")
 
     /**
-     * Converts a string with legacy color codes (&) into a colored Component.
+     * Converts a string with color codes such as `&a`, `&l` and `&#RRGGBB` into a colored Component.
+     * An `&` that does not start a color code is kept. A hex color ends earlier formatting such as
+     * bold, the same way `&a` does.
      */
     fun format(text: String): Component {
-        val colorized = text.replace("&", "§")
-        return Component.literal(colorized)
+        val colorized = text.colorize()
+        val matches = HEX_COLOR.findAll(colorized).toList()
+        if (matches.isEmpty()) return Component.literal(colorized)
+
+        val root: MutableComponent = Component.literal(colorized.substring(0, matches.first().range.first))
+        matches.forEachIndexed { index, match ->
+            val end = matches.getOrNull(index + 1)?.range?.first ?: colorized.length
+            val rgb = match.groupValues[1].replace("§", "").toInt(16)
+            val style = Style.EMPTY.withColor(rgb)
+                .withBold(false).withItalic(false).withUnderlined(false).withStrikethrough(false).withObfuscated(false)
+            root.append(Component.literal(colorized.substring(match.range.last + 1, end)).withStyle(style))
+        }
+        return root
     }
 
     /**
@@ -36,31 +51,9 @@ object TextUtils {
     }
 
     /**
-     * Converts a string containing `&#RRGGBB` hex tokens into a styled Component.
-     * Text outside hex tokens falls back to legacy (&) formatting.
+     * Same as [format], which also converts `&#RRGGBB`.
      */
-    fun formatHex(text: String): Component {
-        val matches = HEX_TOKEN.findAll(text).toList()
-        if (matches.isEmpty()) return format(text)
-
-        val root: MutableComponent = Component.empty()
-        var cursor = 0
-        var color: TextColor? = null
-
-        for (match in matches) {
-            if (match.range.first > cursor) {
-                val segment = Component.literal(text.substring(cursor, match.range.first))
-                root.append(if (color != null) segment.withStyle(Style.EMPTY.withColor(color)) else segment)
-            }
-            color = TextColor.fromRgb(match.groupValues[1].toInt(16))
-            cursor = match.range.last + 1
-        }
-        if (cursor < text.length) {
-            val segment = Component.literal(text.substring(cursor))
-            root.append(segment.withStyle(Style.EMPTY.withColor(color)))
-        }
-        return root
-    }
+    fun formatHex(text: String): Component = format(text)
 
     /**
      * Renders [text] as a smooth per-character color gradient from [from] to [to].

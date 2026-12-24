@@ -1,6 +1,7 @@
 package com.novaco.luxapi.bukkit.command
 
 import com.novaco.luxapi.commons.command.sender.CommandSender
+import com.novaco.luxapi.commons.extensions.colorize
 import org.bukkit.entity.Player
 import java.util.UUID
 
@@ -29,12 +30,12 @@ class BukkitCommandSender(private val sender: org.bukkit.command.CommandSender) 
         get() = if (sender is Player) sender.uniqueId else null
 
     /**
-     * Sends a raw text message directly to the command sender.
+     * Sends a text message, with color codes such as `&a`, to the command sender.
      *
      * @param message The string content to be displayed in the sender's chat or console output.
      */
     override fun sendMessage(message: String) {
-        sender.sendMessage(message)
+        sender.sendMessage(message.colorize())
     }
 
     /**

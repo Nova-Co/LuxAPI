@@ -142,6 +142,31 @@ class MinecraftLuxPlayerTest {
     }
 
     @Test
+    fun `colors every text`() {
+        val sent = sentPackets()
+
+        player.sendMessage("&aHi")
+        player.sendTitle("&bReady", "&cGo")
+        player.sendActionBar("&d+10")
+        player.kick("&eBye")
+
+        verify(native).sendSystemMessage(Component.literal("§aHi"))
+        verify(connection).disconnect(Component.literal("§eBye"))
+        assertEquals("§bReady", sent.filterIsInstance<ClientboundSetTitleTextPacket>().single().text().string)
+        assertEquals("§cGo", sent.filterIsInstance<ClientboundSetSubtitleTextPacket>().single().text().string)
+        assertEquals("§d+10", sent.filterIsInstance<ClientboundSetActionBarTextPacket>().single().text().string)
+    }
+
+    @Test
+    fun `counts the empty main slots without armour and offhand`() {
+        assertEquals(36, player.freeSlots)
+        native.inventory.items[0] = ItemStack(Items.DIAMOND)
+        native.inventory.items[35] = ItemStack(Items.DIAMOND)
+        native.inventory.offhand[0] = ItemStack(Items.SHIELD)
+        assertEquals(34, player.freeSlots)
+    }
+
+    @Test
     fun `plays a sound from a resource pack only for the player`() {
         val sound = ArgumentCaptor.forClass(SoundEvent::class.java)
         player.playSound("mypack:win", 0.5f, 2f)

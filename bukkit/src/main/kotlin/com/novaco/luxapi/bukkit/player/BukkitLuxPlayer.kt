@@ -1,5 +1,6 @@
 package com.novaco.luxapi.bukkit.player
 
+import com.novaco.luxapi.commons.extensions.colorize
 import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.InventorySnapshot
 import com.novaco.luxapi.commons.player.Location
@@ -46,8 +47,11 @@ class BukkitLuxPlayer(private val bukkitPlayer: Player) : LuxPlayer {
             Location(bukkitPlayer.world.key.toString(), it.x, it.y, it.z, it.yaw, it.pitch)
         }
 
+    override val freeSlots: Int
+        get() = bukkitPlayer.inventory.storageContents.count { it == null || it.type == Material.AIR }
+
     override fun sendMessage(message: String) {
-        bukkitPlayer.sendMessage(message)
+        bukkitPlayer.sendMessage(message.colorize())
     }
 
     override fun hasPermission(permission: String): Boolean {
@@ -59,11 +63,11 @@ class BukkitLuxPlayer(private val bukkitPlayer: Player) : LuxPlayer {
     }
 
     override fun sendTitle(title: String, subtitle: String, fadeIn: Int, stay: Int, fadeOut: Int) {
-        bukkitPlayer.sendTitle(title, subtitle, fadeIn, stay, fadeOut)
+        bukkitPlayer.sendTitle(title.colorize(), subtitle.colorize(), fadeIn, stay, fadeOut)
     }
 
     override fun sendActionBar(message: String) {
-        bukkitPlayer.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacy(message))
+        bukkitPlayer.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacy(message.colorize()))
     }
 
     override fun playSound(id: String, volume: Float, pitch: Float) {
@@ -100,7 +104,7 @@ class BukkitLuxPlayer(private val bukkitPlayer: Player) : LuxPlayer {
     }
 
     override fun kick(reason: String) {
-        bukkitPlayer.kickPlayer(reason)
+        bukkitPlayer.kickPlayer(reason.colorize())
     }
 
     private fun findWorld(id: String): World? {

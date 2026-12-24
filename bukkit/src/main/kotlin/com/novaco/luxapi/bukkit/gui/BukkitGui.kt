@@ -1,5 +1,6 @@
 package com.novaco.luxapi.bukkit.gui
 
+import com.novaco.luxapi.commons.extensions.colorize
 import com.novaco.luxapi.commons.gui.AbstractGui
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.GuiPane
@@ -33,7 +34,7 @@ open class BukkitGui @JvmOverloads constructor(
 
     override fun createSurface(): Inventory {
         val holder = LuxGuiHolder(this)
-        return Bukkit.createInventory(holder, rows * 9, title).also(holder::bind)
+        return Bukkit.createInventory(holder, rows * 9, title.colorize()).also(holder::bind)
     }
 
     override fun draw(surface: Inventory, slot: Int, item: GuiItem?) {
@@ -72,10 +73,10 @@ open class BukkitGui @JvmOverloads constructor(
         val meta = itemStack.itemMeta
         if (meta != null) {
             if (guiItem.displayName.isNotEmpty()) {
-                meta.setDisplayName(guiItem.displayName)
+                meta.setDisplayName(guiItem.displayName.colorize())
             }
             if (guiItem.lore.isNotEmpty()) {
-                meta.lore = guiItem.lore
+                meta.lore = guiItem.lore.map { it.colorize() }
             }
             if (guiItem.customModelData != 0) {
                 meta.setCustomModelData(guiItem.customModelData)

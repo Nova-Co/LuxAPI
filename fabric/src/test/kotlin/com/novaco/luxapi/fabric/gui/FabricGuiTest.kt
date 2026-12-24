@@ -83,6 +83,15 @@ class FabricGuiTest {
     }
 
     @Test
+    fun `colors the name and lore of an item`() {
+        val item = GuiItem(material = "minecraft:stone", displayName = "&aShop & more", lore = listOf("&#FF8800Cheap"))
+        val stack = FabricGui("Test", 1, mapOf(0 to item)).container.getItem(0)
+
+        assertEquals("§aShop & more", stack.get(DataComponents.CUSTOM_NAME)?.string)
+        assertEquals(0xFF8800, stack.get(DataComponents.LORE)?.lines()?.single()?.siblings?.single()?.style?.color?.value)
+    }
+
+    @Test
     fun `test gui open triggers native menu provider`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<FabricLuxPlayer>()

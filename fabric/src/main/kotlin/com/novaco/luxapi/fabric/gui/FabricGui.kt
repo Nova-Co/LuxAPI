@@ -4,9 +4,9 @@ import com.novaco.luxapi.commons.gui.AbstractGui
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.GuiPane
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.core.text.TextUtils
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.SimpleContainer
@@ -43,7 +43,7 @@ open class FabricGui @JvmOverloads constructor(
         ((player.parent as? ServerPlayer)?.containerMenu as? LuxMenu)?.gui === this
 
     override fun show(player: LuxPlayer, surface: SimpleContainer) {
-        val provider = LuxMenuProvider(Component.literal(title)) { id, inventory -> LuxMenu(id, inventory, this, surface) }
+        val provider = LuxMenuProvider(TextUtils.format(title)) { id, inventory -> LuxMenu(id, inventory, this, surface) }
         (player.parent as ServerPlayer).openMenu(provider)
     }
 
@@ -73,11 +73,11 @@ open class FabricGui @JvmOverloads constructor(
         }
 
         if (guiItem.displayName.isNotEmpty()) {
-            itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(guiItem.displayName))
+            itemStack.set(DataComponents.CUSTOM_NAME, TextUtils.format(guiItem.displayName))
         }
 
         if (guiItem.lore.isNotEmpty()) {
-            val loreComponents = guiItem.lore.map { Component.literal(it) }
+            val loreComponents = TextUtils.formatList(guiItem.lore)
             itemStack.set(DataComponents.LORE, ItemLore(loreComponents))
         }
 

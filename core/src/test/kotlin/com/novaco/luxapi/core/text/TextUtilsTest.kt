@@ -1,5 +1,6 @@
 package com.novaco.luxapi.core.text
 
+import com.novaco.luxapi.commons.extensions.colorize
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.Assertions.*
@@ -26,6 +27,22 @@ class TextUtilsTest {
         // The & should be replaced with the section sign §
         val expectedText = "§cError: §fSomething went wrong"
         assertEquals(expectedText, component.string, "The legacy ampersand codes must be correctly converted to section signs.")
+    }
+
+    @Test
+    fun `an ampersand that starts no color code is kept`() {
+        assertEquals("Fish & Chips §aok", TextUtils.format("Fish & Chips &aok").string)
+    }
+
+    @Test
+    fun `hex colors become real component colors and end earlier formatting`() {
+        for (raw in listOf("&lA&#FF8800B&lC&#00ff00D", "&lA&#FF8800B&lC&#00ff00D".colorize())) {
+            val parts = TextUtils.format(raw)
+            assertEquals("§lAB§lCD", parts.string)
+            assertEquals(listOf(0xFF8800, 0x00FF00), parts.siblings.map { it.style.color?.value })
+            assertEquals(listOf(false, false), parts.siblings.map { it.style.isBold || it.style.isItalic })
+            assertEquals(parts, TextUtils.formatHex(raw))
+        }
     }
 
     @Test

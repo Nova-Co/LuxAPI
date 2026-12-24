@@ -5,9 +5,10 @@ import com.novaco.luxapi.commons.player.InventorySnapshot
 import com.novaco.luxapi.commons.player.Location
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.core.effect.SoundUtils
+import com.novaco.luxapi.core.inventory.InventoryUtils
+import com.novaco.luxapi.core.text.TextUtils
 import com.novaco.luxapi.core.title.TitleUtils
 import net.minecraft.core.registries.Registries
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -62,6 +63,9 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
             Location(it.serverLevel().dimension().location().toString(), it.x, it.y, it.z, it.yRot, it.xRot)
         }
 
+    override val freeSlots: Int
+        get() = InventoryUtils.countFreeSlots(serverPlayer)
+
     /**
      * Switches to another native player object. Not needed after a respawn, which is handled already.
      */
@@ -70,7 +74,7 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
     }
 
     override fun sendMessage(message: String) {
-        serverPlayer.sendSystemMessage(Component.literal(message))
+        serverPlayer.sendSystemMessage(TextUtils.format(message))
     }
 
     override fun sendTitle(title: String, subtitle: String) {
@@ -78,11 +82,11 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
     }
 
     override fun sendTitle(title: String, subtitle: String, fadeIn: Int, stay: Int, fadeOut: Int) {
-        TitleUtils.sendTitle(serverPlayer, Component.literal(title), Component.literal(subtitle), fadeIn, stay, fadeOut)
+        TitleUtils.sendTitle(serverPlayer, TextUtils.format(title), TextUtils.format(subtitle), fadeIn, stay, fadeOut)
     }
 
     override fun sendActionBar(message: String) {
-        TitleUtils.sendActionBar(serverPlayer, Component.literal(message))
+        TitleUtils.sendActionBar(serverPlayer, TextUtils.format(message))
     }
 
     override fun playSound(id: String, volume: Float, pitch: Float) {
@@ -117,6 +121,6 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
     }
 
     override fun kick(reason: String) {
-        serverPlayer.connection.disconnect(Component.literal(reason))
+        serverPlayer.connection.disconnect(TextUtils.format(reason))
     }
 }

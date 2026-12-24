@@ -51,6 +51,28 @@ class BukkitLuxPlayerTest {
     }
 
     @Test
+    fun `colors every text`() {
+        player.sendMessage("&aHi & bye")
+        player.sendTitle("&bReady", "&cGo", fadeIn = 1, stay = 2, fadeOut = 3)
+        player.kick("&eBye")
+
+        verify(native).sendMessage("§aHi & bye")
+        verify(native).sendTitle("§bReady", "§cGo", 1, 2, 3)
+        verify(native).kickPlayer("§eBye")
+    }
+
+    @Test
+    fun `counts the empty main slots`() {
+        val slots = arrayOfNulls<ItemStack>(36).also {
+            it[0] = mock<ItemStack>().also { stack -> whenever(stack.type).thenReturn(Material.DIAMOND) }
+            it[1] = mock<ItemStack>().also { stack -> whenever(stack.type).thenReturn(Material.AIR) }
+        }
+        whenever(inventory.storageContents).thenReturn(slots)
+
+        assertEquals(35, player.freeSlots)
+    }
+
+    @Test
     fun `reads the location with the world id`() {
         val world = mock<World>()
         whenever(world.key).thenReturn(NamespacedKey.minecraft("the_nether"))
