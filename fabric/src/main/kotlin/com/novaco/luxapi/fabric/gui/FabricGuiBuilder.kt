@@ -13,8 +13,6 @@ class FabricGuiBuilder : GuiBuilder() {
      * Constructs and returns the fully built FabricLuxGui instance.
      */
     override fun build(): Gui {
-        val gui = FabricGui(title, rows, items)
-        startAnimations(gui)
-        return gui
+        return finish(FabricGui(title, rows, items))
     }
 }

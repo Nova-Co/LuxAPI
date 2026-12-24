@@ -13,8 +13,6 @@ class FabricPaginatedGuiBuilder : PaginatedGuiBuilder() {
      * Constructs and returns the fully built FabricPaginatedGui instance.
      */
     override fun build(): PaginatedGui {
-        val gui = FabricPaginatedGui(title, rows, items, globalItemList, contentSlotList)
-        startAnimations(gui)
-        return gui
+        return finish(FabricPaginatedGui(title, rows, items, contentPanes()))
     }
 }

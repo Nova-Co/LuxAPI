@@ -1,25 +1,28 @@
 package com.novaco.luxapi.fabric.gui
 
 import com.novaco.luxapi.commons.gui.ClickType
-import com.novaco.luxapi.commons.gui.GuiClickEvent
 import com.novaco.luxapi.fabric.player.FabricLuxPlayer
+import net.minecraft.world.SimpleContainer
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.MenuType
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.ItemStack
 
 /**
  * A custom implementation of ChestMenu designed to intercept and manage
  * inventory click packets safely within the LuxAPI architecture.
  */
-class LuxMenu(
+class LuxMenu @JvmOverloads constructor(
     containerId: Int,
     playerInventory: net.minecraft.world.entity.player.Inventory,
-    val gui: FabricGui
+    val gui: FabricGui,
+    surface: SimpleContainer = gui.container
 ) : ChestMenu(
     getMenuType(gui.rows),
     containerId,
     playerInventory,
-    gui.container,
+    surface,
     gui.rows
 ) {
 
@@ -34,26 +37,22 @@ class LuxMenu(
         player: Player
     ) {
         if (slotId in 0 until (gui.rows * 9)) {
-            val guiItem = gui.getItem(slotId)
-
-            if (guiItem != null) {
-                val luxPlayer = FabricLuxPlayer(player as net.minecraft.server.level.ServerPlayer)
-                val mappedClick = mapClickType(clickType, button)
-                val event = GuiClickEvent(luxPlayer, slotId, mappedClick, gui)
-                guiItem.clickHandler?.invoke(event)
-
-                if (event.isCancelled) {
-                    return
-                }
-            } else {
-                return
-            }
+            if (clickType == net.minecraft.world.inventory.ClickType.PICKUP_ALL) return
+            val luxPlayer = FabricLuxPlayer(player as net.minecraft.server.level.ServerPlayer)
+            val mayMove = gui.click(luxPlayer, slotId, mapClickType(clickType, button))
+            if (!mayMove || player.containerMenu !== this) return
         } else if (clickType == net.minecraft.world.inventory.ClickType.QUICK_MOVE) {
             return
         }
 
         super.clicked(slotId, button, clickType, player)
     }
+
+    /**
+     * Keeps a double click in the player's own inventory from collecting matching items out of the GUI.
+     */
+    override fun canTakeItemForPickAll(stack: ItemStack, slot: Slot): Boolean =
+        slot.container !== container && super.canTakeItemForPickAll(stack, slot)
 
     /**
      * Fired by vanilla when this menu closes for [player], whether via [FabricGui.close] or a
