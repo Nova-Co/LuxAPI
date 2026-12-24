@@ -120,13 +120,37 @@ This repo's own `fabric.mod.json`/`neoforge.mods.toml` and the `:fabric:runClien
 
 ## Core concept: `LuxPlayer`
 
-Almost every API surface in LuxAPI takes a `LuxPlayer`, not a raw `ServerPlayer` — it's the cross-platform player abstraction that lets the same call work identically on Fabric and NeoForge. You get one from `PlayerManager`:
+Almost every API surface in LuxAPI takes a `LuxPlayer`, not a raw `ServerPlayer` — it's the cross-platform player abstraction that lets the same call work identically on Fabric, NeoForge and Bukkit. You get one from `PlayerManager`:
 
 ```kotlin
 val luxPlayer: LuxPlayer? = PlayerManager.getPlayer(uuid) // or getPlayer(name)
 ```
 
-Command handlers and GUI callbacks hand you a `LuxPlayer` directly. If you need the underlying platform player back for a Minecraft-native API, `LuxPlayer.parent` holds it (cast to `ServerPlayer`).
+Command handlers and GUI callbacks hand you a `LuxPlayer` directly. If you need the underlying platform player back for a Minecraft-native API, `LuxPlayer.parent` holds it (cast to `ServerPlayer`, or to `Player` on Bukkit). Read `parent` again when you need it instead of keeping it: Minecraft creates a new `ServerPlayer` on respawn. The `LuxPlayer` itself can be kept while the player is online.
+
+The everyday actions need no platform code:
+
+```kotlin
+fun startRound(player: LuxPlayer) {
+    val saved = player.saveInventory()          // main slots, armour and offhand; saved.data is plain text
+    player.setMetadata("inventory", saved)
+
+    player.teleport(Location("minecraft:overworld", 0.5, 80.0, 0.5, yaw = 90f))
+    player.sendTitle("Ready", "Go!", fadeIn = 5, stay = 40, fadeOut = 5)
+    player.sendActionBar("Round 1")
+    player.playSound("minecraft:entity.player.levelup", pitch = 1.5f)
+}
+
+fun endRound(player: LuxPlayer) {
+    player.getMeta<InventorySnapshot>("inventory")?.let(player::restoreInventory)
+    player.runCommand("spawn")                  // as the player, with the player's own permissions
+}
+```
+
+- `teleport` returns false for an unknown world or a cancelled teleport. Use `player.teleport(other)` to go to another player.
+- `restoreInventory` replaces the whole inventory. A damaged snapshot throws `IllegalArgumentException` and changes nothing. A snapshot from Fabric or NeoForge cannot be restored on Bukkit, nor the other way round.
+- Metadata is gone when the player leaves. To keep a snapshot for longer, store `saved.data` with `Attributes`.
+- Messages, titles and sounds work from any thread. Everything else must run on the main thread.
 
 ## Quick start
 

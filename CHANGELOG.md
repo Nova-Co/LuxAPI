@@ -19,6 +19,9 @@ Per-release detail (when a release warrants more than a summary line) lives in `
 - Commands, sub-commands and suggestions are hidden from senders who may not use them.
 - Fixed commands: a class with only `@SubCommand` methods could not be registered, `LuxPlayer` senders and arguments never worked on Bukkit, the console got no suggestions on Fabric and NeoForge, and an unknown player name reached the command as null on Fabric and NeoForge.
 - Changed: extra arguments are now an error, so a custom injector that reads several words needs `@Arg(greedy = true)`. A mistyped sub-command no longer runs a main method that takes no arguments. On Bukkit the sender of a player's command is a `BukkitLuxPlayer` instead of a `BukkitCommandSender`.
+- `LuxPlayer` can now teleport, show timed titles and action bar messages, play sounds, run commands as the player, close the open screen, and save and restore the inventory, on Fabric, NeoForge and Bukkit. `PlayerManager.getPlayer(...)` can be called directly.
+- Fixed players: titles did nothing on Fabric and NeoForge, a `LuxPlayer` kept pointing at the dead player after a respawn, and a player who rejoined within two seconds could be dropped from the cache.
+- Changed: the catch, defeat, level-up, evolution and egg-hatch hooks in `HookManager` now fire; before, they never did. `getPlayer` returns null right after a player leaves, and `LuxPlayer.parent` can return a new object after a respawn.
 - Maven coordinates changed: the group is now `io.github.nova-co` (was `com.novaco.luxapi`). Kotlin/Java source packages (`com.novaco.luxapi.*`) are unchanged, so only dependency declarations in consumer builds need updating.
 - Publishing now targets Maven Central through the `com.vanniktech.maven.publish` plugin, with a manual/release-triggered `publish.yml` workflow that builds and tests before publishing.
 - README usage and dependency instructions updated for the new coordinates.
