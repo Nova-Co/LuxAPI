@@ -1,9 +1,5 @@
 package com.novaco.luxapi.fabric
 
-import com.novaco.luxapi.cobblemon.LuxCobblemon
-import com.novaco.luxapi.cobblemon.boss.aggro.BossDamageListener
-import com.novaco.luxapi.cobblemon.evolution.EvolutionHookManager
-import com.novaco.luxapi.cobblemon.npc.event.NPCInteractionListener
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.chat.placeholder.DefaultPlayerProvider
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
@@ -27,15 +23,13 @@ import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.fabric.scheduler.FabricLuxScheduler
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
-import net.fabricmc.fabric.api.event.player.UseEntityCallback
-import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.InteractionResult
+import net.fabricmc.loader.api.FabricLoader
 import org.slf4j.LoggerFactory
 
 /**
- * The main entry point and initializer for the Fabric platform.
+ * The main entry point and initializer for the Fabric platform. Starting it again does nothing, so
+ * several mods can list it as an entrypoint.
  */
 class LuxFabricInitializer : ModInitializer {
 
@@ -55,41 +49,36 @@ class LuxFabricInitializer : ModInitializer {
             private set
 
         val playerLookupService: PlayerLookupService = InMemoryPlayerLookupService()
+
+        private var started = false
     }
 
     override fun onInitialize() {
+        if (started) return
+        started = true
         logger.info("Initializing LuxAPI for Fabric 1.21.1...")
 
         LuxAPI.init()
-        LuxCobblemon.init()
 
-        ServiceManager.register(PermissionChecker::class.java, FabricPermissionChecker())
+        if (!ServiceManager.has(PermissionChecker::class.java)) {
+            ServiceManager.register(PermissionChecker::class.java, FabricPermissionChecker())
+        }
 
         PlaceholderManager.register(DefaultPlayerProvider())
-
-        EvolutionHookManager.initialize()
 
         LuxAPI.guiProvider = { FabricGuiBuilder() }
         LuxAPI.paginatedGuiProvider = { FabricPaginatedGuiBuilder() }
 
         FabricEventBridge.register()
 
+        if (FabricLoader.getInstance().isModLoaded("cobblemon") && hasCobblemonModule()) {
+            FabricCobblemonSupport.register()
+        } else {
+            logger.info("Cobblemon is not installed or the LuxAPI cobblemon module is not bundled. Cobblemon features are off.")
+        }
+
         val initializedCount = FabricInitializerRunner.runAll()
         logger.info("LuxAPI ran $initializedCount auto-discovered init task(s) via the 'luxapi:init' entrypoint.")
-
-        UseEntityCallback.EVENT.register { player, world, hand, target, hitResult ->
-            if (!world.isClientSide && player is ServerPlayer) {
-                if (NPCInteractionListener.onInteract(player, target)) {
-                    return@register InteractionResult.SUCCESS
-                }
-            }
-            InteractionResult.PASS
-        }
-
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register { entity, source, amount ->
-            BossDamageListener.processDamage(entity, source.directEntity, amount)
-            true
-        }
 
         CommandRegistrationCallback.EVENT.register { dispatcher, _, _ ->
             commandManager.setDispatcher(dispatcher)
@@ -114,5 +103,12 @@ class LuxFabricInitializer : ModInitializer {
             LuxServerManager.clear()
             playerManager = null
         }
+    }
+
+    private fun hasCobblemonModule(): Boolean = try {
+        Class.forName("com.novaco.luxapi.cobblemon.LuxCobblemon", false, javaClass.classLoader)
+        true
+    } catch (_: ClassNotFoundException) {
+        false
     }
 }
