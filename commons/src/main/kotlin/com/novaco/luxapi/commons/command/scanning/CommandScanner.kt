@@ -8,11 +8,9 @@ import java.lang.reflect.Modifier
  * Classpath-scanning auto-registration for `@Command`-annotated classes, so devs
  * don't have to hand-call `manager.register(...)` per command class.
  *
- * **Scope note:** resolves classes via `java.class.path`, which only enumerates the
- * flat classpath a plain JVM process was launched with — this covers a standalone
- * Bukkit/Spigot plugin jar correctly. Fabric/NeoForge load mod jars through their own
- * isolated (Knot/ModLauncher) classloaders, which are not reflected in `java.class.path`,
- * so scanning silently finds nothing there. On those platforms, discover the command
+ * **Scope note:** finds classes through [ClasspathScanner], which sees the jar of a
+ * Bukkit/Spigot plugin. Fabric/NeoForge load mod jars through their own isolated
+ * (Knot/ModLauncher) classloaders, so scanning silently finds nothing there. On those platforms, discover the command
  * classes yourself (e.g. via a small static list) and pass them to [registerAll] instead —
  * annotation classes still only need a no-arg constructor either way.
  */
@@ -25,7 +23,7 @@ object CommandScanner {
      *
      * @param manager The [CommandManager] to register discovered commands into.
      * @param basePackage The root package to scan, e.g. `"com.example.myplugin.commands"`.
-     * @param classLoader The classloader used to load discovered classes.
+     * @param classLoader The classloader to search and load from, usually your plugin's own.
      * @return The number of command classes successfully registered.
      */
     fun scanAndRegister(

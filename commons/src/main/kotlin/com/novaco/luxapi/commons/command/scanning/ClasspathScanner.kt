@@ -1,33 +1,37 @@
 package com.novaco.luxapi.commons.command.scanning
 
 import java.io.File
+import java.net.URLClassLoader
 import java.util.jar.JarFile
 
 /**
- * Plain `java.class.path` classpath walker (directories and jars), extracted out of
- * [CommandScanner] so other classpath-based scanners (e.g. Bukkit's init-task discovery)
- * can reuse the same directory/jar traversal without duplicating it.
+ * Finds classes by package in directories and jars.
  *
- * **Scope note carried over from [CommandScanner]:** only sees a flat classpath, so this
- * works correctly for a standalone Bukkit/Spigot plugin jar but is blind to Fabric/NeoForge
- * mod jars behind their own Knot/ModLauncher classloaders.
+ * Looks at the files of the given class loader when it is a [URLClassLoader], as Bukkit plugin
+ * class loaders are, and at `java.class.path`. It does not see Fabric and NeoForge mod jars.
  */
 object ClasspathScanner {
 
     /**
-     * Finds every class under [basePackage] (and its subpackages) on the classpath,
-     * loading each via [classLoader]. Classes that fail to load are silently skipped.
+     * Finds every class under [basePackage] and its subpackages, loading each via [classLoader].
+     * Classes that fail to load are silently skipped.
+     *
+     * @param basePackage The package to search, e.g. `"com.example.myplugin.commands"`.
+     * @param classLoader The class loader to search and to load with, usually your plugin's own.
      */
     fun findClasses(basePackage: String, classLoader: ClassLoader): List<Class<*>> {
         val path = basePackage.replace('.', '/')
-        val classpathEntries = System.getProperty("java.class.path", "")
+        val ownFiles = (classLoader as? URLClassLoader)?.urLs.orEmpty()
+            .filter { it.protocol == "file" }
+            .map { File(it.toURI()) }
+        val classpathFiles = System.getProperty("java.class.path", "")
             .split(File.pathSeparatorChar)
             .filter { it.isNotBlank() }
+            .map { File(it) }
 
-        val classNames = mutableListOf<String>()
+        val classNames = linkedSetOf<String>()
 
-        for (entry in classpathEntries) {
-            val file = File(entry)
+        for (file in (ownFiles + classpathFiles).distinct()) {
             when {
                 file.isDirectory -> {
                     val root = File(file, path)

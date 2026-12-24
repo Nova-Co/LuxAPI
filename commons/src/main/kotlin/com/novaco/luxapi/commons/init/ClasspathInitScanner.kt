@@ -4,9 +4,9 @@ import com.novaco.luxapi.commons.command.scanning.ClasspathScanner
 import java.lang.reflect.Modifier
 
 /**
- * Classpath-based [InitializationTask] discovery — the same `java.class.path` walk
+ * Classpath-based [InitializationTask] discovery — the same [ClasspathScanner] walk
  * [com.novaco.luxapi.commons.command.scanning.CommandScanner] uses for `@Command` classes,
- * reused here for init tasks. Carries the same scope limit: works for a standalone
+ * reused here for init tasks. Carries the same scope limit: works for a
  * Bukkit/Spigot plugin jar, blind to Fabric/NeoForge mod jars behind their own
  * classloaders — those two platforms use their native mod-scan APIs instead
  * (`FabricInitializerRunner`, `NeoForgeInitScanner`), not this class.
