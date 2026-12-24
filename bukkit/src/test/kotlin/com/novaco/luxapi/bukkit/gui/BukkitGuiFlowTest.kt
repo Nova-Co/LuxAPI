@@ -1,0 +1,220 @@
+package com.novaco.luxapi.bukkit.gui
+
+import com.novaco.luxapi.bukkit.player.BukkitLuxPlayer
+import com.novaco.luxapi.commons.gui.GuiItem
+import org.bukkit.Bukkit
+import org.bukkit.Material
+import org.bukkit.Server
+import org.bukkit.entity.Player
+import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryAction
+import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
+import org.bukkit.inventory.InventoryView
+import org.bukkit.inventory.ItemFactory
+import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.ItemMeta
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.util.UUID
+import java.util.logging.Logger
+
+class BukkitGuiFlowTest {
+
+    companion object {
+        @JvmStatic
+        @BeforeAll
+        fun installServer() {
+            val server = mock<Server>()
+            val itemFactory = mock<ItemFactory>()
+            whenever(server.logger).thenReturn(Logger.getLogger("test"))
+            whenever(server.itemFactory).thenReturn(itemFactory)
+            whenever(itemFactory.getItemMeta(any())).thenAnswer { mock<ItemMeta>() }
+            whenever(itemFactory.isApplicable(any<ItemMeta>(), any<Material>())).thenReturn(true)
+            whenever(server.createInventory(anyOrNull(), any<Int>(), any<String>())).thenAnswer { call ->
+                fakeInventory(call.getArgument(0), call.getArgument(1))
+            }
+            Bukkit.setServer(server)
+        }
+
+        private fun fakeInventory(holder: InventoryHolder?, size: Int): Inventory {
+            val contents = arrayOfNulls<ItemStack>(size)
+            val inventory = mock<Inventory>()
+            whenever(inventory.holder).thenReturn(holder)
+            whenever(inventory.size).thenReturn(size)
+            whenever(inventory.getItem(any<Int>())).thenAnswer { contents[it.getArgument(0)] }
+            doAnswer { contents[it.getArgument(0)] = it.getArgument(1); null }
+                .whenever(inventory).setItem(any<Int>(), anyOrNull())
+            return inventory
+        }
+    }
+
+    private val listener = BukkitGuiListener(mock())
+
+    private inner class Viewer {
+        val native: Player = mock()
+        val lux get() = BukkitLuxPlayer(native)
+        var top: Inventory? = null
+
+        init {
+            whenever(native.uniqueId).thenReturn(UUID.randomUUID())
+            whenever(native.isOnline).thenReturn(true)
+            whenever(native.openInventory).thenAnswer { view() }
+            whenever(native.openInventory(any<Inventory>())).thenAnswer { call ->
+                closeCurrent()
+                top = call.getArgument(0)
+                view()
+            }
+        }
+
+        private fun view(): InventoryView {
+            val current = top
+            return mock<InventoryView>().also { whenever(it.topInventory).thenReturn(current) }
+        }
+
+        fun closeCurrent() {
+            val current = top ?: return
+            top = null
+            val event = mock<InventoryCloseEvent>()
+            whenever(event.inventory).thenReturn(current)
+            whenever(event.player).thenReturn(native)
+            listener.onClose(event)
+        }
+
+        /** Clicks and returns whether the server was told to cancel the move. */
+        fun click(slot: Int, click: ClickType = ClickType.LEFT, action: InventoryAction = InventoryAction.PICKUP_ALL): Boolean {
+            var cancelled = false
+            val event = mock<InventoryClickEvent>()
+            whenever(event.inventory).thenReturn(top)
+            whenever(event.rawSlot).thenReturn(slot)
+            whenever(event.click).thenReturn(click)
+            whenever(event.action).thenReturn(action)
+            whenever(event.whoClicked).thenReturn(native)
+            doAnswer { cancelled = it.getArgument(0); null }.whenever(event).isCancelled = any()
+            listener.onClick(event)
+            return cancelled
+        }
+    }
+
+    @Test
+    fun `opening another gui does not close the inventory first`() {
+        val viewer = Viewer()
+        val first = BukkitGui("First", 3, mapOf(0 to GuiItem("minecraft:apple")))
+        val second = BukkitGui("Second", 3, emptyMap())
+        first.open(viewer.lux)
+        second.open(viewer.lux)
+
+        assertSame(second.inventory, viewer.top)
+        assertFalse(first.hasViewers())
+        assertTrue(second.hasViewers())
+        assertEquals(Material.APPLE, first.inventory.getItem(0)?.type)
+        verify(viewer.native, never()).closeInventory()
+    }
+
+    @Test
+    fun `paged items and page buttons react to clicks`() {
+        val clicked = mutableListOf<Int>()
+        val gui = BukkitPaginatedGuiBuilder().rows(1)
+            .globalItems(List(3) { index -> GuiItem("minecraft:stone").onClick { clicked += index } })
+            .contentSlots(listOf(0, 1))
+            .nextButton(8, GuiItem("minecraft:arrow"))
+            .build() as BukkitPaginatedGui
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        viewer.click(1)
+        viewer.click(8)
+        viewer.click(0)
+
+        assertEquals(listOf(1, 2), clicked)
+    }
+
+    @Test
+    fun `viewers of a paged gui have their own inventory`() {
+        val gui = BukkitPaginatedGui("Paged", 1, emptyMap(), listOf(GuiItem("minecraft:apple"), GuiItem("minecraft:stick")), listOf(0))
+        val first = Viewer()
+        val second = Viewer()
+        gui.open(first.lux)
+        gui.open(second.lux)
+
+        gui.setPage(first.lux, 1)
+
+        assertNotSame(first.top, second.top)
+        assertEquals(Material.STICK, first.top?.getItem(0)?.type)
+        assertEquals(Material.APPLE, second.top?.getItem(0)?.type)
+    }
+
+    @Test
+    fun `items cannot be moved into or out of the gui`() {
+        val gui = BukkitGui("Safe", 1, mapOf(0 to GuiItem("minecraft:diamond")))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        assertTrue(viewer.click(0))
+        assertTrue(viewer.click(5))
+        assertTrue(viewer.click(20, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY))
+        assertTrue(viewer.click(20, ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR))
+        assertFalse(viewer.click(20))
+    }
+
+    @Test
+    fun `dragging is cancelled only when it touches the gui`() {
+        val dragged = BukkitGui("Drag", 1, emptyMap()).inventory
+
+        fun drag(vararg slots: Int): InventoryDragEvent {
+            val event = mock<InventoryDragEvent>()
+            whenever(event.inventory).thenReturn(dragged)
+            whenever(event.rawSlots).thenReturn(slots.toSet())
+            listener.onDrag(event)
+            return event
+        }
+
+        verify(drag(8, 9)).isCancelled = true
+        verify(drag(9, 10), never()).isCancelled = true
+    }
+
+    @Test
+    fun `a failing handler still leaves the click cancelled`() {
+        val gui = BukkitGui("Broken", 1, mapOf(0 to GuiItem("minecraft:diamond").onClick { error("boom") }))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+        val event = mock<InventoryClickEvent>()
+        whenever(event.inventory).thenReturn(viewer.top)
+        whenever(event.rawSlot).thenReturn(0)
+        whenever(event.click).thenReturn(ClickType.LEFT)
+        whenever(event.whoClicked).thenReturn(viewer.native)
+
+        runCatching { listener.onClick(event) }
+
+        verify(event).isCancelled = true
+        verify(event, never()).isCancelled = false
+    }
+
+    @Test
+    fun `closing the inventory ends the viewer's session`() {
+        var closed = 0
+        val gui = BukkitGuiBuilder().rows(1).onClose { closed++ }.build()
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        viewer.closeCurrent()
+
+        assertFalse(gui.hasViewers())
+        assertEquals(1, closed)
+    }
+}

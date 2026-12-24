@@ -2,11 +2,13 @@ package com.novaco.luxapi.bukkit.gui
 
 import com.novaco.luxapi.bukkit.player.BukkitLuxPlayer
 import com.novaco.luxapi.commons.gui.ClickType
-import com.novaco.luxapi.commons.gui.GuiClickEvent
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
+import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.plugin.Plugin
 
 /**
@@ -18,33 +20,51 @@ import org.bukkit.plugin.Plugin
  */
 class BukkitGuiListener(private val plugin: Plugin) : Listener {
 
+    /**
+     * Starts listening. Call it once.
+     */
     fun register() {
         plugin.server.pluginManager.registerEvents(this, plugin)
     }
 
+    /**
+     * Sends clicks on the GUI's own slots to the GUI, and cancels clicks in the player's inventory
+     * that would move items into or out of it.
+     */
     @EventHandler
     fun onClick(event: InventoryClickEvent) {
-        val holder = event.inventory.holder as? LuxGuiHolder ?: return
-        val gui = holder.gui
-        val clickedSlot = event.rawSlot
+        val gui = (event.inventory.holder as? LuxGuiHolder)?.gui ?: return
+        val slot = event.rawSlot
 
-        // Only intercept clicks inside the GUI's own top inventory; leave the
-        // player's own inventory (bottom half of the open view) untouched.
-        if (clickedSlot < 0 || clickedSlot >= gui.rows * 9) return
-
-        val guiItem = gui.getItem(clickedSlot) ?: run {
-            event.isCancelled = true
+        if (slot < 0) return
+        if (slot >= gui.rows * 9) {
+            if (event.action == InventoryAction.MOVE_TO_OTHER_INVENTORY || event.action == InventoryAction.COLLECT_TO_CURSOR) {
+                event.isCancelled = true
+            }
             return
         }
 
-        val bukkitPlayer = event.whoClicked as? Player ?: return
-        val luxPlayer = BukkitLuxPlayer(bukkitPlayer)
-        val mappedClick = mapClickType(event.click)
-        val clickEvent = GuiClickEvent(luxPlayer, clickedSlot, mappedClick, gui)
+        event.isCancelled = true
+        if (event.click == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK) return
+        val player = event.whoClicked as? Player ?: return
+        event.isCancelled = !gui.click(BukkitLuxPlayer(player), slot, mapClickType(event.click))
+    }
 
-        guiItem.clickHandler?.invoke(clickEvent)
+    /**
+     * Cancels dragging items over any of the GUI's own slots.
+     */
+    @EventHandler
+    fun onDrag(event: InventoryDragEvent) {
+        val gui = (event.inventory.holder as? LuxGuiHolder)?.gui ?: return
+        if (event.rawSlots.any { it < gui.rows * 9 }) event.isCancelled = true
+    }
 
-        event.isCancelled = clickEvent.isCancelled
+    /**
+     * Tells the GUI that a viewer left, however the inventory was closed.
+     */
+    @EventHandler
+    fun onClose(event: InventoryCloseEvent) {
+        (event.inventory.holder as? LuxGuiHolder)?.gui?.viewerLeft(event.player)
     }
 
     companion object {
