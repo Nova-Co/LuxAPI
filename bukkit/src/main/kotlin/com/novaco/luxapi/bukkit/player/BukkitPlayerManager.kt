@@ -31,7 +31,7 @@ class BukkitPlayerManager : PlayerManager {
     }
 
     override fun getPlayer(name: String): LuxPlayer? {
-        val active = cachedPlayers.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        val active = cachedPlayers.values.firstOrNull { it.name.equals(name, ignoreCase = true) && it.isOnline }
         if (active != null) return active
 
         val nativePlayer = Bukkit.getPlayerExact(name) ?: return null
@@ -39,7 +39,7 @@ class BukkitPlayerManager : PlayerManager {
     }
 
     override fun getPlayer(uuid: UUID): LuxPlayer? {
-        val active = cachedPlayers[uuid]
+        val active = cachedPlayers[uuid]?.takeIf { it.isOnline }
         if (active != null) return active
 
         val nativePlayer = Bukkit.getPlayer(uuid) ?: return null

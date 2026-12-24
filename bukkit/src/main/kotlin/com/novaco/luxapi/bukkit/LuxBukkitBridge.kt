@@ -14,6 +14,7 @@ import com.novaco.luxapi.commons.init.ClasspathInitScanner
 import com.novaco.luxapi.commons.permission.PermissionChecker
 import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.commons.service.ServiceManager
 import org.bukkit.plugin.Plugin
 
@@ -47,6 +48,7 @@ object LuxBukkitBridge {
         ServiceManager.register(PermissionChecker::class.java, BukkitPermissionChecker())
 
         val playerManager = BukkitPlayerManager()
+        ServiceManager.register(PlayerManager::class.java, playerManager)
         InjectorRegistry.registerPlayerInjector(playerManager, playerLookupService)
         InjectorRegistry.registerOfflinePlayerInjector(playerManager, playerLookupService)
 
