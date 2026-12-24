@@ -1,6 +1,7 @@
 package com.novaco.luxapi.database.attribute
 
 import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.database.DatabaseTasks
 import com.novaco.luxapi.database.service.DatabaseService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -11,17 +12,14 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /**
- * A simple mock DatabaseService to intercept async queries.
+ * A DatabaseService without a real connection.
  */
 class MockDatabaseService : DatabaseService {
-    var asyncQueriesExecuted = 0
-
     override fun getConnection(): Connection {
         throw NotImplementedError("Not needed for this test.")
     }
 
     override fun executeAsync(query: (Connection) -> Unit): CompletableFuture<Void> {
-        asyncQueriesExecuted++
         // Simulate immediate successful execution (bypassing the real connection)
         query(mockConnection())
         return CompletableFuture.completedFuture(null)
@@ -72,28 +70,29 @@ class PersistentAttributeTest {
         assertFalse(attribute.isLoaded, "Should initially be unloaded.")
 
         attribute.loadAsync()
+        DatabaseTasks.finish(5000)
 
         assertTrue(attribute.loadTriggered, "loadData must be triggered.")
         assertTrue(attribute.isLoaded, "isLoaded state must be true after loading.")
-        assertEquals(1, mockService.asyncQueriesExecuted, "One async query should be dispatched.")
     }
 
     @Test
     fun `test save is blocked if data is not loaded`() {
         attribute.saveAsync()
+        DatabaseTasks.finish(5000)
 
         assertFalse(attribute.saveTriggered, "Save should abort if isLoaded is false.")
-        assertEquals(0, mockService.asyncQueriesExecuted, "No query should be dispatched.")
     }
 
     @Test
     fun `test async save executes if data is loaded`() {
         // Force the loaded state
         attribute.loadAsync()
+        DatabaseTasks.finish(5000)
 
         attribute.saveAsync()
+        DatabaseTasks.finish(5000)
 
         assertTrue(attribute.saveTriggered, "Save should trigger if isLoaded is true.")
-        assertEquals(2, mockService.asyncQueriesExecuted, "Load and Save both dispatch async queries.")
     }
 }

@@ -17,16 +17,17 @@ class QueryBuilder<T> internal constructor(
     private val service: DatabaseService,
     private val sql: String,
     private val params: Array<out Any?> = emptyArray(),
-    private val mapper: ((ResultSet) -> T)? = null
+    private val mapper: ((ResultSet) -> T)? = null,
+    private val strict: Boolean = false
 ) {
 
     private val logger = LoggerFactory.getLogger(QueryBuilder::class.java)
 
     fun bind(vararg params: Any?): QueryBuilder<T> =
-        QueryBuilder(service, sql, params, mapper)
+        QueryBuilder(service, sql, params, mapper, strict)
 
     fun <R> map(mapper: (ResultSet) -> R): QueryBuilder<R> =
-        QueryBuilder(service, sql, params, mapper)
+        QueryBuilder(service, sql, params, mapper, strict)
 
     fun execute(): List<T> {
         val currentMapper = mapper
@@ -49,6 +50,7 @@ class QueryBuilder<T> internal constructor(
                 }
             }
         } catch (e: SQLException) {
+            if (strict) throw e
             logger.error("Error executing SQL query ({})", sql, e)
             emptyList()
         }

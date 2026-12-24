@@ -3,35 +3,47 @@ package com.novaco.luxapi.database.attribute
 import com.novaco.luxapi.commons.event.Subscribe
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.database.DatabaseTasks
+import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * Centralized manager for handling the lifecycle of PersistentAttributes.
- * Automatically loads data when players join and saves it when they quit.
+ * Loads [PersistentAttribute]s and [Attributes] when players join and saves them when they leave
+ * or the server stops.
  */
 object AttributeManager {
 
-    private val registeredAttributes = mutableSetOf<Class<out PersistentAttribute>>()
+    private const val STOP_TIMEOUT_MILLIS = 10_000L
+
+    private val logger = LoggerFactory.getLogger(AttributeManager::class.java)
+    private val registeredAttributes = CopyOnWriteArraySet<Class<out PersistentAttribute>>()
     private val activeData = ConcurrentHashMap<UUID, ConcurrentHashMap<Class<*>, PersistentAttribute>>()
+    private val online = ConcurrentHashMap<UUID, LuxPlayer>()
 
     /**
-     * Registers a custom PersistentAttribute class into the system.
+     * Registers a custom PersistentAttribute class into the system and loads it for players who
+     * are already online.
      * The class MUST have a primary constructor that takes a single UUID parameter.
      *
      * @param clazz The class type of the attribute to register.
      */
     fun registerAttribute(clazz: Class<out PersistentAttribute>) {
-        registeredAttributes.add(clazz)
+        if (registeredAttributes.add(clazz)) {
+            activeData.forEach { (uuid, attributes) -> create(clazz, uuid, attributes) }
+        }
     }
 
     /**
-     * Retrieves a loaded attribute for a specific player.
+     * Retrieves an attribute for a specific player. It is available right after joining; check
+     * [PersistentAttribute.isLoaded] before relying on its data.
      *
      * @param player The target player.
      * @param clazz The class type of the attribute.
-     * @return The attribute instance, or null if it isn't loaded/registered.
+     * @return The attribute instance, or null if it isn't registered or the player is offline.
      */
     fun <T : PersistentAttribute> getAttribute(player: LuxPlayer, clazz: Class<T>): T? {
         val playerMap = activeData[player.uniqueId] ?: return null
@@ -46,22 +58,12 @@ object AttributeManager {
     @Subscribe
     internal fun onPlayerJoin(event: PlayerJoinEvent) {
         val uuid = event.player.uniqueId
+        online[uuid] = event.player
+
         val playerMap = ConcurrentHashMap<Class<*>, PersistentAttribute>()
-        activeData[uuid] = playerMap
-
-        for (clazz in registeredAttributes) {
-            try {
-                val constructor = clazz.getDeclaredConstructor(UUID::class.java)
-                val instance = constructor.newInstance(uuid)
-
-                playerMap[clazz] = instance
-                instance.loadAsync()
-
-            } catch (e: ReflectiveOperationException) {
-                println("[LuxAPI] Failed to initialize attribute ${clazz.simpleName} for player $uuid.")
-                e.printStackTrace()
-            }
-        }
+        activeData.put(uuid, playerMap)?.let(::release)
+        registeredAttributes.forEach { create(it, uuid, playerMap) }
+        Attributes.join(event.player)
     }
 
     /**
@@ -71,22 +73,71 @@ object AttributeManager {
     @Subscribe
     internal fun onPlayerQuit(event: PlayerQuitEvent) {
         val uuid = event.player.uniqueId
-        val playerMap = activeData.remove(uuid) ?: return
+        online.remove(uuid)
+        activeData.remove(uuid)?.let(::release)
+        Attributes.leave(uuid)
+    }
 
-        for (attribute in playerMap.values) {
-            attribute.saveAsync()
+    /**
+     * Internal listener triggered when the server stops. Saves everything before returning.
+     */
+    @Subscribe
+    internal fun onServerStop(event: ServerStopEvent) = stop()
+
+    /**
+     * Saves everything, lets go of all players, and waits until the database has it.
+     */
+    internal fun stop() {
+        online.clear()
+        activeData.keys.forEach { uuid -> activeData.remove(uuid)?.let(::release) }
+        Attributes.stop()
+        if (!DatabaseTasks.finish(STOP_TIMEOUT_MILLIS)) {
+            logger.error("Some player data was not saved within {} seconds", STOP_TIMEOUT_MILLIS / 1000)
         }
     }
 
     /**
-     * Forces a save for all online players.
-     * Useful for server shutdowns or periodic global saves.
+     * Starts saving the data of all online players without waiting for it to finish.
+     * Runs by itself when the server stops, so call it only for extra saves.
      */
     fun saveAllOnline() {
         activeData.values.forEach { playerMap ->
             playerMap.values.forEach { it.saveAsync() }
         }
+        Attributes.saveAll()
     }
+
+    /**
+     * Whether [player] has joined and not left yet.
+     */
+    internal fun isOnline(player: LuxPlayer): Boolean = online.containsKey(player.uniqueId)
+
+    /**
+     * All players who have joined and not left yet.
+     */
+    internal fun onlinePlayers(): Collection<LuxPlayer> = online.values
+
+    /**
+     * Forgets all registered attribute classes. Test-only.
+     */
+    internal fun clear() = registeredAttributes.clear()
+
+    private fun create(
+        clazz: Class<out PersistentAttribute>,
+        uuid: UUID,
+        attributes: ConcurrentHashMap<Class<*>, PersistentAttribute>
+    ) {
+        try {
+            val instance = clazz.getDeclaredConstructor(UUID::class.java).newInstance(uuid)
+            attributes[clazz] = instance
+            instance.loadAsync()
+        } catch (e: ReflectiveOperationException) {
+            logger.error("Could not create attribute {} for {}. It needs a constructor with a single UUID", clazz.name, uuid, e)
+        }
+    }
+
+    private fun release(attributes: Map<Class<*>, PersistentAttribute>) =
+        attributes.values.forEach { it.disableAutoSave() }
 }
 
 /**
@@ -94,7 +145,8 @@ object AttributeManager {
  *
  * Example usage:
  * val wallet = player.getAttribute<PlayerWallet>()
- * * @return The requested PersistentAttribute, or null if not found.
+ *
+ * @return The requested PersistentAttribute, or null if not found.
  */
 inline fun <reified T : PersistentAttribute> LuxPlayer.getAttribute(): T? {
     return AttributeManager.getAttribute(this, T::class.java)

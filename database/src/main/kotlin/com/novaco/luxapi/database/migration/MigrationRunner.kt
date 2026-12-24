@@ -49,9 +49,9 @@ object MigrationRunner {
                 statement.execute(
                     """
                     CREATE TABLE IF NOT EXISTS schema_migrations (
-                        module TEXT NOT NULL,
+                        module VARCHAR(191) NOT NULL,
                         version INTEGER NOT NULL,
-                        applied_at INTEGER NOT NULL,
+                        applied_at BIGINT NOT NULL,
                         PRIMARY KEY (module, version)
                     )
                     """.trimIndent()

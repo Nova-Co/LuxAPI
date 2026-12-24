@@ -15,13 +15,14 @@ import java.util.concurrent.TimeoutException
 class UpdateBuilder internal constructor(
     private val service: DatabaseService,
     private val sql: String,
-    private val params: Array<out Any?> = emptyArray()
+    private val params: Array<out Any?> = emptyArray(),
+    private val strict: Boolean = false
 ) {
 
     private val logger = LoggerFactory.getLogger(UpdateBuilder::class.java)
 
     fun bind(vararg params: Any?): UpdateBuilder =
-        UpdateBuilder(service, sql, params)
+        UpdateBuilder(service, sql, params, strict)
 
     fun execute(): Int {
         return try {
@@ -32,6 +33,7 @@ class UpdateBuilder internal constructor(
                 }
             }
         } catch (e: SQLException) {
+            if (strict) throw e
             logger.error("Error executing SQL update ({})", sql, e)
             -1
         }
@@ -50,6 +52,7 @@ class UpdateBuilder internal constructor(
                 }
             }
         } catch (e: SQLException) {
+            if (strict) throw e
             logger.error("Error executing SQL insert ({})", sql, e)
             null
         }

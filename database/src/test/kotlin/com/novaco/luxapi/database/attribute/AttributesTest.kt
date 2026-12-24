@@ -1,0 +1,366 @@
+package com.novaco.luxapi.database.attribute
+
+import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.data.DataStore
+import com.novaco.luxapi.commons.event.EventBus
+import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
+import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
+import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.database.LuxDatabase
+import com.novaco.luxapi.database.config.DatabaseConfig
+import com.novaco.luxapi.database.service.DatabaseService
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.CompletionException
+
+/**
+ * Runs JSON attributes against a real SQLite file.
+ */
+class AttributesTest {
+
+    data class Wallet(var coins: Long = 0, var note: String? = "new", val tags: MutableList<String> = mutableListOf())
+
+    class NoDefaults(var coins: Long, var rank: String)
+
+    @TempDir
+    lateinit var folder: File
+
+    private lateinit var scheduler: TickScheduler
+    private val player = DummyDatabasePlayer(UUID.randomUUID())
+    private val previousScheduler = LuxAPI.schedulerProvider
+
+    @BeforeEach
+    fun setUp() {
+        scheduler = TickScheduler()
+        LuxAPI.schedulerProvider = { scheduler }
+        start()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        LuxDatabase.shutdown()
+        Attributes.clear()
+        ServiceManager.clear()
+        EventBus.clear()
+        LuxAPI.schedulerProvider = previousScheduler
+    }
+
+    private fun start() = LuxDatabase.init(DatabaseConfig(), folder)
+
+    private fun restart() {
+        LuxDatabase.shutdown()
+        Attributes.clear()
+        start()
+    }
+
+    private fun join(who: DummyDatabasePlayer = player) = EventBus.fire(PlayerJoinEvent(who))
+    private fun quit(who: DummyDatabasePlayer = player) = EventBus.fire(PlayerQuitEvent(who))
+
+    private fun wallets() = Attributes.player("test:wallet") { Wallet() }
+
+    private fun <T : Any> Attribute<UUID, T>.loaded(who: DummyDatabasePlayer = player): T {
+        scheduler.tickUntil { this[who] != null }
+        return this[who]!!
+    }
+
+    private fun rows(): Int = ServiceManager.get(DatabaseService::class.java)!!.getConnection().use { connection ->
+        connection.createStatement().executeQuery("SELECT COUNT(*) FROM luxapi_data").use { it.next(); it.getInt(1) }
+    }
+
+    @Test
+    fun `value is null until loaded and survives a restart`() {
+        val wallets = wallets()
+        join()
+        assertNull(wallets[player])
+
+        wallets.loaded().coins = 50
+        wallets.loaded().note = null
+        wallets.loaded().tags += "vip"
+        quit()
+        assertNull(wallets[player])
+
+        restart()
+        val again = wallets()
+        join()
+        assertEquals(Wallet(50, null, mutableListOf("vip")), again.loaded())
+    }
+
+    @Test
+    fun `quick rejoin sees the value saved on quit`() {
+        val wallets = wallets()
+        join()
+        wallets.loaded()
+        repeat(25) { round ->
+            wallets.loaded().coins = round + 1L
+            quit()
+            join()
+            assertEquals(round + 1L, wallets.loaded().coins)
+        }
+    }
+
+    @Test
+    fun `quitting before the load finishes keeps stored data`() {
+        val wallets = wallets()
+        scheduler.await(wallets.edit(player.uniqueId) { coins = 500 })
+        join()
+        quit()
+        join()
+        assertEquals(500, wallets.loaded().coins)
+    }
+
+    @Test
+    fun `server stop saves without any tick`() {
+        val wallets = wallets()
+        join()
+        wallets.loaded().coins = 7
+        EventBus.fire(ServerStopEvent())
+        assertNull(wallets[player])
+        assertEquals(7, scheduler.await(wallets.read(player.uniqueId)).coins)
+    }
+
+    @Test
+    fun `server stop finishes an offline edit that never got a tick`() {
+        val wallets = wallets()
+        val edit = wallets.edit(player.uniqueId) { coins += 5 }
+        EventBus.fire(ServerStopEvent())
+        assertTrue(edit.isDone)
+        restart()
+        assertEquals(5, scheduler.await(wallets().read(player.uniqueId)).coins)
+    }
+
+    @Test
+    fun `broken stored text stays untouched`() {
+        val store = ServiceManager.get(DataStore::class.java)!!
+        store.save("test:wallet", player.uniqueId.toString(), "{not json").join()
+        val wallets = wallets()
+        var loads = 0
+        wallets.onLoad { _, _ -> loads++ }
+
+        join()
+        val edit = wallets.edit(player.uniqueId) { coins = 1 }
+        scheduler.tickUntil { edit.isDone }
+        quit()
+
+        assertTrue(edit.isCompletedExceptionally)
+        assertNull(wallets[player])
+        assertEquals(0, loads)
+        assertEquals("{not json", store.load("test:wallet", player.uniqueId.toString()).join())
+    }
+
+    @Test
+    fun `failed database read is not treated as a new player`() {
+        val wallets = wallets()
+        scheduler.await(wallets.edit(player.uniqueId) { coins = 500 })
+        val service = ServiceManager.get(DatabaseService::class.java)!!
+        service.getConnection().use { it.createStatement().execute("ALTER TABLE luxapi_data RENAME TO hidden") }
+
+        join()
+        val read = wallets.read(player.uniqueId)
+        scheduler.tickUntil { read.isDone }
+        assertTrue(read.isCompletedExceptionally)
+        assertNull(wallets[player])
+
+        service.getConnection().use { it.createStatement().execute("ALTER TABLE hidden RENAME TO luxapi_data") }
+        wallets.refresh(player)
+        assertEquals(500, wallets.loaded().coins)
+    }
+
+    @Test
+    fun `offline edits add up and reads do not create rows`() {
+        val wallets = wallets()
+        val id = player.uniqueId
+        assertEquals(0, scheduler.await(wallets.read(id)).coins)
+        assertEquals(0, rows())
+
+        val edits = List(20) { wallets.edit(id) { coins += 1 } }
+        edits.forEach { scheduler.await(it) }
+        assertEquals(20, scheduler.await(wallets.read(id)).coins)
+        assertNull(wallets[id])
+        assertEquals(1, rows())
+    }
+
+    @Test
+    fun `edit changes the live value of an online player`() {
+        val wallets = wallets()
+        join()
+        val live = wallets.loaded()
+        assertSame(live, scheduler.await(wallets.edit(player.uniqueId) { coins = 9 }))
+        assertEquals(9, wallets[player]!!.coins)
+        assertSame(live, scheduler.await(wallets.read(player.uniqueId)))
+    }
+
+    @Test
+    fun `edit that throws changes nothing`() {
+        val wallets = wallets()
+        scheduler.await(wallets.edit(player.uniqueId) { coins = 100 })
+        join()
+        wallets.loaded()
+        val edit = wallets.edit(player.uniqueId) {
+            coins -= 80
+            error("not allowed")
+        }
+        val failure = assertThrows(CompletionException::class.java) { scheduler.await(edit) }
+        assertEquals("not allowed", failure.cause?.message)
+        assertEquals(100, wallets.loaded().coins)
+        quit()
+        assertEquals(100, scheduler.await(wallets.read(player.uniqueId)).coins)
+    }
+
+    @Test
+    fun `first join stores the default once`() {
+        val stamps = Attributes.player("test:stamp") { mutableMapOf("id" to UUID.randomUUID().toString()) }
+        join()
+        val first = stamps.loaded().toMap()
+        quit()
+        join()
+        assertEquals(first, stamps.loaded())
+        stamps.loaded().clear()
+        quit()
+        join()
+        assertEquals(emptyMap<String, String>(), stamps.loaded())
+    }
+
+    @Test
+    fun `fields added later get their default`() {
+        val store = ServiceManager.get(DataStore::class.java)!!
+        store.save("test:old", player.uniqueId.toString(), """{"coins":3}""").join()
+        val attribute = Attributes.player("test:old") { NoDefaults(0, "member") }
+        val value = scheduler.await(attribute.read(player.uniqueId))
+        assertEquals(3, value.coins)
+        assertEquals("member", value.rank)
+    }
+
+    @Test
+    fun `values with generic types keep their element types`() {
+        val homes = Attributes.player("test:homes") { mutableMapOf<String, Wallet>() }
+        scheduler.await(homes.edit(player.uniqueId) { put("base", Wallet(4)) })
+        val home: Wallet = scheduler.await(homes.read(player.uniqueId)).getValue("base")
+        assertEquals(4, home.coins)
+    }
+
+    @Test
+    fun `auto save writes only changed values`() {
+        val wallets = wallets()
+        join()
+        wallets.loaded()
+        val task = scheduler.repeating.single()
+        assertEquals(6000, task.period)
+
+        task.runnable.run()
+        scheduler.tickUntil { rows() == 1 }
+        wallets.loaded().coins = 12
+        task.runnable.run()
+
+        val stored = ServiceManager.get(DataStore::class.java)!!.load("test:wallet", player.uniqueId.toString()).join()
+        assertTrue(stored!!.contains("\"coins\":12"))
+
+        Attributes.autoSaveTicks = 100
+        try {
+            assertTrue(task.isCancelled)
+            assertEquals(100, scheduler.repeating.last().period)
+        } finally {
+            Attributes.autoSaveTicks = 6000
+        }
+    }
+
+    @Test
+    fun `onLoad runs on the main thread with the loaded value`() {
+        val seen = mutableListOf<Pair<Thread, Long>>()
+        val wallets = wallets().onLoad { _, wallet -> seen += Thread.currentThread() to wallet.coins }
+            .onLoad { _, _ -> error("broken listener") }
+            .onLoad { _, wallet -> wallet.coins++ }
+        scheduler.await(wallets.edit(player.uniqueId) { coins = 3 })
+        join()
+        scheduler.tickUntil { wallets[player]?.coins == 4L }
+        assertEquals(listOf(Thread.currentThread() to 3L), seen)
+    }
+
+    @Test
+    fun `registering late loads players who are already online`() {
+        join()
+        val wallets = wallets()
+        assertEquals(0, wallets.loaded().coins)
+    }
+
+    @Test
+    fun `an id can only be registered once`() {
+        wallets()
+        assertThrows(IllegalArgumentException::class.java) { wallets() }
+        assertThrows(IllegalArgumentException::class.java) { Attributes.player("  ") { Wallet() } }
+    }
+
+    @Test
+    fun `shared value is one object for all members`() {
+        val other = DummyDatabasePlayer(UUID.randomUUID())
+        val loner = DummyDatabasePlayer(UUID.randomUUID())
+        val guildOf = mutableMapOf<UUID, String?>(player.uniqueId to "red", other.uniqueId to "red")
+        val greeted = mutableListOf<UUID>()
+        val guilds = Attributes.shared("test:guild", { guildOf[it.uniqueId] }) { Wallet() }
+            .onLoad { member, _ -> greeted += member.uniqueId }
+
+        join()
+        join(other)
+        join(loner)
+        scheduler.tickUntil { greeted.size == 2 }
+        assertSame(guilds[player], guilds[other])
+        assertNull(guilds[loner])
+
+        guilds[player]!!.coins = 30
+        quit()
+        assertEquals(30, guilds["red"]!!.coins)
+        quit(other)
+        assertNull(guilds["red"])
+        assertEquals(30, scheduler.await(guilds.read("red")).coins)
+    }
+
+    @Test
+    fun `refresh follows a player to another shared value`() {
+        var guild: String? = null
+        val guilds = Attributes.shared("test:guild", { guild }) { Wallet() }
+        join()
+        scheduler.tick()
+        assertNull(guilds[player])
+
+        guild = "red"
+        guilds.refresh(player)
+        scheduler.tickUntil { guilds[player] != null }
+        guilds[player]!!.coins = 1
+
+        guild = "blue"
+        guilds.refresh(player)
+        scheduler.tickUntil { guilds["blue"] != null }
+        assertEquals(0, guilds[player]!!.coins)
+        assertNull(guilds["red"])
+        assertEquals(1, scheduler.await(guilds.read("red")).coins)
+
+        quit()
+        guilds.refresh(player)
+        scheduler.tick()
+        assertNull(guilds["blue"])
+    }
+
+    @Test
+    fun `initializing twice does not load twice`() {
+        LuxDatabase.init()
+        var loads = 0
+        val wallets = wallets().onLoad { _, _ -> loads++ }
+        join()
+        wallets.loaded()
+        scheduler.await(wallets.read(player.uniqueId))
+        assertEquals(1, loads)
+        assertNotNull(wallets[player])
+        assertFalse(rows() > 1)
+    }
+}
