@@ -1,6 +1,9 @@
 package com.novaco.luxapi.bukkit.item
 
+import com.google.gson.JsonObject
 import com.novaco.luxapi.commons.extensions.colorize
+import com.novaco.luxapi.commons.json.JsonUtils
+import com.novaco.luxapi.commons.json.JsonUtils.getStringOrDefault
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -9,6 +12,10 @@ import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import org.bukkit.persistence.PersistentDataType
+import org.bukkit.profile.PlayerTextures
+import java.net.URI
+import java.net.URL
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -104,33 +111,20 @@ class BukkitItemBuilder(material: Material, amount: Int = 1) {
     /**
      * Turns this item into a player head with a custom base64 skin texture value.
      * Only meaningful when the underlying material is [Material.PLAYER_HEAD].
+     * Heads with the same texture stack. A value that is not a valid skin leaves the item unchanged.
      *
-     * Relies on reflection into CraftBukkit's skull meta implementation since plain
-     * `spigot-api` exposes no public API for an arbitrary base64 texture (unlike Paper's
-     * `PlayerProfile`). Fails silently (item is returned unmodified) if the server's
-     * internal skull meta shape doesn't match what this reflects into.
+     * @param base64Texture The `textures` value of a skin, as listed by head databases.
      */
     fun skullTexture(base64Texture: String): BukkitItemBuilder {
         val skullMeta = meta as? SkullMeta ?: return this
+        val (url, model) = parseSkin(base64Texture) ?: return this
+        val profile = Bukkit.createPlayerProfile(UUID.nameUUIDFromBytes(url.toString().toByteArray()))
         try {
-            val profileClass = Class.forName("com.mojang.authlib.GameProfile")
-            val profile = profileClass.getConstructor(UUID::class.java, String::class.java)
-                .newInstance(UUID.randomUUID(), null)
-
-            val propertyClass = Class.forName("com.mojang.authlib.properties.Property")
-            val property = propertyClass.getConstructor(String::class.java, String::class.java)
-                .newInstance("textures", base64Texture)
-
-            val propertiesField = profileClass.getMethod("getProperties").invoke(profile)
-            propertiesField.javaClass.getMethod("put", Any::class.java, Any::class.java)
-                .invoke(propertiesField, "textures", property)
-
-            val profileField = skullMeta.javaClass.getDeclaredField("profile")
-            profileField.isAccessible = true
-            profileField.set(skullMeta, profile)
-        } catch (_: ReflectiveOperationException) {
-            // Server's internal skull meta shape doesn't match — item returned unmodified.
+            profile.setTextures(profile.textures.apply { setSkin(url, model) })
+        } catch (_: IllegalArgumentException) {
+            return this
         }
+        skullMeta.ownerProfile = profile
         return this
     }
 
@@ -151,5 +145,20 @@ class BukkitItemBuilder(material: Material, amount: Int = 1) {
         }
         itemStack.itemMeta = meta
         return itemStack
+    }
+
+    internal companion object {
+
+        /**
+         * Reads the skin address and arm model from a base64 `textures` value, or null if it has none.
+         */
+        fun parseSkin(base64Texture: String): Pair<URL, PlayerTextures.SkinModel>? = runCatching {
+            val json = String(Base64.getDecoder().decode(base64Texture.trim()), Charsets.UTF_8)
+            val textures = JsonUtils.parseObject(json)?.get("textures") as? JsonObject
+            val skin = textures?.get("SKIN") as? JsonObject ?: return null
+            val slim = (skin.get("metadata") as? JsonObject)?.getStringOrDefault("model") == "slim"
+            val model = if (slim) PlayerTextures.SkinModel.SLIM else PlayerTextures.SkinModel.CLASSIC
+            URI.create(skin.getStringOrDefault("url")).toURL() to model
+        }.getOrNull()
     }
 }
