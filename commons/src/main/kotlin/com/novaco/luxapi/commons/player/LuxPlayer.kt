@@ -8,6 +8,8 @@ import java.util.UUID
 
 /**
  * Represents an online player in the server, wrapping the platform-specific player object.
+ *
+ * Messages, titles and sounds can be sent from any thread. Everything else must run on the main thread.
  */
 interface LuxPlayer : CommandSender {
 
@@ -16,6 +18,8 @@ interface LuxPlayer : CommandSender {
     /**
      * The original platform-specific player object (e.g., ServerPlayer in Fabric/Forge).
      * We use [Any] here because the commons module doesn't know about Minecraft classes.
+     * Read it again when needed instead of keeping it: the platform can replace the object, for
+     * example after a respawn.
      */
     val parent: Any
 
@@ -31,9 +35,90 @@ interface LuxPlayer : CommandSender {
     val position: Vector3D
 
     /**
+     * Whether the player is still connected.
+     */
+    val isOnline: Boolean
+        get() = unsupported("isOnline")
+
+    /**
+     * The world, coordinates and look direction of the player.
+     */
+    val location: Location
+        get() = unsupported("location")
+
+    /**
      * Sends a title and subtitle to the player's screen.
      */
     fun sendTitle(title: String, subtitle: String)
+
+    /**
+     * Sends a title and subtitle with its own timing.
+     *
+     * @param fadeIn Ticks the title takes to appear.
+     * @param stay Ticks the title stays on screen.
+     * @param fadeOut Ticks the title takes to disappear.
+     */
+    fun sendTitle(title: String, subtitle: String, fadeIn: Int = 10, stay: Int = 70, fadeOut: Int = 20) {
+        unsupported("sendTitle with timing")
+    }
+
+    /**
+     * Shows a short message above the hotbar.
+     */
+    fun sendActionBar(message: String) {
+        unsupported("sendActionBar")
+    }
+
+    /**
+     * Plays a sound that only this player hears.
+     *
+     * @param id A sound id such as `minecraft:entity.player.levelup`, or one from a resource pack.
+     * @param volume Above 1 the sound carries further instead of getting louder.
+     * @param pitch From 0.5 (slow and low) to 2 (fast and high).
+     */
+    fun playSound(id: String, volume: Float = 1f, pitch: Float = 1f) {
+        unsupported("playSound")
+    }
+
+    /**
+     * Moves the player, also between worlds.
+     *
+     * @return False if the world does not exist or the teleport was cancelled.
+     */
+    fun teleport(location: Location): Boolean = unsupported("teleport")
+
+    /**
+     * Runs a command as this player, with the player's own permissions.
+     *
+     * @param command The command, with or without the leading slash.
+     */
+    fun runCommand(command: String) {
+        unsupported("runCommand")
+    }
+
+    /**
+     * Closes the screen the player has open. Items on the cursor go back to the inventory.
+     */
+    fun closeInventory() {
+        unsupported("closeInventory")
+    }
+
+    /**
+     * Copies the main slots, armour and offhand without changing them.
+     * Items on the cursor or in a crafting grid are not part of the copy; call [closeInventory]
+     * first to include them.
+     */
+    fun saveInventory(): InventorySnapshot = unsupported("saveInventory")
+
+    /**
+     * Closes the open screen and replaces the whole inventory with [snapshot].
+     *
+     * @throws IllegalArgumentException If the snapshot is damaged or comes from another platform.
+     * The inventory is not changed in that case.
+     */
+    fun restoreInventory(snapshot: InventorySnapshot) {
+        unsupported("restoreInventory")
+    }
 
     /**
      * Disconnects the player from the server with a specific reason.
@@ -69,6 +154,16 @@ interface LuxPlayer : CommandSender {
         return PlayerMetadataManager.getContainer(this.uniqueId).get(key, clazz)
     }
 }
+
+private fun LuxPlayer.unsupported(feature: String): Nothing =
+    throw UnsupportedOperationException("${javaClass.name} does not support $feature.")
+
+/**
+ * Moves this player to where [other] is standing.
+ *
+ * @return False if the teleport was cancelled.
+ */
+fun LuxPlayer.teleport(other: LuxPlayer): Boolean = teleport(other.location)
 
 /**
  * Reified extension for cleaner metadata retrieval.
