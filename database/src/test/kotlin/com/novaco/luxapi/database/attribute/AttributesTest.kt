@@ -7,6 +7,7 @@ import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.database.DatabaseTasks
 import com.novaco.luxapi.database.LuxDatabase
 import com.novaco.luxapi.database.config.DatabaseConfig
 import com.novaco.luxapi.database.service.DatabaseService
@@ -23,12 +24,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 
 /**
- * Runs JSON attributes against a real SQLite file.
+ * Runs JSON attributes against a real SQLite file. Subclasses run the same tests on other storage.
  */
-class AttributesTest {
+open class AttributesTest {
 
     data class Wallet(var coins: Long = 0, var note: String? = "new", val tags: MutableList<String> = mutableListOf())
 
@@ -38,7 +40,7 @@ class AttributesTest {
     lateinit var folder: File
 
     private lateinit var scheduler: TickScheduler
-    private val player = DummyDatabasePlayer(UUID.randomUUID())
+    protected val player = DummyDatabasePlayer(UUID.randomUUID())
     private val previousScheduler = LuxAPI.schedulerProvider
 
     @BeforeEach
@@ -57,7 +59,24 @@ class AttributesTest {
         LuxAPI.schedulerProvider = previousScheduler
     }
 
-    private fun start() = LuxDatabase.init(DatabaseConfig(), folder)
+    /**
+     * Connects to the storage under test.
+     */
+    protected open fun start() = LuxDatabase.init(DatabaseConfig(), folder)
+
+    /**
+     * Makes every load and save fail until [repairStorage].
+     */
+    protected open fun breakStorage() = sql("ALTER TABLE luxapi_data RENAME TO hidden")
+
+    /**
+     * Undoes [breakStorage].
+     */
+    protected open fun repairStorage() = sql("ALTER TABLE hidden RENAME TO luxapi_data")
+
+    private fun sql(statement: String) {
+        ServiceManager.get(DatabaseService::class.java)!!.getConnection().use { it.createStatement().execute(statement) }
+    }
 
     private fun restart() {
         LuxDatabase.shutdown()
@@ -75,7 +94,10 @@ class AttributesTest {
         return this[who]!!
     }
 
-    private fun rows(): Int = ServiceManager.get(DatabaseService::class.java)!!.getConnection().use { connection ->
+    /**
+     * Counts the values stored by the current test.
+     */
+    protected open fun rows(): Int = ServiceManager.get(DatabaseService::class.java)!!.getConnection().use { connection ->
         connection.createStatement().executeQuery("SELECT COUNT(*) FROM luxapi_data").use { it.next(); it.getInt(1) }
     }
 
@@ -131,6 +153,48 @@ class AttributesTest {
     }
 
     @Test
+    fun `server stop waits for a store that saves slowly`() {
+        val wallets = wallets()
+        var isSaved = false
+        ServiceManager.register(DataStore::class.java, object : DataStore {
+            override fun load(namespace: String, key: String) = CompletableFuture.completedFuture<String?>(null)
+            override fun save(namespace: String, key: String, data: String): CompletableFuture<Void> =
+                CompletableFuture.runAsync {
+                    Thread.sleep(300)
+                    isSaved = true
+                }
+        })
+        join()
+        wallets.loaded().coins = 7
+        EventBus.fire(ServerStopEvent())
+        assertTrue(isSaved)
+    }
+
+    @Test
+    fun `failed save is tried again at the next auto save`() {
+        val wallets = wallets()
+        join()
+        wallets.loaded().coins = 5
+        breakStorage()
+        Attributes.saveAll()
+        assertTrue(DatabaseTasks.finish(10_000))
+        repairStorage()
+        assertEquals(0, rows())
+        Attributes.saveAll()
+        assertTrue(DatabaseTasks.finish(10_000))
+        assertEquals(1, rows())
+    }
+
+    @Test
+    fun `keys that differ only in letter case stay separate`() {
+        val guilds = Attributes.shared("test:guild", { null as String? }) { Wallet() }
+        scheduler.await(guilds.edit("red") { note = "ก😀" })
+        scheduler.await(guilds.edit("RED") { coins = 2 })
+        assertEquals(Wallet(0, "ก😀"), scheduler.await(guilds.read("red")))
+        assertEquals(2, scheduler.await(guilds.read("RED")).coins)
+    }
+
+    @Test
     fun `server stop finishes an offline edit that never got a tick`() {
         val wallets = wallets()
         val edit = wallets.edit(player.uniqueId) { coins += 5 }
@@ -163,8 +227,7 @@ class AttributesTest {
     fun `failed database read is not treated as a new player`() {
         val wallets = wallets()
         scheduler.await(wallets.edit(player.uniqueId) { coins = 500 })
-        val service = ServiceManager.get(DatabaseService::class.java)!!
-        service.getConnection().use { it.createStatement().execute("ALTER TABLE luxapi_data RENAME TO hidden") }
+        breakStorage()
 
         join()
         val read = wallets.read(player.uniqueId)
@@ -172,7 +235,7 @@ class AttributesTest {
         assertTrue(read.isCompletedExceptionally)
         assertNull(wallets[player])
 
-        service.getConnection().use { it.createStatement().execute("ALTER TABLE hidden RENAME TO luxapi_data") }
+        repairStorage()
         wallets.refresh(player)
         assertEquals(500, wallets.loaded().coins)
     }

@@ -223,12 +223,13 @@ class Attribute<K : Any, T : Any> internal constructor(
 
         entry.savedJson = json
         entry.isStored = true
-        return store.save(id, name, json).whenComplete { _, error ->
+        val saved = store.save(id, name, json).whenComplete { _, error ->
             if (error != null) {
                 entry.savedJson = null
                 logger.error("Could not save attribute '{}' for {}", id, name, error)
             }
         }
+        return DatabaseTasks.track(saved)
     }
 
     private fun encode(value: T): String = gson.toJson(value, valueType)
