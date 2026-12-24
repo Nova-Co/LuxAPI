@@ -10,6 +10,8 @@ import java.util.UUID
  * Represents an online player in the server, wrapping the platform-specific player object.
  *
  * Messages, titles and sounds can be sent from any thread. Everything else must run on the main thread.
+ *
+ * Messages, titles, action bars and kick reasons understand colour codes such as `&a` and `&#FF8800`.
  */
 interface LuxPlayer : CommandSender {
 
@@ -45,6 +47,12 @@ interface LuxPlayer : CommandSender {
      */
     val location: Location
         get() = unsupported("location")
+
+    /**
+     * How many of the 36 main inventory slots, hotbar included, are empty.
+     */
+    val freeSlots: Int
+        get() = unsupported("freeSlots")
 
     /**
      * Sends a title and subtitle to the player's screen.

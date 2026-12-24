@@ -96,6 +96,48 @@ class GuiDslTest {
     }
 
     @Test
+    fun `a pane inside a pane counts from its own corner and can have pages`() {
+        val menu = gui("Nested", rows = 6) {
+            pane(x = 1, y = 1, width = 7, height = 4) {
+                fill(item("filler"))
+                setItem(0, 0, item("title"))
+                pane(x = 1, y = 1, width = 5, height = 2) {
+                    pane(x = 1, y = 1, width = 2, height = 1) { pages(List(3) { "entry_$it" }) { item(it) } }
+                    setItem(0, 0, item("inner"))
+                }
+            }
+        }
+        val player = TestPlayer()
+        menu.open(player)
+
+        assertEquals("title", menu.getItem(player, 10)?.material)
+        assertEquals("inner", menu.getItem(player, 20)?.material)
+        assertEquals("filler", menu.getItem(player, 21)?.material)
+        assertEquals("entry_0", menu.getItem(player, 30)?.material)
+        assertEquals("entry_1", menu.getItem(player, 31)?.material)
+        assertEquals("filler", menu.getItem(player, 32)?.material)
+
+        menu.setPage(player, 1)
+        assertEquals("entry_2", menu.getItem(player, 30)?.material)
+        assertNull(menu.getItem(player, 31))
+    }
+
+    @Test
+    fun `a pane inside a pane must fit and cannot page inside another paged pane`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            gui("Wide", rows = 3) { pane(1, 1, 3, 2) { pane(1, 0, 3, 1) {} } }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            gui("Pages in pages", rows = 3) {
+                pane(0, 0, 3, 2) {
+                    pages(listOf(item("a")))
+                    pane(0, 0, 1, 1) { pages(listOf(item("b"))) }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `panes outside the gui or over another paged pane are rejected`() {
         assertThrows(IllegalArgumentException::class.java) { gui("Wide", rows = 1) { pane(5, 0, 5, 1) {} } }
         assertThrows(IllegalArgumentException::class.java) { gui("Tall", rows = 1) { pane(0, 0, 1, 2) {} } }

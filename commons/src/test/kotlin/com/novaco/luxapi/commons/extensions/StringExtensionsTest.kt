@@ -30,4 +30,19 @@ class StringExtensionsTest {
 
         assertEquals("Warning! Pay attention.", plainText, "All color formatting should be removed")
     }
+
+    @Test
+    fun `strip colors removes ampersand and hex codes`() {
+        assertEquals("Sale & more", "&aSale &#FF8800& more&r".stripColors())
+    }
+
+    @Test
+    fun `strip colors leaves no code behind when codes are nested`() {
+        listOf("&&aaHi", "&§aaHi", "§&aaHi", "&&#FF8800aHi", "&#FF&a8800Hi").forEach { typed ->
+            val plain = typed.stripColors()
+
+            assertEquals(plain, plain.colorize(), "A code survived in '$typed'")
+            assertEquals("Hi", plain, "Wrong text for '$typed'")
+        }
+    }
 }

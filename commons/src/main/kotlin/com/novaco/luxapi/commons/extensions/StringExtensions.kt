@@ -8,7 +8,7 @@ import java.util.regex.Pattern
  */
 
 private val HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})")
-private val SECTION_FORMAT_PATTERN = Pattern.compile("(?i)§[0-9A-FK-ORX]")
+private val COLOR_CODE = Regex("(?i)&#[0-9A-F]{6}|[&§][0-9A-FK-ORX]")
 private val AMPERSAND_CODE_PATTERN = Pattern.compile("(?i)&([0-9A-FK-ORX])")
 
 /**
@@ -43,11 +43,17 @@ fun String.colorize(): String {
 }
 
 /**
- * Strips all legacy color codes and formatting from the string.
- * Useful for logging to the console or saving raw data to a database.
+ * Removes every color code, written with `&`, `&#RRGGBB` or `§`. The result never contains a code,
+ * even when removing one would join the characters around it into another.
+ * Use it for text typed by players, for logging, and before saving raw data.
  *
  * @return The raw string without any formatting symbols.
  */
 fun String.stripColors(): String {
-    return SECTION_FORMAT_PATTERN.matcher(this).replaceAll("")
+    var text = this
+    while (true) {
+        val stripped = COLOR_CODE.replace(text, "")
+        if (stripped == text) return text
+        text = stripped
+    }
 }

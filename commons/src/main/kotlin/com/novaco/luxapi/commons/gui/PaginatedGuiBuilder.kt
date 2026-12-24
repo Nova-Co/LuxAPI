@@ -57,18 +57,19 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
      * @param y The top row of the area, counted from 0.
      */
     fun pane(x: Int, y: Int, width: Int, height: Int, block: GuiPane.() -> Unit): PaginatedGuiBuilder {
-        require(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 9 && y + height <= rows) {
-            "A ${width}x$height pane at ($x, $y) does not fit in a GUI with $rows rows"
-        }
-        val slots = (y until y + height).flatMap { row -> (x until x + width).map { column -> row * 9 + column } }
-        val pane = GuiPane(slots, width).apply(block)
+        val pane = GuiPane(GuiPane.area(x, y, width, height, 9, rows), width).apply(block)
         if (pane.isPaged) {
-            require(panes.none { other -> other.slots.any { it in pane.slots } }) { "Paged panes must not overlap" }
-            panes += pane
+            addPaged(pane)
         } else {
             pane.fixedItemsBySlot().forEach { (slot, item) -> setItem(slot, item) }
         }
+        pane.pagedChildren.forEach(::addPaged)
         return this
+    }
+
+    private fun addPaged(pane: GuiPane) {
+        require(panes.none { other -> other.slots.any { it in pane.slots } }) { "Paged panes must not overlap" }
+        panes += pane
     }
 
     /**
