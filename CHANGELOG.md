@@ -15,6 +15,10 @@ Per-release detail (when a release warrants more than a summary line) lives in `
 - Fixed `PersistentAttribute` data loss: on SQLite, loading through `service.query` kept the defaults; a quick rejoin could load old data; nothing was saved when a Fabric or NeoForge server stopped.
 - Fixed `PokemonPersistenceBridge` saving and loading, which always failed. Call `saveToDatabaseAsync` on the main thread.
 - Changed: SQL errors inside `loadData`/`saveData` now throw instead of returning an empty result, so a failed load leaves `isLoaded` false. Both run on LuxAPI's own database threads instead of through `DatabaseService.executeAsync`. The migrations table can now be created on MySQL.
+- Added H2 (`type: H2`), Redis for `Attributes` (`LuxDatabase.useRedis(RedisConfig())`), and `DatabaseDialects` to register other SQL databases. The H2 driver and the Redis client `jedis` are not bundled; the error names the dependency if one is missing.
+- Changed: an unknown `type` in `database.yml` is now an error that lists the supported types; before, LuxAPI tried to connect to MySQL.
+- Fixed `ConfigService.load`, which always failed for `DatabaseConfig` and `DiscordConfig`. A config class now needs only `@Config`; nested classes still need `@ConfigSerializable`.
+- Fixed: a stopping server did not wait for attribute saves when you registered your own `DataStore`.
 - Commands: nested sub-commands (`@SubCommand("npc edit")`), classes as sub-command groups, `@Arg` with defaults, optional and greedy arguments and fixed suggestions, `@Async`, `"quoted text"`, `@s`, and `Long`, `Double`, `Float`, `Boolean` and enum arguments. Mistakes now show the usage line, and every message can be translated under `luxapi.command.*`.
 - Commands, sub-commands and suggestions are hidden from senders who may not use them.
 - Fixed commands: a class with only `@SubCommand` methods could not be registered, `LuxPlayer` senders and arguments never worked on Bukkit, the console got no suggestions on Fabric and NeoForge, and an unknown player name reached the command as null on Fabric and NeoForge.

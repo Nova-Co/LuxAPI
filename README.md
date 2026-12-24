@@ -491,6 +491,49 @@ val wallet = luxPlayer.getAttribute<PlayerWallet>()
 
 To store other text by key, use the `DataStore` service from `commons`; `LuxDatabase.init` registers an SQL implementation, and you can register your own.
 
+#### Choosing a database
+
+Load the settings from `database.yml` instead of using the defaults, and server owners can pick the database with `type`:
+
+```kotlin
+LuxDatabase.init(ConfigService.load(DatabaseConfig::class.java, dataFolder), dataFolder)
+```
+
+| `type` | Data is kept in | Add to your mod |
+|---|---|---|
+| `SQLITE` (default) | a local file | nothing |
+| `H2` | a local file | `com.h2database:h2:2.6.260` |
+| `MYSQL`, `MARIADB` | a server | nothing |
+
+H2 and MySQL cannot undo a `CREATE TABLE` when a migration fails, so put each one in its own `Migration`.
+
+To support another database, describe it once and register it before `init`:
+
+```kotlin
+object PostgresDialect : DatabaseDialect("POSTGRESQL", "org.postgresql.Driver", "org.postgresql:postgresql") {
+    override val createDataTable = super.createDataTable.replace("LONGTEXT", "TEXT")
+    override val saveData = "INSERT INTO luxapi_data (namespace, data_key, data, updated_at) VALUES (?, ?, ?, ?) " +
+        "ON CONFLICT (namespace, data_key) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at"
+
+    override fun url(config: DatabaseConfig, dataFolder: File) =
+        "jdbc:postgresql://${config.host}:${config.port}/${config.databaseName}"
+}
+
+DatabaseDialects.register(PostgresDialect)
+```
+
+#### Redis
+
+Keep `Attributes` in Redis instead. Code that uses `Attributes` stays the same. Add `redis.clients:jedis:8.1.0` to your mod, without its Gson and SLF4J, which Minecraft already has:
+
+```kotlin
+LuxDatabase.useRedis(ConfigService.load(RedisConfig::class.java, dataFolder)) // settings in redis.yml
+```
+
+- `PersistentAttribute` and migrations still need SQL. Call `LuxDatabase.init(...)` as well, before or after `useRedis`.
+- Redis keeps data in memory. Turn on its append-only file and use the `noeviction` policy, or data can be lost when Redis restarts or runs out of memory.
+- Do not let a player be on two servers that share data at the same moment: the server that saves last wins.
+
 ### `economy`
 
 `economy` ships as its own Bukkit plugin (`LuxEcoCore`). A bridge plugin implements `LuxEconomyCore` against its real economy backend (e.g. Vault) and registers it once:
