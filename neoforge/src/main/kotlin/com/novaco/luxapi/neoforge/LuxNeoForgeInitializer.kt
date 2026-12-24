@@ -11,6 +11,8 @@ import com.novaco.luxapi.commons.command.injector.InjectorRegistry
 import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.commons.command.tab.TabHandler
 import com.novaco.luxapi.commons.command.tab.TabRegistry
+import com.novaco.luxapi.commons.event.EventBus
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.permission.PermissionChecker
 import com.novaco.luxapi.commons.service.ServiceManager
 import com.novaco.luxapi.core.server.LuxServerManager
@@ -117,6 +119,7 @@ class LuxNeoForgeInitializer(modEventBus: IEventBus) {
     }
 
     private fun onServerStopped(event: ServerStoppedEvent) {
+        EventBus.fire(ServerStopEvent())
         LuxServerManager.clear()
         playerManager = null
     }

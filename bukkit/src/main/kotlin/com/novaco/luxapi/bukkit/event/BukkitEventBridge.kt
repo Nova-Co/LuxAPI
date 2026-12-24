@@ -6,12 +6,14 @@ import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.AsyncPlayerChatEvent
 import org.bukkit.event.player.PlayerJoinEvent as BukkitPlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent as BukkitPlayerQuitEvent
+import org.bukkit.event.server.PluginDisableEvent
 import org.bukkit.plugin.Plugin
 
 /**
@@ -43,6 +45,14 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
             EventBus.fire(PlayerQuitEvent(luxPlayer))
         }
         playerManager.logout(event.player.uniqueId)
+    }
+
+    /**
+     * Announces the stop while the owning plugin is still enabled, before players are removed.
+     */
+    @EventHandler
+    fun onDisable(event: PluginDisableEvent) {
+        if (event.plugin == plugin) EventBus.fire(ServerStopEvent())
     }
 
     @EventHandler
