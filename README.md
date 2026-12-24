@@ -149,16 +149,30 @@ fun endRound(player: LuxPlayer) {
 
 - `teleport` returns false for an unknown world or a cancelled teleport. Use `player.teleport(other)` to go to another player.
 - `restoreInventory` replaces the whole inventory. A damaged snapshot throws `IllegalArgumentException` and changes nothing. A snapshot from Fabric or NeoForge cannot be restored on Bukkit, nor the other way round.
+- `freeSlots` is the number of empty main inventory slots. Check it before giving items: `if (player.freeSlots == 0) player.sendMessage("&cYour inventory is full.")`.
 - Metadata is gone when the player leaves. To keep a snapshot for longer, store `saved.data` with `Attributes`.
 - Messages, titles and sounds work from any thread. Everything else must run on the main thread.
 
-## Quick start
+### Colors
 
-Initialize LuxAPI once during your mod's startup:
+Messages, titles, action bars, kick reasons and all GUI texts understand `&` codes and hex colors. Nothing has to be converted first:
 
 ```kotlin
-LuxAPI.init()
-LuxCobblemon.init() // if you're using the cobblemon module
+player.sendMessage("&aBought &lone &#FF8800Fire Stone")
+```
+
+An `&` that does not start a code is kept, so "Fish & Chips" is safe. In a text such as "R&D" the `&D` is a code: write "R & D" instead. Call `text.stripColors()` on text typed by players to keep them from adding colors.
+
+## Quick start
+
+LuxAPI starts by itself on Fabric and NeoForge, and with one call on Bukkit. See [`fabric`](#fabric), [`neoforge`](#neoforge) and [`bukkit`](#bukkit) for what your mod has to provide. Put your own setup in an `InitializationTask`, which runs as soon as LuxAPI is ready:
+
+```kotlin
+class MyModInit : InitializationTask {
+    override fun run() {
+        LuxFabricInitializer.commandManager.register(ShopCommand()) // or LuxNeoForgeInitializer
+    }
+}
 ```
 
 For manual in-game testing during development, both platform modules have run tasks:
@@ -178,7 +192,7 @@ LuxAPI.getScheduler().runLater(20L) {
 
 ## Usage by module
 
-A minimal, working example for each module. All snippets assume `LuxAPI.init()` has already run.
+A minimal, working example for each module. All snippets assume LuxAPI has started.
 
 ### `commons`
 
@@ -224,6 +238,7 @@ commandManager.register(ShopCommand())
 - **Sender:** the first parameter. Use `LuxPlayer` for commands only players can run, `CommandSender` to allow the console too.
 - **Arguments:** `Int`, `Long`, `Double`, `Float`, `Boolean`, `String`, enums, `LuxPlayer`, `OfflinePlayer` and the platform's own player type. Add your own type with `InjectorRegistry.register`. Without `@Arg` an argument is required.
 - **Typing:** `"two words"` counts as one argument and `@s` means the sender. Wrong, missing or extra arguments show the usage line.
+- **Suggestions:** `@TabComplete(OtherPlayers::class)` on an argument suggests everyone online except the sender. For your own list, implement `TabHandler`.
 - **Nested names:** put spaces in the name (`"stats reload"`). The longest matching name wins, and `""` is the method that runs when no sub-command is typed.
 - **Permissions:** a sender does not see commands, sub-commands or suggestions they may not use.
 - **`@Async`:** arguments are read on the main thread and the method runs off it. Go back with `LuxAPI.getScheduler().run { }` before touching players or worlds.
@@ -260,7 +275,7 @@ gui("Shop", rows = 6) {
 }.open(player)
 ```
 
-- **Slots** count from 0, left to right and top to bottom. A `pane` has its own coordinates, starting at its top-left corner.
+- **Slots** count from 0, left to right and top to bottom. A `pane` has its own coordinates, starting at its top-left corner, and can hold more panes. A pane with `pages` cannot overlap another one with `pages`.
 - **Pages** belong to each viewer, and the next/previous buttons work by themselves. The list passed to `pages` is read again on every page change and `refresh(player)`, so change the list and refresh to update the screen.
 - **Moving between GUIs** keeps the player's cursor where it is, whatever the size of either GUI. Call `open` on the next one directly; don't close the current one first.
 - **`onClose`** runs once per viewer, whether they closed the GUI, moved to another screen or disconnected. You may open another GUI from it; it appears on the next tick.
@@ -351,10 +366,13 @@ class MyModInit : InitializationTask {
 ```json
 {
   "entrypoints": {
+    "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"],
     "luxapi:init": ["com.example.mymod.MyModInit"]
   }
 }
 ```
+
+The `main` line is needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list it.
 
 ### `neoforge`
 
@@ -368,7 +386,11 @@ class MyModInit : InitializationTask {
 }
 ```
 
+LuxAPI starts right after the constructor of your mod. If you need the scheduler, GUIs or commands inside the constructor, make `LuxNeoForgeInitializer(modEventBus)` its first line. Starting LuxAPI twice does nothing.
+
 ### `cobblemon`
+
+On Fabric and NeoForge this module starts with LuxAPI when Cobblemon is installed. Without Cobblemon the rest of LuxAPI still works, so a mod can treat Cobblemon as optional as long as it does not use this module's classes then.
 
 Editing a caught Pokémon's properties safely (validated, packet-synced, no manual sync code needed):
 
