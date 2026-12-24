@@ -98,6 +98,7 @@ class LuxFabricInitializer : ModInitializer {
         }
 
         ServerLifecycleEvents.SERVER_STOPPED.register { _ ->
+            playerManager?.let(FabricEventBridge::quitAll)
             EventBus.fire(ServerStopEvent())
             ServiceManager.unregister(PlayerManager::class.java)
             LuxServerManager.clear()

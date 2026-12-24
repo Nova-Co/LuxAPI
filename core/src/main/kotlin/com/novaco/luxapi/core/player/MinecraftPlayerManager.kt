@@ -35,6 +35,11 @@ abstract class MinecraftPlayerManager(private val server: MinecraftServer) : Pla
     }
 
     /**
+     * Players between [login] and [logout], including those the server itself has already removed.
+     */
+    fun getTrackedPlayers(): List<LuxPlayer> = players.values.toList()
+
+    /**
      * Points the tracked [LuxPlayer] at another native player object. Not needed after a respawn,
      * which [MinecraftLuxPlayer] handles already.
      */

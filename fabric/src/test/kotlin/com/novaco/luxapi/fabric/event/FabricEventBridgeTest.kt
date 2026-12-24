@@ -5,6 +5,7 @@ import com.novaco.luxapi.commons.event.Subscribe
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.fabric.LuxFabricInitializer
 import com.novaco.luxapi.fabric.player.FabricLuxPlayer
 import com.novaco.luxapi.fabric.player.FabricPlayerManager
@@ -33,7 +34,7 @@ import java.util.UUID
  */
 class TestBridgeSubscriber {
     var joinFired = false
-    var quitFired = false
+    val quits = mutableListOf<LuxPlayer>()
     var chatEvent: PlayerChatEvent? = null
 
     /**
@@ -46,13 +47,48 @@ class TestBridgeSubscriber {
      * Intercepts the quit event.
      */
     @Subscribe
-    fun onQuit(event: PlayerQuitEvent) { quitFired = true }
+    fun onQuit(event: PlayerQuitEvent) { quits += event.player }
 
     /**
      * Intercepts the chat event.
      */
     @Subscribe
     fun onChat(event: PlayerChatEvent) { chatEvent = event }
+}
+
+/**
+ * A server that keeps queued tasks until [runTasks], with a real player manager installed.
+ */
+private class LiveServer {
+    private val tasks = ArrayDeque<Runnable>()
+    val server = mock<MinecraftServer>()
+    val manager = FabricPlayerManager(server)
+
+    init {
+        whenever(server.execute(any())).thenAnswer { tasks.add(it.getArgument(0)) }
+        val field = LuxFabricInitializer::class.java.getDeclaredField("playerManager")
+        field.isAccessible = true
+        field.set(null, manager)
+    }
+
+    /**
+     * Lets a new native player with this id join and returns their connection.
+     */
+    fun join(uuid: UUID): ServerGamePacketListenerImpl {
+        val player = mock<ServerPlayer>()
+        whenever(player.uuid).thenReturn(uuid)
+        val handler = mock<ServerGamePacketListenerImpl>()
+        ServerGamePacketListenerImpl::class.java.getField("player").set(handler, player)
+        ServerPlayConnectionEvents.JOIN.invoker().onPlayReady(handler, mock<PacketSender>(), server)
+        return handler
+    }
+
+    /**
+     * Runs everything that was queued for the server thread.
+     */
+    fun runTasks() {
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+    }
 }
 
 /**
@@ -109,38 +145,64 @@ class FabricEventBridgeTest {
      */
     @Test
     fun `test fabric join event translates to lux join event`() {
-        val mockHandler = mock<ServerGamePacketListenerImpl>()
-        val mockPlayer = mock<ServerPlayer>()
-        val mockSender = mock<PacketSender>()
-        val mockServer = mock<MinecraftServer>()
-
-        val playerField = ServerGamePacketListenerImpl::class.java.getField("player")
-        playerField.isAccessible = true
-        playerField.set(mockHandler, mockPlayer)
-
-        ServerPlayConnectionEvents.JOIN.invoker().onPlayReady(mockHandler, mockSender, mockServer)
+        LiveServer().join(UUID.randomUUID())
 
         assertTrue(testSubscriber.joinFired)
     }
 
     /**
-     * Verifies that the native DISCONNECT event successfully delegates to the cross-platform PlayerQuitEvent.
+     * A disconnect reported from a network thread reaches LuxAPI only when the server thread runs it, once.
      */
     @Test
-    fun `test fabric disconnect event translates to lux quit event`() {
-        val mockHandler = mock<ServerGamePacketListenerImpl>()
-        val mockPlayer = mock<ServerPlayer>()
-        val mockServer = mock<MinecraftServer>()
+    fun `test fabric disconnect event becomes a quit event on the server thread`() {
+        val live = LiveServer()
+        val handler = live.join(UUID.randomUUID())
 
-        whenever(mockPlayer.uuid).thenReturn(UUID.randomUUID())
+        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(handler, live.server)
+        assertEquals(0, testSubscriber.quits.size)
+        assertEquals(1, live.manager.getTrackedPlayers().size)
 
-        val playerField = ServerGamePacketListenerImpl::class.java.getField("player")
-        playerField.isAccessible = true
-        playerField.set(mockHandler, mockPlayer)
+        live.runTasks()
+        assertEquals(1, testSubscriber.quits.size)
+        assertTrue(live.manager.getTrackedPlayers().isEmpty())
 
-        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(mockHandler, mockServer)
+        FabricEventBridge.quitAll(live.manager)
+        assertEquals(1, testSubscriber.quits.size)
+    }
 
-        assertTrue(testSubscriber.quitFired)
+    /**
+     * A player who is back before the server thread handled the disconnect quits once and stays tracked.
+     */
+    @Test
+    fun `test rejoining before the quit was handled`() {
+        val live = LiveServer()
+        val uuid = UUID.randomUUID()
+        val handler = live.join(uuid)
+        val first = live.manager.getTrackedPlayers().single()
+
+        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(handler, live.server)
+        live.join(uuid)
+        live.runTasks()
+
+        assertEquals(listOf(first), testSubscriber.quits)
+        assertNotSame(first, live.manager.getTrackedPlayers().single())
+    }
+
+    /**
+     * Players whose disconnect was never handled still quit when the server stops.
+     */
+    @Test
+    fun `test players left at server stop quit once`() {
+        val live = LiveServer()
+        val handler = live.join(UUID.randomUUID())
+        live.join(UUID.randomUUID())
+        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(handler, live.server)
+
+        FabricEventBridge.quitAll(live.manager)
+        live.runTasks()
+
+        assertEquals(2, testSubscriber.quits.size)
+        assertTrue(live.manager.getTrackedPlayers().isEmpty())
     }
 
     /**
