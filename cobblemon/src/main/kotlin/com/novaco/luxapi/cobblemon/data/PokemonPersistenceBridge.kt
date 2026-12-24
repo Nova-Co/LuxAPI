@@ -3,22 +3,20 @@ package com.novaco.luxapi.cobblemon.data
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.serialization.toBase64String
 import com.novaco.luxapi.cobblemon.serialization.toPokemon
-import java.lang.reflect.InvocationTargetException
+import com.novaco.luxapi.commons.data.DataStore
+import com.novaco.luxapi.commons.service.ServiceManager
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ForkJoinPool
 import org.slf4j.LoggerFactory
 
 /**
- * A safe bridge to read and write persistent metadata directly into a Pokemon.
- * Upgraded with a high-performance Asynchronous Pipeline to prevent main thread ticks lagging.
+ * Reads and writes persistent metadata on a Pokemon, and saves whole Pokemon to the registered [DataStore].
  */
 object PokemonPersistenceBridge {
 
     private val logger = LoggerFactory.getLogger(PokemonPersistenceBridge::class.java)
 
-    // Dedicated Thread-safe Containment Layer for Background Workload Processing
-    private val asyncPool = ForkJoinPool.commonPool()
+    private const val NAMESPACE = "luxapi:pokemon"
 
     fun hasKey(pokemon: Pokemon, key: String): Boolean = pokemon.persistentData.contains(key)
     fun remove(pokemon: Pokemon, key: String) { pokemon.persistentData.remove(key) }
@@ -30,74 +28,49 @@ object PokemonPersistenceBridge {
     fun getBoolean(pokemon: Pokemon, key: String): Boolean = if (!hasKey(pokemon, key)) false else pokemon.persistentData.getBoolean(key)
 
     /**
-     * Asynchronously serializes and commits a Pokemon instance to SQL/NoSQL storage providers.
-     * Leverages the dynamic LuxAPI AttributeManager system at background priority.
+     * Saves a Pokemon through the registered [DataStore], e.g. the one from the `database` module.
+     * Call this on the main thread: the Pokemon is copied right away, only the storage runs in the background.
      *
-     * @param playerUuid The entity owner of this specific Pokemon data packet.
-     * @param pokemon The targeting Pokemon asset to freeze.
-     * @return A promise containing the execution success flag.
+     * @param playerUuid The owner of the Pokemon.
+     * @param pokemon The UUID to store the Pokemon under.
+     * @param pokemonInstance The Pokemon to save.
+     * @return Completes with true once saved, or false if there is no storage or saving failed.
      */
     fun saveToDatabaseAsync(playerUuid: UUID, pokemon: UUID, pokemonInstance: Pokemon): CompletableFuture<Boolean> {
-        return CompletableFuture.supplyAsync({
-            try {
-                // 1. Process encoding & compression workload safely at background
-                val encryptedPayload = pokemonInstance.toBase64String()
-
-                // 2. Transmit string packet over via the unified AttributeManager system
-                // Fallback check to prevent crash if AttributeManager initialization isn't loaded
-                val attributeManagerClass = Class.forName("com.novaco.luxapi.database.AttributeManager")
-                val saveMethod = attributeManagerClass.getMethod("setPokemonData", UUID::class.java, UUID::class.java, String::class.java)
-                saveMethod.invoke(null, playerUuid, pokemon, encryptedPayload)
-
-                true
-            } catch (cnfe: ClassNotFoundException) {
-                println("[LuxAPI | Persistence Alert] Core database module missing. Skipping async database flush.")
-                false
-            } catch (t: NoSuchMethodException) {
-                println("[LuxAPI | Critical Error] Dynamic thread pool capture failed storage update pipeline: ${t.message}")
-                false
-            } catch (t: InvocationTargetException) {
-                println("[LuxAPI | Critical Error] Dynamic thread pool capture failed storage update pipeline: ${t.message}")
-                false
-            } catch (t: IllegalAccessException) {
-                println("[LuxAPI | Critical Error] Dynamic thread pool capture failed storage update pipeline: ${t.message}")
-                false
-            } catch (t: IllegalArgumentException) {
-                println("[LuxAPI | Critical Error] Dynamic thread pool capture failed storage update pipeline: ${t.message}")
-                false
-            } catch (t: IllegalStateException) {
-                println("[LuxAPI | Critical Error] Dynamic thread pool capture failed storage update pipeline: ${t.message}")
-                false
-            }
-        }, asyncPool)
+        val store = findStore() ?: return CompletableFuture.completedFuture(false)
+        val payload = try {
+            pokemonInstance.toBase64String()
+        } catch (e: IllegalStateException) {
+            logger.error("Could not serialize Pokemon {}", pokemon, e)
+            return CompletableFuture.completedFuture(false)
+        }
+        return store.save(NAMESPACE, "$playerUuid/$pokemon", payload).handle { _, error ->
+            if (error != null) logger.error("Could not save Pokemon {}", pokemon, error)
+            error == null
+        }
     }
 
     /**
-     * Asynchronously reads and pulls a Base64 payload block from the database layer,
-     * compiling it back into a valid live state instance.
+     * Loads a Pokemon saved with [saveToDatabaseAsync].
      *
-     * @param playerUuid The entity owner target.
-     * @param pokemon The static UUID identifier node assigned to the target data frame.
-     * @return A promise containing the reconstructed Pokemon reference, or null.
+     * @param playerUuid The owner of the Pokemon.
+     * @param pokemon The UUID the Pokemon was stored under.
+     * @return Completes on a background thread with the Pokemon, or null if there is none or loading failed.
      */
     fun loadFromDatabaseAsync(playerUuid: UUID, pokemon: UUID): CompletableFuture<Pokemon?> {
-        return CompletableFuture.supplyAsync({
-            try {
-                val attributeManagerClass = Class.forName("com.novaco.luxapi.database.AttributeManager")
-                val getMethod = attributeManagerClass.getMethod("getPokemonData", UUID::class.java, UUID::class.java)
-                val stringPayload = getMethod.invoke(null, playerUuid, pokemon) as? String ?: return@supplyAsync null
-
-                // Perform heavy decompression decoding loop off-thread
-                stringPayload.toPokemon()
-            } catch (e: ReflectiveOperationException) {
-                val cause = (e as? InvocationTargetException)?.targetException ?: e
-                logger.error("Database/Reflection error for Pokemon {}", pokemon, cause)
-                null
-            } catch (e: IllegalArgumentException) {
-                logger.warn("Corrupted Base64 payload for Pokemon {}: {}", pokemon, e.message)
+        val store = findStore() ?: return CompletableFuture.completedFuture(null)
+        return store.load(NAMESPACE, "$playerUuid/$pokemon")
+            .thenApplyAsync { it?.toPokemon() }
+            .exceptionally { error ->
+                logger.error("Could not load Pokemon {}", pokemon, error)
                 null
             }
-        }, asyncPool)
+    }
+
+    private fun findStore(): DataStore? {
+        val store = ServiceManager.get(DataStore::class.java)
+        if (store == null) logger.warn("No DataStore is registered, so Pokemon cannot be saved or loaded. Add the database module and call LuxDatabase.init.")
+        return store
     }
 }
 
