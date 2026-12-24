@@ -518,7 +518,7 @@ class MyPlugin : JavaPlugin() {
 }
 ```
 
-Any `InitializationTask` under `com.example.myplugin.init` is auto-discovered and run via classpath scanning — no manifest entry needed on Bukkit.
+Any `InitializationTask` under `com.example.myplugin.init` is auto-discovered in your plugin's jar and run — no manifest entry needed on Bukkit. PlaceholderAPI is optional: the `%lux_...%` placeholders are registered only when it is installed.
 
 ## Building & testing
 
