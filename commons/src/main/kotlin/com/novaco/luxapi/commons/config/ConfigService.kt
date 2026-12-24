@@ -6,6 +6,7 @@ import com.novaco.luxapi.commons.config.annotation.ScalarSerializers
 import com.novaco.luxapi.commons.config.exception.ConfigException
 import com.novaco.luxapi.commons.config.serializer.ConfigTypeSerializerRegistry
 import org.spongepowered.configurate.ConfigurateException
+import org.spongepowered.configurate.objectmapping.ObjectMapper
 import org.spongepowered.configurate.serialize.TypeSerializer
 import org.spongepowered.configurate.serialize.TypeSerializerCollection
 import org.spongepowered.configurate.util.NamingSchemes
@@ -158,7 +159,8 @@ object ConfigService {
     /**
      * Configures and builds a YAML loader with standardized settings, folding in any
      * serializers registered via [ConfigTypeSerializerRegistry] on top of Configurate's
-     * defaults, plus any [ScalarSerializers] declared on [clazz] itself.
+     * defaults, plus any [ScalarSerializers] declared on [clazz] itself. [clazz] needs no
+     * `@ConfigSerializable`; nested classes still do.
      *
      * @param path The NIO Path to the target file.
      * @param clazz The config class being loaded/saved, if known, for its `@ScalarSerializers`.
@@ -178,6 +180,7 @@ object ConfigService {
                         resolveScalarSerializers(clazz).forEach { (type, serializer) ->
                             registerErased<Any>(builder, type, serializer)
                         }
+                        if (clazz != null) registerErased<Any>(builder, clazz, ObjectMapper.factory().asTypeSerializer())
                     }
             }
             .build()

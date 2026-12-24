@@ -20,7 +20,23 @@ class TestDatabaseConfig : LuxConfig() {
     var port: Int = 3306
 }
 
+/**
+ * Has only `@Config`, like the configs that LuxAPI ships.
+ */
+@Config("plain.yml")
+class PlainConfig : LuxConfig() {
+    var type: String = "SQLITE"
+}
+
 class ConfigServiceTest {
+
+    @Test
+    fun `a class with only the Config annotation is saved and loaded`(@TempDir tempDir: File) {
+        ConfigService.load(PlainConfig::class.java, tempDir)
+        val file = File(tempDir, "plain.yml")
+        file.writeText(file.readText().replace("SQLITE", "H2"))
+        assertEquals("H2", ConfigService.load(PlainConfig::class.java, tempDir).type)
+    }
 
     @Test
     fun `test configuration generation, modification, and reloading`(@TempDir tempDir: File) {
