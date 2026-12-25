@@ -1,5 +1,8 @@
 package com.novaco.luxapi.cobblemon.pokeball
 
+import com.cobblemon.mod.common.api.reactive.ObservableSubscription
+import com.cobblemon.mod.common.api.events.pokeball.PokemonCatchRateEvent
+import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.pokeball.PokeBalls
 import com.cobblemon.mod.common.api.pokeball.catching.calculators.CaptureCalculator
 import com.cobblemon.mod.common.api.pokeball.catching.calculators.CaptureCalculators
@@ -35,6 +38,14 @@ object PokeballManager {
     fun get(name: String): PokeBall? = PokeBalls.getPokeBall(cobblemonResource(name))
 
     fun getCaptureCalculator(id: String): CaptureCalculator? = CaptureCalculators.fromId(id)
+
+    /**
+     * Registers a listener that runs while a thrown ball's catch rate is calculated.
+     *
+     * @param listener Changes the event's catchRate to make the catch easier or harder.
+     */
+    fun onCatchRate(listener: (PokemonCatchRateEvent) -> Unit): ObservableSubscription<PokemonCatchRateEvent> =
+        CobblemonEvents.POKEMON_CATCH_RATE.subscribe { listener(it) }
 
     /**
      * Registers a custom [CaptureCalculator] so it can be selected by id via

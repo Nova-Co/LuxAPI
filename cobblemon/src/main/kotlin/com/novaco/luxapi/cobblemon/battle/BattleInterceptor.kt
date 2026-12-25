@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.battle
 
+import com.cobblemon.mod.common.api.events.battles.BattleEndedEvent
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.battles.BattleFleeAttemptEvent
@@ -67,6 +68,14 @@ object BattleInterceptor {
     fun onBattleFlee(listener: (BattleFleeAttemptEvent) -> Unit): ObservableSubscription<BattleFleeAttemptEvent> {
         return CobblemonEvents.BATTLE_FLEE_ATTEMPT.subscribe { event -> listener(event) }
     }
+
+    /**
+     * Registers a listener that runs when any battle ends, however it ended.
+     *
+     * @param listener Reads the outcome from the event's result, and the battle's winners and losers.
+     */
+    fun onBattleEnded(listener: (BattleEndedEvent) -> Unit): ObservableSubscription<BattleEndedEvent> =
+        CobblemonEvents.BATTLE_ENDED.subscribe { listener(it) }
 
     /** Stops this battle's poll task (if any) and clears its registered triggers. Call on battle end. */
     fun unregister(battle: PokemonBattle) {

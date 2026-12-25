@@ -1,5 +1,8 @@
 package com.novaco.luxapi.cobblemon.pokeball
 
+import org.mockito.kotlin.mock
+import com.cobblemon.mod.common.api.events.pokeball.PokemonCatchRateEvent
+import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.pokeball.catching.CaptureContext
 import com.cobblemon.mod.common.api.pokeball.catching.calculators.CaptureCalculator
 import com.cobblemon.mod.common.entity.pokeball.EmptyPokeBallEntity
@@ -58,5 +61,18 @@ class PokeballManagerTest {
     @Test
     fun `getCaptureCalculator returns null for an unknown id`() {
         assertNull(PokeballManager.getCaptureCalculator("not_a_real_lux_calculator"))
+    }
+
+    @Test
+    fun `onCatchRate delivers the event until unsubscribed`() {
+        val event = mock<PokemonCatchRateEvent>()
+        val received = mutableListOf<PokemonCatchRateEvent>()
+        val subscription = PokeballManager.onCatchRate { received.add(it) }
+
+        CobblemonEvents.POKEMON_CATCH_RATE.post(event)
+        subscription.unsubscribe()
+        CobblemonEvents.POKEMON_CATCH_RATE.post(event)
+
+        assertEquals(listOf(event), received)
     }
 }

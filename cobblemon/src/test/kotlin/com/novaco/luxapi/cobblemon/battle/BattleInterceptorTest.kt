@@ -1,5 +1,7 @@
 package com.novaco.luxapi.cobblemon.battle
 
+import com.cobblemon.mod.common.api.events.battles.BattleEndedEvent
+import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.battles.ActiveBattlePokemon
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
@@ -128,5 +130,21 @@ class BattleInterceptorTest {
         BattleInterceptor.stopBattle(battle)
 
         org.mockito.kotlin.verify(battle).stop()
+    }
+
+    @Test
+    fun `onBattleEnded delivers the event until unsubscribed`() {
+        val event = mock<BattleEndedEvent>()
+        val battle = mock<PokemonBattle>()
+        org.mockito.kotlin.whenever(battle.battleId).thenReturn(java.util.UUID.randomUUID())
+        org.mockito.kotlin.whenever(event.battle).thenReturn(battle)
+        val received = mutableListOf<BattleEndedEvent>()
+        val subscription = BattleInterceptor.onBattleEnded { received.add(it) }
+
+        CobblemonEvents.BATTLE_ENDED.post(event)
+        subscription.unsubscribe()
+        CobblemonEvents.BATTLE_ENDED.post(event)
+
+        assertEquals(listOf(event), received)
     }
 }
