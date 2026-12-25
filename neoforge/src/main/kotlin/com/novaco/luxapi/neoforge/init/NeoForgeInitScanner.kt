@@ -8,9 +8,8 @@ import org.slf4j.LoggerFactory
 
 /**
  * Discovers and runs [InitializationTask]s via NeoForge's own built-in mod-file scan
- * data — the platform-native discovery backend for NeoForge, used instead of
- * walking the
- * classpath. This sees every loaded mod's classes (including LuxAPI-consuming mods
+ * data — the platform-native discovery backend for NeoForge, used instead of walking
+ * the classpath. This sees every loaded mod's classes (including LuxAPI-consuming mods
  * shaded into their own jar), not just LuxAPI's own.
  */
 object NeoForgeInitScanner {

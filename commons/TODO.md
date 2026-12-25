@@ -53,8 +53,10 @@
 
 ### Already solid (no action, noted for context)
 
+- `ChatPaginator` bakes in clickable MiniMessage prev/next buttons.
+- `type/ExpiringMap` is safe for concurrent access.
 
-*Read directly from both codebases 2026-08-14 — every item in this section is now fixed. Verified via `./gradlew :commons:test --rerun` (JDK 21, full suite green, including `InMemoryPlayerLookupServiceTest`, `OfflinePlayerInjectorTest`, `CommandProcessorTest`, `ChatPaginatorPagingTest`, `GuiBuilderAnimationTest`, and extended `PlaceholderManagerTest`), `./gradlew :fabric:test :neoforge:test --rerun` (both green, including new `FabricGuiTest`/`NeoForgeGuiTest` viewer-tracking cases — Bukkit's GUI changes have no existing test harness to extend, so those were verified by compile + code inspection only), and `./gradlew :bukkit:compileKotlin :fabric:compileKotlin :neoforge:compileKotlin` (JDK 21, all clean).*
+*As of 2026-08-14 every item in this section is now fixed. Verified via `./gradlew :commons:test --rerun` (JDK 21, full suite green, including `InMemoryPlayerLookupServiceTest`, `OfflinePlayerInjectorTest`, `CommandProcessorTest`, `ChatPaginatorPagingTest`, `GuiBuilderAnimationTest`, and extended `PlaceholderManagerTest`), `./gradlew :fabric:test :neoforge:test --rerun` (both green, including new `FabricGuiTest`/`NeoForgeGuiTest` viewer-tracking cases — Bukkit's GUI changes have no existing test harness to extend, so those were verified by compile + code inspection only), and `./gradlew :bukkit:compileKotlin :fabric:compileKotlin :neoforge:compileKotlin` (JDK 21, all clean).*
 
 --- 
 *Root-level roadmap and phase history: `../TODO.md`. This file is commons-module-scoped audit output only.*
