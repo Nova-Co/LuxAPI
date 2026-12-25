@@ -5,6 +5,7 @@ import com.novaco.luxapi.cobblemon.boss.BossHpSynchronizer
 import com.novaco.luxapi.cobblemon.listener.CobblemonEventHandler
 import com.novaco.luxapi.cobblemon.listener.UncatchableManager
 import com.novaco.luxapi.cobblemon.manager.NPCInteractionManager
+import com.novaco.luxapi.cobblemon.npc.battle.BattleEventListener
 import com.novaco.luxapi.cobblemon.npc.tracker.NPCTracker
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.core.server.LuxServerManager
@@ -39,6 +40,7 @@ object LuxCobblemon {
 
         // Core Registrations
         NPCInteractionManager.register()
+        BattleEventListener.register()
 
         // Boss Framework Registrations
         BossDefeatListener.register()

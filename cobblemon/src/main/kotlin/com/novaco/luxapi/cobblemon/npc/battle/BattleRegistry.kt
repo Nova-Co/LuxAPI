@@ -13,7 +13,9 @@ object BattleRegistry {
     private val battleCallbacks = ConcurrentHashMap<UUID, (ServerPlayer, NPCEntity, BattleResult) -> Unit>()
 
     /**
-     * Registers a persistent post-battle callback for a specific NPC.
+     * Registers a persistent post-battle callback for a specific NPC. It runs on the server thread one tick
+     * after the battle closes, so it may start another battle. Cobblemon keeps the same NPC unavailable for
+     * a rematch for a few seconds.
      *
      * @param npcUuid The unique identifier of the NPCEntity.
      * @param action The callback to execute when the battle ends.
