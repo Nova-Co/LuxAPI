@@ -2,12 +2,15 @@ package com.novaco.luxapi.cobblemon.spawning
 
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.cobblemon.mod.common.util.asIdentifierDefaultingNamespace
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxTask
+import com.novaco.luxapi.core.server.LuxServerManager
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.level.levelgen.Heightmap
+import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
@@ -19,6 +22,7 @@ import kotlin.random.Random
  */
 object SwarmManager {
 
+    private val logger = LoggerFactory.getLogger(SwarmManager::class.java)
     private val activeSwarms = ConcurrentHashMap<UUID, SwarmEvent>()
     private var currentTask: LuxTask? = null
 
@@ -46,7 +50,7 @@ object SwarmManager {
 
     /**
      * Ensures that the background processing task is running if there are active swarms.
-     * If the task is not running, it starts a new repeating asynchronous task that periodically
+     * If the task is not running, it starts a new repeating task on the server thread that periodically
      * triggers the spawning logic for all active swarms. The task will automatically stop
      * itself when no swarms are left.
      */
@@ -55,8 +59,8 @@ object SwarmManager {
         if (currentTask != null && currentTask?.isCancelled == false) return
 
         // Schedule a new task that runs every 5 seconds (100 ticks).
-        currentTask = LuxAPI.getScheduler().runRepeatingAsync(100L, 100L) {
-            val server = LuxAPI.getService<MinecraftServer>() ?: return@runRepeatingAsync
+        currentTask = LuxAPI.getScheduler().runRepeating(100L, 100L) {
+            val server = LuxServerManager.getServerOrNull() ?: return@runRepeating
             val swarmsIterator = activeSwarms.values.iterator()
 
             while (swarmsIterator.hasNext()) {
@@ -68,9 +72,10 @@ object SwarmManager {
                     continue
                 }
 
-                // Schedule the actual spawning logic to run on the main server thread for safety.
-                LuxAPI.getScheduler().run {
+                try {
                     processSwarmSpawning(server, swarm)
+                } catch (e: Exception) {
+                    logger.error("Swarm {} of {} failed to spawn", swarm.id, swarm.speciesName, e)
                 }
             }
 
@@ -103,8 +108,8 @@ object SwarmManager {
         if (swarm.activeEntities.size >= swarm.maxActiveEntities) return
 
         // Calculate a random spawn position within the swarm's radius.
-        val offsetX = Random.nextInt(-swarm.radius, swarm.radius)
-        val offsetZ = Random.nextInt(-swarm.radius, swarm.radius)
+        val offsetX = Random.nextInt(-swarm.radius, swarm.radius + 1)
+        val offsetZ = Random.nextInt(-swarm.radius, swarm.radius + 1)
         val targetX = swarm.centerPos.x + offsetX
         val targetZ = swarm.centerPos.z + offsetZ
 
@@ -116,7 +121,8 @@ object SwarmManager {
         if (level.getBlockState(spawnPos.below()).isAir) return
 
         // Create the Pokémon instance.
-        val species = PokemonSpecies.getByName(swarm.speciesName.lowercase()) ?: return
+        val species = PokemonSpecies.getByIdentifier(swarm.speciesName.lowercase().asIdentifierDefaultingNamespace())
+            ?: return
         val pokemon = species.create()
         pokemon.level = Random.nextInt(swarm.minLevel, swarm.maxLevel + 1)
 
