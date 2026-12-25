@@ -428,6 +428,33 @@ SpawnInterceptor.onPokemonSpawn { event ->
 }
 ```
 
+Changing or cancelling what Cobblemon is about to do:
+
+```kotlin
+PokeballManager.onCatchRate { event -> event.catchRate *= 1.5F }
+
+PokemonInterceptor.onRelease { event ->
+    if (event.pokemon.shiny) event.cancel()
+}
+```
+
+Every hook returns its subscription, so call `unsubscribe()` on it to stop listening.
+
+| Hook | The listener can |
+|---|---|
+| `BattleInterceptor.onBattleEnded` | read the result |
+| `PokeballManager.onCatchRate` | change the catch rate |
+| `PokemonInterceptor.onShinyChance` | change the shiny rate ("1 in N", lower is shinier) |
+| `PokemonInterceptor.onExperienceGain` | change the amount or cancel |
+| `PokemonInterceptor.onEvGain` | change the amount or cancel |
+| `PokemonInterceptor.onRelease` | cancel |
+| `PokemonInterceptor.onSendOut` | cancel |
+| `PokemonInterceptor.onHeldItemChange` | change the items or cancel |
+
+NPC `onBattleEnd` callbacks receive `VICTORY`, `DEFEAT`, `FLED` (the player forfeited) or `DRAW` (the battle was stopped, for example by a disconnect). They run on the server thread one tick after the battle closes.
+
+Do not cancel `onSendOut` for a switch during a battle: Cobblemon waits for the send out, so the battle hangs until it is stopped.
+
 ### `database`
 
 Save plain Kotlin classes without writing SQL. SQLite is the default and needs no setup:
