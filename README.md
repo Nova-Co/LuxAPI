@@ -1,112 +1,109 @@
+<div align="center">
+
 # LuxAPI
 
-**A Kotlin developer API for building Minecraft mods and sidemods on top of [Cobblemon](https://cobblemon.com/), across Fabric and NeoForge.**
+A Kotlin API for writing [Cobblemon](https://cobblemon.com/) mods and sidemods.
 
-LuxAPI wraps Cobblemon's internals — storage, spawning, battles, dialogue, NPCs — behind a small, ergonomic surface, so you can build features without reverse-engineering Cobblemon's source every time. The goal: give third-party mod developers a stable, well-documented layer instead of raw mod internals.
+Players, commands, GUIs and data work the same way on Fabric, NeoForge and Bukkit.
 
 [![Build](https://github.com/Nova-Co/LuxAPI/actions/workflows/build.yml/badge.svg)](https://github.com/Nova-Co/LuxAPI/actions/workflows/build.yml)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/4b03f29fdb4f4e278523332a0861fef8)](https://app.codacy.com/gh/Nova-Co/LuxAPI/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![Java 21](https://img.shields.io/badge/Java-21-orange)
+
 ![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.1.10-blueviolet)
+![Cobblemon 1.8.4](https://img.shields.io/badge/Cobblemon-1.8.4-red)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Kotlin 2.1.10](https://img.shields.io/badge/Kotlin-2.1.10-blueviolet)
 
----
+[Features](#features) · [Modules](#modules) · [Installation](#installation) · [Quick start](#quick-start) · [Guides](#guides) · [Status](#project-status)
 
-## Table of contents
+<img src=".github/assets/luxapi-promo.webp" width="960" alt="Animation: a player types a LuxAPI raid command on a laptop, runs /raid in Minecraft, picks Charizard from the Raid Night menu, and the boss spawns in a burst of particles with a boss bar">
 
-- [Who this is for](#who-this-is-for)
-- [Modules](#modules)
-- [What's in the box](#whats-in-the-box)
-- [Requirements](#requirements)
-- [Adding LuxAPI to your project](#adding-luxapi-to-your-project)
-- [Core concept: `LuxPlayer`](#core-concept-luxplayer)
-- [Quick start](#quick-start)
-- [Usage by module](#usage-by-module)
-- [Building & testing](#building--testing)
-- [Project status](#project-status)
-- [Contributing](#contributing)
-- [License](#license)
+<sub>Rendered animation, not gameplay footage. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.<br>Charizard model and particle effects by <a href="https://cobblemon.com/">Cobblemon</a>, licensed for non-commercial use and adapted for this animation.</sub>
 
-## Who this is for
+</div>
 
-You're building a Minecraft mod or a Cobblemon sidemod and don't want to write yet another command framework, GUI builder, or Cobblemon storage-sync workaround from scratch. LuxAPI is a `compileOnly`/`implementation` dependency you build against — **not a standalone mod players install by itself.**
+LuxAPI is a library. Players don't install it: you build your mod against it and bundle the modules you use into your own jar.
+
+```kotlin
+@Command(name = "heal", permission = "mymod.heal")
+class HealCommand {
+
+    @SubCommand("")
+    fun heal(player: LuxPlayer) {
+        player.sendMessage("&aYour team is ready.")
+        player.playSound("minecraft:entity.player.levelup")
+    }
+}
+```
+
+This command class runs unchanged on all three platforms.
+
+## Features
+
+**Cobblemon**
+
+| | |
+|---|---|
+| World bosses | Custom wild Pokémon, boss bar and scoreboard sync, damage tracking, phases, minions, reward events |
+| Dialogue and NPCs | Multi-page dialogue trees with choices and input, custom speakers, NPC battles |
+| Battles | Start wild, player and NPC battles, set rules, react to health thresholds |
+| Storage | Party and PC moves through Cobblemon's own sync, validated IV, EV, nature and held item edits |
+| Spawning | Swarms, region spawn rules, natural spawn hooks |
+| Control hooks | Catch rate, shiny rate, experience, EVs, release, send out, held items |
+| Economy and effects | Pokémon pricing, particles, sounds, animations |
+
+**All platforms**
+
+| | |
+|---|---|
+| Commands | Annotation based, with suggestions, permissions and async support |
+| GUIs | Chest menus with panes, pages and ready-made confirm, select and number screens |
+| Players | Teleport, titles, action bar, sounds, inventory snapshots, `&` and hex colors |
+| Data | Save plain Kotlin classes to SQLite, H2, MySQL, MariaDB or Redis |
+| Discord | Webhooks and slash commands |
 
 ## Modules
 
-| Module | Purpose |
-|---|---|
-| `commons` | Platform-agnostic core: annotation-driven command engine, scheduler, GUI builders, economy/database service contracts, Discord webhooks, i18n, math/text helpers. No Minecraft classes. |
-| `core` | Minecraft-facing utilities shared by both loaders: Brigadier command bridge, `ItemBuilder`, boss bars, scoreboards, particles/sounds, loot. |
-| `fabric` | Fabric platform bootstrap (`LuxFabricInitializer`) — wires `commons`/`core` providers to Fabric implementations. |
-| `neoforge` | NeoForge platform bootstrap (`LuxNeoForgeInitializer`) — same job as `fabric`, for NeoForge. |
-| `cobblemon` | The main event — Cobblemon-specific hooks: world bosses, dialogue/NPCs, battle scripting, PC/party storage, dynamic spawning, economy hooks, cinematic FX. Entry point: `LuxCobblemon`. |
-| `database` | Optional async database layer (`LuxDatabase`) with saved player and shared data (`Attributes`, `PersistentAttribute`), used by `cobblemon` at runtime if present. |
-| `economy` | Standalone Bukkit-side plugin (`LuxEconomy`, ships as `LuxEcoCore`) exposing the `LuxEconomyCore` contract for a bridge plugin to connect Vault to a Cobblemon-adjacent currency source. Deliberately has no `commons`/`core`/Cobblemon coupling. |
-| `bukkit` | Bukkit/Spigot platform layer (`LuxBukkitBridge`) — player/GUI/event/scheduler wrappers plus the annotation-driven command engine, mirroring what `fabric`/`neoforge` provide. A library module (no `plugin.yml` of its own), meant to be shaded into a consumer plugin. |
+Everything is optional except `commons`.
 
-Everything is optional except `commons` — pick only the modules your mod actually needs.
+| Module | Use it for | Platform |
+|---|---|---|
+| `commons` | Commands, scheduler, GUIs, permissions, service contracts, webhooks, i18n, math and text | Any |
+| `core` | Brigadier bridge, `ItemBuilder`, boss bars, scoreboards, particles, sounds, loot | Fabric, NeoForge |
+| `fabric` | Platform bootstrap | Fabric |
+| `neoforge` | Platform bootstrap | NeoForge |
+| `bukkit` | Platform layer, shaded into your plugin | Bukkit, Spigot, Paper |
+| `cobblemon` | Cobblemon hooks and frameworks | Fabric, NeoForge |
+| `database` | `LuxDatabase` and `Attributes` | Any |
+| `discord` | Slash command bot | Any |
+| `economy` | The economy contract, run by the standalone `LuxEcoCore` plugin | Bukkit |
 
-## What's in the box
+## Installation
 
-The `cobblemon` module is where most of the API surface lives:
+**Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4.
 
-- **World Boss Framework** — custom wild Pokémon builder, boss bar/scoreboard sync, aggro/DPS tracking, phase and minion management, event hooks for loot/quests.
-- **Dialogue & NPCs** — fluent multi-page dialogue trees (text/choice/input pages, custom speakers, dynamic per-render text), NPC battle animations and initiation helpers.
-- **Battle Scripting** — force wild/player/NPC battles, species/level battle rules, health-threshold interceptors for cutscenes.
-- **Safe Storage & Transactions** — PC box moves and Party↔PC transfers that go through Cobblemon's real sync path (no client desync), plus a validated IV/EV/nature/held-item property editor.
-- **Dynamic Spawning** — timed swarm/outbreak events, region-scoped spawn rate & species control (`AreaSpawnManager`), and a hook into Cobblemon's natural spawn event (`SpawnInterceptor`).
-- **Economy Hooks** — pluggable Pokémon appraisal/pricing chain.
-- **Cinematic & FX** — Snowstorm particle effects, move particles, sounds, pre-built animation triggers.
+LuxAPI is on Maven Central under `io.github.nova-co`. This page describes `1.10.1`, which is not released yet. Until it is, use one of these:
 
-The `commons`/`core` modules give you the cross-platform foundation everything else is built on: a Brigadier command wrapper, tick-based scheduler, chest GUI + pagination builders, player abstraction, attribute/metadata storage, Discord webhooks, i18n, and math/cooldown utilities.
+- **Released version:** depend on `1.10.0`. Some features on this page are not in it.
+- **This version:** run `./gradlew publishToMavenLocal` in this repository and add `mavenLocal()` to your repositories.
 
-Not everything on the roadmap is finished — see [`TODO.md`](TODO.md) for the full phase-by-phase status. No known critical gaps are currently open; the prior GTS listing/purchase dupe risk and the Fabric/NeoForge permission-bypass bug have both been fixed (see `TODO.md`'s CRITICAL section for the incident writeups).
+### Mods (Fabric and NeoForge)
 
-## Requirements
-
-- Java 21
-- Minecraft 1.21.1
-- Fabric Loader or NeoForge, depending on your target platform
-- Kotlin 2.1.10 (pulled in automatically via the Gradle plugin)
-
-## Adding LuxAPI to your project
-
-LuxAPI is a **compile-time library, not a separately-installed mod**. Players don't download a `LuxAPI.jar` and drop it in `/mods` next to your mod — you pull LuxAPI in at build time and bundle the modules you use directly into your own mod's final jar, the same way you'd bundle any other library.
-
-### Step 1 — make sure Maven Central is in your repositories
-
-LuxAPI publishes to Maven Central under group `io.github.nova-co`, matching the version in this repo's root `build.gradle.kts` (currently `1.10.1`). Most Gradle projects already have `mavenCentral()` in their repositories by default — nothing extra to add.
-
-If you want to build against an unreleased local change instead (e.g. you're testing a fix against this repo before it's published), run `./gradlew publishToMavenLocal` here and add `mavenLocal()` to your project's repositories — it takes priority over Central automatically.
-
-### Step 2 — depend on the modules you need
-
-Two of the published artifacts (`core` and `cobblemon`) carry an **`official` classifier** — pre-remap classes built against Mojang's official mappings — so they can be consumed as plain libraries with no Loom remap step required. `commons` has no Minecraft classes, so it needs no classifier. Pick only the modules your mod actually needs:
+`core` and `cobblemon` use the `official` classifier (official Mojang mappings, no remap step). Swap `fabric` for `neoforge` on NeoForge.
 
 ```groovy
-// A platform-agnostic module (e.g. your "common" sourceset in a multi-loader setup)
 dependencies {
     implementation "io.github.nova-co:commons:1.10.1"
     implementation "io.github.nova-co:core:1.10.1:official"
     implementation "io.github.nova-co:cobblemon:1.10.1:official"
-}
-```
 
-### Step 3 — wire up the platform module, and bundle everything
-
-Each loader-specific module (`fabric` or `neoforge`) needs its bootstrap class present at runtime, plus the modules from Step 2. Pull the bootstrap module with its transitive `core`/`cobblemon`/`commons` dependencies excluded (you're already depending on those directly, so this avoids pulling them twice), then bundle all of it into your shipped jar with a shading plugin (e.g. `com.gradleup.shadow`):
-
-```groovy
-dependencies {
-    // Platform bootstrap — exclude what you already declared above
     modImplementation("io.github.nova-co:fabric:1.10.1") {
         exclude group: "io.github.nova-co", module: "core"
         exclude group: "io.github.nova-co", module: "cobblemon"
         exclude group: "io.github.nova-co", module: "commons"
     }
 
-    // Bundle every LuxAPI module your mod uses into the final jar
     shadowBundle "io.github.nova-co:fabric:1.10.1"
     shadowBundle "io.github.nova-co:cobblemon:1.10.1:official"
     shadowBundle "io.github.nova-co:core:1.10.1:official"
@@ -114,99 +111,119 @@ dependencies {
 }
 ```
 
-(`shadowBundle` here is whatever configuration your shading plugin feeds into its shadow-jar task — see the Shadow plugin's own docs for the exact setup.) The NeoForge module follows the identical shape, swapping `fabric` for `neoforge`.
+`shadowBundle` stands for the configuration your shading plugin (for example `com.gradleup.shadow`) puts into the final jar.
 
-This repo's own `fabric.mod.json`/`neoforge.mods.toml` and the `:fabric:runClient`/`:neoforge:runClient` tasks exist so LuxAPI can be booted standalone *for developing and testing LuxAPI itself* — they aren't a template for how your mod should depend on it.
+### Plugins (Bukkit)
 
-## Core concept: `LuxPlayer`
-
-Almost every API surface in LuxAPI takes a `LuxPlayer`, not a raw `ServerPlayer` — it's the cross-platform player abstraction that lets the same call work identically on Fabric, NeoForge and Bukkit. You get one from `PlayerManager`:
-
-```kotlin
-val luxPlayer: LuxPlayer? = PlayerManager.getPlayer(uuid) // or getPlayer(name)
+```groovy
+dependencies {
+    implementation "io.github.nova-co:commons:1.10.1"
+    implementation "io.github.nova-co:bukkit:1.10.1"
+}
 ```
 
-Command handlers and GUI callbacks hand you a `LuxPlayer` directly. If you need the underlying platform player back for a Minecraft-native API, `LuxPlayer.parent` holds it (cast to `ServerPlayer`, or to `Player` on Bukkit). Read `parent` again when you need it instead of keeping it: Minecraft creates a new `ServerPlayer` on respawn. The `LuxPlayer` itself can be kept while the player is online.
+Shade both into your plugin jar.
 
-The everyday actions need no platform code:
+## Quick start
+
+### 1. Start LuxAPI
+
+<details>
+<summary><b>Fabric</b></summary>
+
+LuxAPI starts by itself. Declare your setup class under `luxapi:init` in your `fabric.mod.json`:
+
+```json
+{
+  "entrypoints": {
+    "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"],
+    "luxapi:init": ["com.example.mymod.MyModInit"]
+  }
+}
+```
+
+The `main` line is needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list it.
+
+</details>
+
+<details>
+<summary><b>NeoForge</b></summary>
+
+LuxAPI starts by itself, right after the constructor of your mod. It finds your `InitializationTask` classes without any manifest entry. Each needs a no-argument constructor.
+
+If you need the scheduler, GUIs or commands inside the constructor, make `LuxNeoForgeInitializer(modEventBus)` its first line. Starting LuxAPI twice does nothing.
+
+</details>
+
+<details>
+<summary><b>Bukkit</b></summary>
+
+```kotlin
+class MyPlugin : JavaPlugin() {
+    override fun onEnable() {
+        LuxBukkitBridge.initialize(this, initPackage = "com.example.myplugin.init")
+    }
+}
+```
+
+Every `InitializationTask` under `initPackage` runs automatically. PlaceholderAPI is optional: the `%lux_...%` placeholders are registered only when it is installed.
+
+</details>
+
+### 2. Add your setup
+
+```kotlin
+class MyModInit : InitializationTask {
+    override fun run() {
+        LuxFabricInitializer.commandManager.register(HealCommand())
+    }
+}
+```
+
+On NeoForge use `LuxNeoForgeInitializer.commandManager`. On Bukkit use `BukkitCommandManager(plugin)`.
+
+## Guides
+
+### Players
+
+Almost every API takes a `LuxPlayer`, the same type on every platform.
+
+```kotlin
+val player: LuxPlayer? = PlayerManager.getPlayer(uuid)
+```
 
 ```kotlin
 fun startRound(player: LuxPlayer) {
-    val saved = player.saveInventory()          // main slots, armour and offhand; saved.data is plain text
+    val saved = player.saveInventory()
     player.setMetadata("inventory", saved)
 
     player.teleport(Location("minecraft:overworld", 0.5, 80.0, 0.5, yaw = 90f))
     player.sendTitle("Ready", "Go!", fadeIn = 5, stay = 40, fadeOut = 5)
     player.sendActionBar("Round 1")
-    player.playSound("minecraft:entity.player.levelup", pitch = 1.5f)
 }
 
 fun endRound(player: LuxPlayer) {
     player.getMeta<InventorySnapshot>("inventory")?.let(player::restoreInventory)
-    player.runCommand("spawn")                  // as the player, with the player's own permissions
+    player.runCommand("spawn")
 }
 ```
 
+Messages, titles and sounds work from any thread. Everything else must run on the main thread.
+
+<details>
+<summary><b>Details: parent player, inventory snapshots, colors</b></summary>
+
+- `LuxPlayer.parent` is the platform player (`ServerPlayer`, or `Player` on Bukkit). Read it again when you need it instead of keeping it: Minecraft creates a new `ServerPlayer` on respawn. The `LuxPlayer` itself can be kept while the player is online.
 - `teleport` returns false for an unknown world or a cancelled teleport. Use `player.teleport(other)` to go to another player.
-- `restoreInventory` replaces the whole inventory. A damaged snapshot throws `IllegalArgumentException` and changes nothing. A snapshot from Fabric or NeoForge cannot be restored on Bukkit, nor the other way round.
-- `freeSlots` is the number of empty main inventory slots. Check it before giving items: `if (player.freeSlots == 0) player.sendMessage("&cYour inventory is full.")`.
+- `runCommand` runs as the player, with the player's own permissions.
+- `restoreInventory` replaces the whole inventory (main slots, armour, offhand). A damaged snapshot throws `IllegalArgumentException` and changes nothing. A snapshot from Fabric or NeoForge cannot be restored on Bukkit, nor the other way round.
+- `freeSlots` is the number of empty main inventory slots. Check it before giving items.
 - Metadata is gone when the player leaves. To keep a snapshot for longer, store `saved.data` with `Attributes`.
-- Messages, titles and sounds work from any thread. Everything else must run on the main thread.
+- Messages, titles, action bars, kick reasons and GUI texts understand `&` codes and `&#RRGGBB`. An `&` that does not start a code is kept, so "Fish & Chips" is safe. In "R&D" the `&D` is a code: write "R & D". Call `stripColors()` on text typed by players.
 
-### Colors
+</details>
 
-Messages, titles, action bars, kick reasons and all GUI texts understand `&` codes and hex colors. Nothing has to be converted first:
-
-```kotlin
-player.sendMessage("&aBought &lone &#FF8800Fire Stone")
-```
-
-An `&` that does not start a code is kept, so "Fish & Chips" is safe. In a text such as "R&D" the `&D` is a code: write "R & D" instead. Call `text.stripColors()` on text typed by players to keep them from adding colors.
-
-## Quick start
-
-LuxAPI starts by itself on Fabric and NeoForge, and with one call on Bukkit. See [`fabric`](#fabric), [`neoforge`](#neoforge) and [`bukkit`](#bukkit) for what your mod has to provide. Put your own setup in an `InitializationTask`, which runs as soon as LuxAPI is ready:
-
-```kotlin
-class MyModInit : InitializationTask {
-    override fun run() {
-        LuxFabricInitializer.commandManager.register(ShopCommand()) // or LuxNeoForgeInitializer
-    }
-}
-```
-
-For manual in-game testing during development, both platform modules have run tasks:
-
-```bash
-./gradlew :fabric:runClient      # or :fabric:runServer
-./gradlew :neoforge:runClient    # or :neoforge:runServer
-```
-
-From there, the scheduler is a good first thing to reach for:
-
-```kotlin
-LuxAPI.getScheduler().runLater(20L) {
-    println("Runs 1 second later")
-}
-```
-
-## Usage by module
-
-A minimal, working example for each module. All snippets assume LuxAPI has started.
-
-### `commons`
-
-The tick-based scheduler is available everywhere through `LuxAPI`:
-
-```kotlin
-LuxAPI.getScheduler().runRepeating(0L, 20L) {
-    println("Runs every second")
-}
-```
-
-#### Commands
-
-The same class works on Fabric, NeoForge and Bukkit:
+### Commands
 
 ```kotlin
 @Command(name = "shop", aliases = ["store"], permission = "mymod.shop")
@@ -227,39 +244,37 @@ class ShopCommand {
 
     @Async
     @SubCommand("stats reload", aliases = ["refresh"])
-    fun reload(sender: CommandSender) { /* slow work off the main thread */ }
+    fun reload(sender: CommandSender) { }
 }
-
-// Fabric: LuxFabricInitializer.commandManager, NeoForge: LuxNeoForgeInitializer.commandManager,
-// Bukkit: BukkitCommandManager(plugin)
-commandManager.register(ShopCommand())
 ```
 
-- **Sender:** the first parameter. Use `LuxPlayer` for commands only players can run, `CommandSender` to allow the console too.
+<details>
+<summary><b>Details: arguments, suggestions, grouping, translations</b></summary>
+
+- **Sender:** the first parameter. `LuxPlayer` for player-only commands, `CommandSender` to allow the console too.
 - **Arguments:** `Int`, `Long`, `Double`, `Float`, `Boolean`, `String`, enums, `LuxPlayer`, `OfflinePlayer` and the platform's own player type. Add your own type with `InjectorRegistry.register`. Without `@Arg` an argument is required.
 - **Typing:** `"two words"` counts as one argument and `@s` means the sender. Wrong, missing or extra arguments show the usage line.
-- **Suggestions:** `@TabComplete(OtherPlayers::class)` on an argument suggests everyone online except the sender. For your own list, implement `TabHandler`.
-- **Nested names:** put spaces in the name (`"stats reload"`). The longest matching name wins, and `""` is the method that runs when no sub-command is typed.
+- **Suggestions:** `@TabComplete(OtherPlayers::class)` suggests everyone online except the sender. For your own list, implement `TabHandler`.
+- **Nested names:** put spaces in the name (`"stats reload"`). The longest matching name wins, and `""` runs when no sub-command is typed.
 - **Permissions:** a sender does not see commands, sub-commands or suggestions they may not use.
 - **`@Async`:** arguments are read on the main thread and the method runs off it. Go back with `LuxAPI.getScheduler().run { }` before touching players or worlds.
+- **Translations:** add `luxapi.command.*` keys to your language files. The keys are listed in `CommandMessages`.
 
-Split a large command over several classes by putting `@SubCommand` on the class. Its name and permission apply to everything inside:
+Split a large command over several classes by putting `@SubCommand` on the class:
 
 ```kotlin
 @SubCommand("npc", permission = "mymod.shop.npc")
 class NpcCommands {
     @SubCommand("edit")
-    fun edit(sender: CommandSender, @Arg("name") name: String) { /* /shop npc edit <name> */ }
+    fun edit(sender: CommandSender, @Arg("name") name: String) { }
 }
 
 commandManager.register(ShopCommand(), NpcCommands())
 ```
 
-To translate the built-in messages, add `luxapi.command.*` keys to your language files, e.g. `luxapi.command.usage` with the placeholder `{usage}`. The keys are listed in `CommandMessages`.
+</details>
 
-#### GUIs
-
-The same code opens a chest GUI on Fabric, NeoForge and Bukkit:
+### GUIs
 
 ```kotlin
 gui("Shop", rows = 6) {
@@ -275,21 +290,7 @@ gui("Shop", rows = 6) {
 }.open(player)
 ```
 
-- **Slots** count from 0, left to right and top to bottom. A `pane` has its own coordinates, starting at its top-left corner, and can hold more panes. A pane with `pages` cannot overlap another one with `pages`.
-- **Pages** belong to each viewer, and the next/previous buttons work by themselves. The list passed to `pages` is read again on every page change and `refresh(player)`, so change the list and refresh to update the screen.
-- **Moving between GUIs** keeps the player's cursor where it is, whatever the size of either GUI. Call `open` on the next one directly; don't close the current one first.
-- **`onClose`** runs once per viewer, whether they closed the GUI, moved to another screen or disconnected. You may open another GUI from it; it appears on the next tick.
-- **Items stay in the GUI** unless a click handler sets `event.isCancelled = false`.
-
-Every item can be protected against repeated or slow clicks:
-
-| Call | Effect |
-|---|---|
-| `.cooldown(1000)` | Ignores more clicks from the same player for 1000 ms. |
-| `.singleClick()` | Runs once per player until they open the GUI again. |
-| `.async()` | Runs the handler off the main thread. Go back with `LuxAPI.getScheduler().run { }` before touching the GUI, player or world. |
-
-`GuiScreens` has ready-made screens, each opened for one player: `confirm`, `selectOne`, `selectMany`, `number` and `toggle`. Leaving a question unanswered counts as cancelling.
+Ready-made screens:
 
 ```kotlin
 GuiScreens.confirm(player, "Sell this Pokémon?", onCancel = { menu.open(it) }) { sell(it) }
@@ -301,42 +302,65 @@ GuiScreens.selectOne(player, "Choose a warp", warps, { item("ender_pearl", it.na
 }
 ```
 
-Pass a `ScreenButtons` to translate or restyle their buttons. `LuxAPI.createMenu()` and `LuxAPI.createPaginatedMenu()` still return the plain builders if you prefer chained calls.
+<details>
+<summary><b>Details: slots, pages, click protection</b></summary>
 
-#### Permissions
+- Slots count from 0, left to right and top to bottom. A `pane` has its own coordinates and can hold more panes. A pane with `pages` cannot overlap another one with `pages`.
+- Pages belong to each viewer, and the next and previous buttons work by themselves. The list passed to `pages` is read again on every page change and `refresh(player)`.
+- To move between GUIs, call `open` on the next one without closing the current one. The cursor stays where it is.
+- `onClose` runs once per viewer. You may open another GUI from it; it appears on the next tick.
+- Items stay in the GUI unless a click handler sets `event.isCancelled = false`.
+- `confirm`, `selectOne`, `selectMany`, `number` and `toggle` count an unanswered question as cancelling. Pass a `ScreenButtons` to translate or restyle their buttons.
+- `LuxAPI.createMenu()` and `LuxAPI.createPaginatedMenu()` return the plain builders for chained calls.
 
-Command permissions are checked through one platform-independent entry point, `LuxPermissions`, which works for players, console and command blocks alike. Each platform registers a `PermissionChecker` at startup, so you never branch on platform:
+| Call | Effect |
+|---|---|
+| `.cooldown(1000)` | Ignores more clicks from the same player for 1000 ms |
+| `.singleClick()` | Runs once per player until they open the GUI again |
+| `.async()` | Runs the handler off the main thread |
+
+</details>
+
+### Scheduler
 
 ```kotlin
-if (LuxPermissions.has(sender, "mymod.heal.others")) {
-    // ...
-}
+LuxAPI.getScheduler().runLater(20L) { println("Runs 1 second later") }
+LuxAPI.getScheduler().runRepeating(0L, 20L) { println("Runs every second") }
 ```
 
-Resolution order: the installed permission provider (e.g. LuckPerms) is asked first and may grant or deny any node, including to operators. If no provider has an opinion, a vanilla op-level floor applies: level 4 for players, level 2 for console and command blocks. A blank node or a failing checker is always denied.
+### Permissions
+
+```kotlin
+if (LuxPermissions.has(sender, "mymod.heal.others")) { }
+```
+
+The installed permission provider (for example LuckPerms) is asked first. If it has no opinion, the operator level applies: 4 for players, 2 for console and command blocks. A blank node or a failing checker is denied.
+
+<details>
+<summary><b>Details: per-platform backends and custom checkers</b></summary>
 
 | Platform | Backend | Notes |
 |---|---|---|
-| Fabric | `fabric-permissions-api` (bundled in the Fabric jar) | Provider rules apply to players, console and command blocks. |
-| NeoForge | NeoForge `PermissionAPI` | Nodes must exist before the server starts; see below. Console and command blocks use the op-level 2 floor because NeoForge has no non-player lookup. |
-| Bukkit | The server's native `hasPermission` | Honours any installed permission plugin. |
+| Fabric | `fabric-permissions-api` (bundled) | Provider rules apply to players, console and command blocks |
+| NeoForge | `PermissionAPI` | Console and command blocks use operator level 2 |
+| Bukkit | `hasPermission` | Honours any installed permission plugin |
 
-On NeoForge, permission nodes can only be added while the server initializes its permission handler. LuxAPI collects every `permission` you put on `@Command` and `@SubCommand` as the command is registered, so register commands during mod startup. A node used at runtime that was never declared (or was declared too late) falls back to the op-level floor and logs one warning.
+On NeoForge, nodes can only be added while the server initializes its permission handler. LuxAPI collects every `permission` on `@Command` and `@SubCommand` at registration, so register commands during mod startup. An undeclared node falls back to the operator level and logs one warning.
 
-To plug in your own backend, implement `PermissionChecker` and register it before your commands are created:
+To use your own backend, register it before your commands are created:
 
 ```kotlin
 class MyChecker : PermissionChecker {
-    override fun has(sender: CommandSender, node: String): Boolean = /* your lookup */ false
-    override fun declare(node: String) { /* optional: pre-register the node */ }
+    override fun has(sender: CommandSender, node: String): Boolean = false
+    override fun declare(node: String) { }
 }
 
 ServiceManager.register(PermissionChecker::class.java, MyChecker())
 ```
 
-### `core`
+</details>
 
-Build a Minecraft `ItemStack` (1.21+ Data Components) and register a Brigadier-backed command without touching the vanilla dispatcher directly:
+### Items and Brigadier (`core`)
 
 ```kotlin
 val stack = ItemBuilder(Items.NETHER_STAR)
@@ -351,64 +375,19 @@ BrigadierCommandAdapter.register(dispatcher, "mymod", permission = "mymod.use") 
 }
 ```
 
-### `fabric`
+### Cobblemon
 
-`LuxFabricInitializer` wires everything up automatically on `onInitialize()` — you don't call it yourself. To hook your own setup logic into that startup sequence without editing LuxAPI, implement `InitializationTask` and declare it under the `luxapi:init` entrypoint in your own `fabric.mod.json`:
-
-```kotlin
-class MyModInit : InitializationTask {
-    override fun run() {
-        println("MyMod is ready — LuxAPI has finished initializing.")
-    }
-}
-```
-
-```json
-{
-  "entrypoints": {
-    "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"],
-    "luxapi:init": ["com.example.mymod.MyModInit"]
-  }
-}
-```
-
-The `main` line is needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list it.
-
-### `neoforge`
-
-Same idea as Fabric — `LuxNeoForgeInitializer` runs automatically. `NeoForgeInitScanner` discovers `InitializationTask` implementations across loaded mods without any manifest entry needed on NeoForge; just make sure your class has a no-arg constructor and implements the interface:
-
-```kotlin
-class MyModInit : InitializationTask {
-    override fun run() {
-        println("MyMod is ready on NeoForge — LuxAPI has finished initializing.")
-    }
-}
-```
-
-LuxAPI starts right after the constructor of your mod. If you need the scheduler, GUIs or commands inside the constructor, make `LuxNeoForgeInitializer(modEventBus)` its first line. Starting LuxAPI twice does nothing.
-
-### `cobblemon`
-
-On Fabric and NeoForge this module starts with LuxAPI when Cobblemon is installed. Without Cobblemon the rest of LuxAPI still works, so a mod can treat Cobblemon as optional as long as it does not use this module's classes then.
-
-Editing a caught Pokémon's properties safely (validated, packet-synced, no manual sync code needed):
+The module starts with LuxAPI when Cobblemon is installed. Without Cobblemon the rest of LuxAPI still works, so your mod can treat it as optional as long as it does not use these classes then.
 
 ```kotlin
 PokemonPropertyManager.setIV(pokemon, Stats.SPEED, 31)
 pokemon.setNature("adamant")
-```
 
-Moving Pokémon between a player's party and PC through Cobblemon's real sync path:
-
-```kotlin
 luxPlayer.depositPokemonToPC(partySlot = 1)
 luxPlayer.withdrawPokemonFromPC(box = 0, slot = 0, toPartySlot = 1)
 
 val shinies = luxPlayer.getShinyPokemonInPC()
 ```
-
-Restricting spawns in a region — say, a safe zone with no wild Pokémon:
 
 ```kotlin
 AreaSpawnManager.registerArea(
@@ -418,27 +397,18 @@ AreaSpawnManager.registerArea(
         weightMultiplier = 0.0F
     )
 )
-```
 
-Hooking natural spawns:
-
-```kotlin
 SpawnInterceptor.onPokemonSpawn { event ->
     if (event.species == "Mewtwo") event.cancel()
 }
-```
 
-Changing or cancelling what Cobblemon is about to do:
-
-```kotlin
 PokeballManager.onCatchRate { event -> event.catchRate *= 1.5F }
-
-PokemonInterceptor.onRelease { event ->
-    if (event.pokemon.shiny) event.cancel()
-}
 ```
 
-Every hook returns its subscription, so call `unsubscribe()` on it to stop listening.
+Every hook returns its subscription. Call `unsubscribe()` on it to stop listening.
+
+<details>
+<summary><b>All control hooks</b></summary>
 
 | Hook | The listener can |
 |---|---|
@@ -453,14 +423,16 @@ Every hook returns its subscription, so call `unsubscribe()` on it to stop liste
 
 NPC `onBattleEnd` callbacks receive `VICTORY`, `DEFEAT`, `FLED` (the player forfeited) or `DRAW` (the battle was stopped, for example by a disconnect). They run on the server thread one tick after the battle closes.
 
-Do not cancel `onSendOut` for a switch during a battle: Cobblemon waits for the send out, so the battle hangs until it is stopped.
+> [!WARNING]
+> Do not cancel `onSendOut` for a switch during a battle. Cobblemon waits for the send out, so the battle hangs until it is stopped.
 
-### `database`
+</details>
 
-Save plain Kotlin classes without writing SQL. SQLite is the default and needs no setup:
+### Database
+
+SQLite is the default and needs no setup.
 
 ```kotlin
-// once, during startup:
 LuxDatabase.init(DatabaseConfig(), dataFolder)
 
 data class Wallet(var coins: Long = 0, var gems: Int = 0)
@@ -468,22 +440,25 @@ data class Wallet(var coins: Long = 0, var gems: Int = 0)
 val wallets = Attributes.player("mymod:wallet") { Wallet() }
     .onLoad { player, wallet -> player.sendMessage("You have ${wallet.coins} coins") }
 
-// online players (null while the data is still loading):
 wallets[player]?.let { it.coins += 50 }
-
-// anyone, online or offline; saved right away, and undone if the block throws:
 wallets.edit(uuid) { coins += 100 }
 wallets.read(uuid).thenAccept { println(it.coins) }
 ```
 
-Data shared by several players, loaded while at least one of them is online:
+- `wallets[player]` is for online players and is `null` while the data loads.
+- `edit` and `read` work for anyone, online or offline. `edit` saves right away and is undone if the block throws.
+
+Data shared by several players:
 
 ```kotlin
 val guilds = Attributes.shared("mymod:guild", { player -> guildIdOf(player) }) { Guild() }
 
 guilds[player]?.let { it.bank += 10 }
-guilds.refresh(player) // after the player changed guild
+guilds.refresh(player)
 ```
+
+<details>
+<summary><b>Saving rules</b></summary>
 
 - Values are saved when the player leaves, every 5 minutes if they changed (`Attributes.autoSaveTicks`), and when the server stops.
 - Read and change values on the main thread. `onLoad`, `edit` and `read` already run there.
@@ -491,7 +466,12 @@ guilds.refresh(player) // after the player changed guild
 - Fields you add later start with their default. Use simple fields: numbers, text, `UUID`, lists, maps and other plain classes.
 - On Bukkit, call `LuxDatabase.shutdown()` from `onDisable()`. If you create the `DatabaseService` yourself, keep it open until the server has stopped.
 
-When data must be queried by column, e.g. for a ranking, write the SQL yourself with a `PersistentAttribute`. Create its table with `registerMigrations`:
+</details>
+
+<details>
+<summary><b>Your own SQL tables</b></summary>
+
+Use `PersistentAttribute` when data must be queried by column, for example for a ranking. Create its table with `registerMigrations`.
 
 ```kotlin
 class PlayerWallet(uuid: UUID) : PersistentAttribute(uuid) {
@@ -506,9 +486,7 @@ class PlayerWallet(uuid: UUID) : PersistentAttribute(uuid) {
         service.update("REPLACE INTO wallets (uuid, coins) VALUES (?, ?)").bind(uuid, coins).execute()
     }
 
-    override fun onLoaded() {
-        // runs on the main thread
-    }
+    override fun onLoaded() { }
 }
 
 AttributeManager.registerAttribute(PlayerWallet::class.java)
@@ -516,11 +494,14 @@ AttributeManager.registerAttribute(PlayerWallet::class.java)
 val wallet = luxPlayer.getAttribute<PlayerWallet>()
 ```
 
-To store other text by key, use the `DataStore` service from `commons`; `LuxDatabase.init` registers an SQL implementation, and you can register your own.
+To store other text by key, use the `DataStore` service from `commons`. `LuxDatabase.init` registers an SQL implementation, and you can register your own.
 
-#### Choosing a database
+</details>
 
-Load the settings from `database.yml` instead of using the defaults, and server owners can pick the database with `type`:
+<details>
+<summary><b>Choosing a database</b></summary>
+
+Load `database.yml` so server owners can pick with `type`:
 
 ```kotlin
 LuxDatabase.init(ConfigService.load(DatabaseConfig::class.java, dataFolder), dataFolder)
@@ -536,7 +517,7 @@ H2 and MySQL cannot undo a `CREATE TABLE` when a migration fails, so put each on
 
 `MYSQL` encrypts the connection when the server supports it, but does not check the certificate. MySQL 8 users with the default login (`caching_sha2_password`) need this, so leave TLS on in the server. A server that only offers TLS 1.0 or 1.1 cannot be used: turn on TLS 1.2, or turn TLS off. `MARIADB` does not encrypt.
 
-To support another database, describe it once and register it before `init`:
+Another database is described once and registered before `init`:
 
 ```kotlin
 object PostgresDialect : DatabaseDialect("POSTGRESQL", "org.postgresql.Driver", "org.postgresql:postgresql") {
@@ -551,69 +532,105 @@ object PostgresDialect : DatabaseDialect("POSTGRESQL", "org.postgresql.Driver", 
 DatabaseDialects.register(PostgresDialect)
 ```
 
-#### Redis
+</details>
 
-Keep `Attributes` in Redis instead. Code that uses `Attributes` stays the same. Add `redis.clients:jedis:8.1.0` to your mod, without its Gson and SLF4J, which Minecraft already has:
+<details>
+<summary><b>Redis</b></summary>
+
+Keep `Attributes` in Redis without changing the code that uses them. Add `redis.clients:jedis:8.1.0` to your mod, without its Gson and SLF4J, which Minecraft already has.
 
 ```kotlin
-LuxDatabase.useRedis(ConfigService.load(RedisConfig::class.java, dataFolder)) // settings in redis.yml
+LuxDatabase.useRedis(ConfigService.load(RedisConfig::class.java, dataFolder))
 ```
 
-- `PersistentAttribute` and migrations still need SQL. Call `LuxDatabase.init(...)` as well, before or after `useRedis`.
-- Redis keeps data in memory. Turn on its append-only file and use the `noeviction` policy, or data can be lost when Redis restarts or runs out of memory.
+- `PersistentAttribute` and migrations still need SQL. Call `LuxDatabase.init(...)` as well.
+- Turn on Redis's append-only file and use the `noeviction` policy, or data can be lost on restart or when memory runs out.
 - Do not let a player be on two servers that share data at the same moment: the server that saves last wins.
 
-### `economy`
+</details>
 
-`economy` ships as its own Bukkit plugin (`LuxEcoCore`). A bridge plugin implements `LuxEconomyCore` against its real economy backend (e.g. Vault) and registers it once:
+### Discord
+
+Add `io.github.nova-co:discord:1.10.1` and `net.dv8tion:JDA:6.0.0-rc.5`.
 
 ```kotlin
-LuxEconomyManager.registerProvider(object : LuxEconomyCore {
-    override fun getBalance(playerUuid: UUID): Double = vaultEconomy.getBalance(playerUuid)
-    override fun deposit(playerUuid: UUID, amount: Double) = vaultEconomy.depositAsync(playerUuid, amount)
-    override fun withdraw(playerUuid: UUID, amount: Double) = vaultEconomy.withdrawAsync(playerUuid, amount)
-})
+@DiscordCommand(name = "ping", description = "Check the bot")
+class PingCommand {
 
-// anywhere else that needs it:
-val balance = LuxEconomyManager.getProvider().getBalance(playerUuid)
+    @DiscordCommandHandler
+    fun handle(event: SlashCommandInteractionEvent) {
+        event.reply("Pong").queue()
+    }
+}
+
+val commands = DiscordCommandManager().apply { register(PingCommand()) }
+val bot = DiscordBot(ConfigService.load(DiscordConfig::class.java, dataFolder), commands)
+
+bot.start()
 ```
 
-### `bukkit`
+`start()` blocks until the bot is connected, so call it off the main thread. Call `bot.shutdown()` when your mod stops. Keep the token in `discord.yml` private.
 
-One call from your plugin's `onEnable()` wires up the player/GUI/event/scheduler bridges:
+### Economy
 
-```kotlin
-class MyPlugin : JavaPlugin() {
-    override fun onEnable() {
-        val playerManager = LuxBukkitBridge.initialize(this, initPackage = "com.example.myplugin.init")
-    }
+`LuxEcoCore` is a small Bukkit plugin that holds one `LuxEconomyCore` provider. A bridge plugin connects it to a real economy, and other code reads it from `LuxEconomyManager`.
+
+```groovy
+dependencies {
+    compileOnly "io.github.nova-co:economy:1.10.1"
 }
 ```
 
-Any `InitializationTask` under `com.example.myplugin.init` is auto-discovered in your plugin's jar and run — no manifest entry needed on Bukkit. PlaceholderAPI is optional: the `%lux_...%` placeholders are registered only when it is installed.
+> [!IMPORTANT]
+> Use `compileOnly`. `LuxEcoCore` provides these classes at runtime, and a shaded copy is a different class from the one other plugins use. Add `depend: [LuxEC]` to your `plugin.yml`.
 
-## Building & testing
+```kotlin
+class VaultProvider(private val vault: Economy) : LuxEconomyCore {
+
+    override fun getBalance(playerUuid: UUID) = vault.getBalance(Bukkit.getOfflinePlayer(playerUuid))
+
+    override fun deposit(playerUuid: UUID, amount: Double) = CompletableFuture.completedFuture(
+        vault.depositPlayer(Bukkit.getOfflinePlayer(playerUuid), amount).transactionSuccess()
+    )
+
+    override fun withdraw(playerUuid: UUID, amount: Double) = CompletableFuture.completedFuture(
+        vault.withdrawPlayer(Bukkit.getOfflinePlayer(playerUuid), amount).transactionSuccess()
+    )
+}
+
+LuxEconomyManager.registerProvider(VaultProvider(vault))
+
+val balance = LuxEconomyManager.getProvider().getBalance(playerUuid)
+```
+
+## Building from source
 
 ```bash
 ./gradlew build
-```
-
-To run a single module's tests (the `cobblemon` module requires **JDK 21** specifically — point `JAVA_HOME` at a JDK 21 install if your default is older):
-
-```bash
 ./gradlew :cobblemon:test
+./gradlew :fabric:runClient
+./gradlew :neoforge:runServer
 ```
 
-CI (`.github/workflows/build.yml`) runs `./gradlew build` on every push to `main` and every PR — still run tests locally before opening one, CI is a backstop, not a substitute.
+The build needs JDK 21. Point `JAVA_HOME` at it if your default is older.
 
 ## Project status
 
-LuxAPI is under active development. Phases 1–12 of the roadmap are complete. Phase 13 (module fixes & process cleanup) is in progress; Phases 14 (test coverage) and 15 (distribution) are open. See [`TODO.md`](TODO.md) for the authoritative, up-to-date breakdown — it's kept current after every session, including honest notes on scope corrections and known limitations.
+| Area | State |
+|---|---|
+| Core, commands, GUIs, players, data, Cobblemon coverage | Done |
+| Live server checks for the newest GUI, data, command, player and Cobblemon work | In progress |
+| Config system, database completion, testing support, more events, diagnostics | Planned |
+| API reference, example mod, starter template | Planned |
+
+[`TODO.md`](TODO.md) has the full roadmap and known gaps. [`CHANGELOG.md`](CHANGELOG.md) lists changes.
 
 ## Contributing
 
-No formal contribution process yet. If you're interested in contributing, open an issue or PR and we'll figure it out from there.
+There's no formal process yet. If you have an idea, open an issue.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+[MIT](LICENSE) © 2026 Nova Co.
+
+LuxAPI is an independent project and is not affiliated with Cobblemon, Mojang or Microsoft.
