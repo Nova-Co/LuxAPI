@@ -16,8 +16,6 @@ import net.minecraft.world.entity.ai.behavior.declarative.Trigger
 import net.minecraft.world.entity.ai.memory.MemoryModuleType
 import net.minecraft.world.entity.ai.memory.WalkTarget
 import net.minecraft.world.entity.ai.sensing.SensorType
-import java.lang.reflect.Constructor
-import java.lang.reflect.Method
 
 /**
  * A specialized wrapper providing continuous waypoint patrolling for guardian or wild Pokemon.
@@ -42,6 +40,7 @@ class PatrolTaskWrapper(
         )
         context.addSensors(SensorType.NEAREST_LIVING_ENTITIES)
 
+        val condition = targetCondition.asExpression()
         var currentWaypointIndex = 0
 
         return BehaviorBuilder.create { instance ->
@@ -58,35 +57,10 @@ class PatrolTaskWrapper(
                     }.orElse(null)
 
                     if (threat != null) {
-                        // Securely bypass MoLang class visibility restrictions using runtime reflection layer
-                        val targetDataObj = try {
-                            // Locate the native String extension function from Cobblemon utility layer
-                            val extensionsClass = Class.forName("com.cobblemon.mod.common.util.MoLangExtensionsKt")
-                            val asExpressionMethod: Method = extensionsClass.getMethod("asExpression", String::class.java)
-
-                            // Parse targetCondition string into a native Expression object at runtime
-                            val targetExpressionObj = asExpressionMethod.invoke(null, targetCondition)
-
-                            // Extract constructor signature for CobblemonAttackTargetData
-                            val targetDataClass = Class.forName("com.cobblemon.mod.common.api.ai.CobblemonAttackTargetData")
-                            val expressionClass = Class.forName("com.bedrockk.molang.Expression")
-                            val kotlinFunction1 = Class.forName("kotlin.jvm.functions.Function1")
-
-                            val constructor: Constructor<*> = targetDataClass.getConstructor(expressionClass, Int::class.java, kotlinFunction1)
-
-                            // Instantiate data contract with default disengage conditions
-                            val defaultDisengageAction: (net.minecraft.world.entity.Entity) -> Unit = {}
-                            constructor.newInstance(targetExpressionObj, -1, defaultDisengageAction)
-                        } catch (t: ReflectiveOperationException) {
-                            println("[LuxAPI | AI Reflection Alert] Failed to construct CobblemonAttackTargetData safely: ${t.message}")
-                            null
-                        }
-
-                        // Safely cast the generic reflection Any object to the expected memory data block representation
-                        val targetDataInstance = targetDataObj as? CobblemonAttackTargetData
-                        if (targetDataInstance != null) {
-                            mob.brain.setMemory(CobblemonMemories.ATTACK_TARGET_DATA, targetDataInstance)
-                        }
+                        mob.brain.setMemory(
+                            CobblemonMemories.ATTACK_TARGET_DATA,
+                            CobblemonAttackTargetData(condition, -1, {})
+                        )
 
                         attackTarget.set(threat)
                         LuxAIEventListener.postTargetAcquired(mob, threat)
