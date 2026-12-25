@@ -2,6 +2,8 @@ package com.novaco.luxapi.cobblemon.economy
 
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.pokemon.getIVPercentage
+import com.novaco.luxapi.cobblemon.progression.PokedexManager
+import com.novaco.luxapi.commons.player.PlayerManager
 import java.util.UUID
 
 /**
@@ -49,20 +51,9 @@ object PokemonPriceCalculator : PokemonAppraiser {
             finalPrice *= 3.0
         }
 
-        // 5. Dynamic Check Against Pokedex Completion Matrix
-        try {
-            val pokedexClass = Class.forName("com.novaco.luxapi.cobblemon.pokedex.PokedexManager")
-            val isCaughtMethod = pokedexClass.getMethod("hasCaught", UUID::class.java, String::class.java)
-            val alreadyCaught = isCaughtMethod.invoke(null, playerUuid, pokemon.species.name) as Boolean
-
-            if (!alreadyCaught) {
-                finalPrice *= 1.5
-                println("[LuxAPI | Economy] Applied Scarcity Discovery Weight for ${pokemon.species.name}")
-            }
-        } catch (e: ReflectiveOperationException) {
-            // Soft fallback to prevent system freeze if Pokedex module is detached
-        } catch (e: ClassCastException) {
-            // Soft fallback if the reflected module's shape doesn't match what's expected
+        val player = PlayerManager.getPlayer(playerUuid)
+        if (player != null && !PokedexManager.hasCaught(player, pokemon.species.resourceIdentifier.toString())) {
+            finalPrice *= 1.5
         }
 
         return finalPrice

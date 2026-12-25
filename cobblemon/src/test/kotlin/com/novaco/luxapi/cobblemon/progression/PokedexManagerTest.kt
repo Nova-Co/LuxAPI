@@ -80,4 +80,9 @@ class PokedexManagerTest {
         assertEquals(33.5, getCompletionPercentageCore(dexManager, null), 0.001)
         assertEquals(80.0, getCompletionPercentageCore(dexManager, kantoDexId), 0.001)
     }
+
+    @Test
+    fun `namespaced species id resolves without throwing`() {
+        assertFalse(PokedexManager.hasCaught(mock(), "someaddon:unknown"))
+    }
 }

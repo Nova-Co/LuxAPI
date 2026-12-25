@@ -7,6 +7,7 @@ import com.cobblemon.mod.common.api.pokedex.Dexes
 import com.cobblemon.mod.common.api.pokedex.PokedexEntryProgress
 import com.cobblemon.mod.common.api.pokedex.SeenCount
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
+import com.cobblemon.mod.common.util.asIdentifierDefaultingNamespace
 import com.cobblemon.mod.common.util.pokedex
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.resources.ResourceLocation
@@ -82,7 +83,7 @@ object PokedexManager {
     }
 
     private fun resolveSpeciesId(species: String): ResourceLocation? {
-        return PokemonSpecies.getByName(species.lowercase())?.resourceIdentifier
+        return PokemonSpecies.getByIdentifier(species.lowercase().asIdentifierDefaultingNamespace())?.resourceIdentifier
     }
 }
 
