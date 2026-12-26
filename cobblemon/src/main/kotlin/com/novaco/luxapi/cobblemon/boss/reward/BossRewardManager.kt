@@ -74,6 +74,8 @@ object BossRewardManager {
     /**
      * Resolves and distributes tiered/participation rewards to all eligible raid
      * participants for the given boss, based on the current damage-aggro standings.
+     * The standings are cleared once the defeat hooks have run, so after a defeat call this
+     * from inside [BossHooks.onBossDefeated].
      *
      * @param bossEntity The boss entity whose damage standings should be used.
      * @param poolId The reward pool to resolve against.

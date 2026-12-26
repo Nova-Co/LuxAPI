@@ -41,7 +41,7 @@ object BossDamageListener {
      * @param attacker The player who dealt the damage.
      * @param damageAmount The amount of damage dealt.
      */
-    private fun recordDamage(bossEntity: PokemonEntity, attacker: ServerPlayer, damageAmount: Double) {
+    internal fun recordDamage(bossEntity: PokemonEntity, attacker: ServerPlayer, damageAmount: Double) {
         // Update internal aggro database
         BossAggroManager.addAggro(bossEntity, attacker, damageAmount)
 

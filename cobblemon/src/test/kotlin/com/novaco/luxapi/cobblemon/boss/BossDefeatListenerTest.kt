@@ -1,0 +1,193 @@
+package com.novaco.luxapi.cobblemon.boss
+
+import com.cobblemon.mod.common.api.battles.model.PokemonBattle
+import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
+import com.cobblemon.mod.common.api.events.CobblemonEvents
+import com.cobblemon.mod.common.api.events.battles.BattleStartedEvent
+import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent
+import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
+import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
+import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.cobblemon.mod.common.pokemon.Pokemon
+import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
+import com.novaco.luxapi.cobblemon.boss.event.BossHooks
+import com.novaco.luxapi.cobblemon.boss.reward.BossRewardManager
+import net.minecraft.SharedConstants
+import net.minecraft.server.Bootstrap
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.players.PlayerList
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+import java.util.UUID
+
+class BossDefeatListenerTest {
+
+    companion object {
+        private const val MAX_HEALTH = 100
+        private val defeats = mutableListOf<List<Pair<UUID, Double>>>()
+
+        @JvmStatic
+        @BeforeAll
+        fun registerListeners() {
+            SharedConstants.tryDetectVersion()
+            Bootstrap.bootStrap()
+            BossDefeatListener.register()
+            BossRewardManager.register()
+            BossHooks.onBossDefeated { defeats.add(it.topDamagers) }
+        }
+    }
+
+    private val rewarded = mutableListOf<UUID>()
+    private val playerList = mock<PlayerList>()
+    private val server = mock<MinecraftServer>()
+    private val pokemon = mock<Pokemon>()
+    private val boss = mock<PokemonEntity>()
+    private val bossActor = mock<BattleActor>()
+
+    @BeforeEach
+    fun setUpBoss() {
+        defeats.clear()
+        val bossId = "boss-${UUID.randomUUID()}"
+        val bossUuid = UUID.randomUUID()
+        whenever(server.playerList).thenReturn(playerList)
+        whenever(boss.uuid).thenReturn(bossUuid)
+        whenever(boss.server).thenReturn(server)
+        whenever(boss.tags).thenReturn(mutableSetOf("lux_is_boss", "lux_boss_id:$bossId"))
+        whenever(boss.pokemon).thenReturn(pokemon)
+        whenever(pokemon.entity).thenReturn(boss)
+        bossHealth(MAX_HEALTH)
+        val battlePokemon = BattlePokemon(pokemon)
+        whenever(bossActor.pokemonList).thenReturn(mutableListOf(battlePokemon))
+        BossRewardManager.createPool(bossId) {
+            participationReward { rewarded.add(it.uuid) }
+        }
+    }
+
+    private fun bossHealth(value: Int) {
+        whenever(pokemon.currentHealth).thenReturn(value)
+    }
+
+    private fun player(): PlayerBattleActor {
+        val id = UUID.randomUUID()
+        val player = mock<ServerPlayer>()
+        whenever(player.uuid).thenReturn(id)
+        whenever(playerList.getPlayer(id)).thenReturn(player)
+        val actor = mock<PlayerBattleActor>()
+        whenever(actor.entity).thenReturn(player)
+        whenever(actor.pokemonList).thenReturn(mutableListOf())
+        return actor
+    }
+
+    private fun startBattle(vararg players: PlayerBattleActor): PokemonBattle {
+        val battleId = UUID.randomUUID()
+        val battle = mock<PokemonBattle>()
+        whenever(battle.battleId).thenReturn(battleId)
+        whenever(battle.actors).thenReturn(players.toList() + bossActor)
+        val event = mock<BattleStartedEvent.Post>()
+        whenever(event.battle).thenReturn(battle)
+        CobblemonEvents.BATTLE_STARTED_POST.post(event)
+        return battle
+    }
+
+    private fun damageTo(health: Int) {
+        bossHealth(health)
+        BossDefeatListener.tick()
+    }
+
+    /** Cobblemon heals the wild Pokemon and ends the battle before it posts the victory. */
+    private fun win(battle: PokemonBattle, vararg players: PlayerBattleActor) {
+        bossHealth(MAX_HEALTH)
+        whenever(battle.ended).thenReturn(true)
+        val event = mock<BattleVictoryEvent>()
+        whenever(event.battle).thenReturn(battle)
+        whenever(event.winners).thenReturn(players.toList())
+        CobblemonEvents.BATTLE_VICTORY.post(event)
+    }
+
+    private fun PlayerBattleActor.id(): UUID = entity!!.uuid
+
+    @Test
+    fun `battle damage is credited and pays the reward`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(60)
+        damageTo(0)
+        win(battle, player)
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
+    fun `one hit knockout pays the reward`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        win(battle, player)
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
+    fun `damage is split evenly between players`() {
+        val first = player()
+        val second = player()
+        val battle = startBattle(first, second)
+
+        damageTo(0)
+        win(battle, first, second)
+
+        assertEquals(mapOf(first.id() to 50.0, second.id() to 50.0), defeats.single().toMap())
+        assertEquals(setOf(first.id(), second.id()), rewarded.toSet())
+    }
+
+    @Test
+    fun `healing is not subtracted from the damage dealt`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(50)
+        damageTo(80)
+        damageTo(0)
+        win(battle, player)
+
+        assertEquals(listOf(listOf(player.id() to 130.0)), defeats)
+    }
+
+    @Test
+    fun `a battle that ended without a winner stops earning credit`() {
+        val runner = player()
+        val fled = startBattle(runner)
+        damageTo(70)
+        bossHealth(MAX_HEALTH)
+        whenever(fled.ended).thenReturn(true)
+
+        val winner = player()
+        val battle = startBattle(winner)
+        damageTo(0)
+        win(battle, winner)
+
+        assertEquals(mapOf(runner.id() to 30.0, winner.id() to 100.0), defeats.single().toMap())
+    }
+
+    @Test
+    fun `damage table is cleared after the defeat`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        win(battle, player)
+
+        assertEquals(1, defeats.single().size)
+        assertTrue(BossAggroManager.getTopDamagers(boss).isEmpty())
+    }
+}

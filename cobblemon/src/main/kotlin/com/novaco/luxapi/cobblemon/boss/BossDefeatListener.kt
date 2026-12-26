@@ -4,8 +4,10 @@ import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
+import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
+import com.novaco.luxapi.cobblemon.boss.aggro.BossDamageListener
 import com.novaco.luxapi.cobblemon.boss.event.BossDefeatEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
@@ -15,13 +17,25 @@ import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
 /**
- * Handles the final stage of a boss's lifecycle: its defeat.
- * This listener is responsible for detecting when a boss has been defeated in battle,
- * executing cleanup logic, and firing relevant events and developer hooks.
+ * Follows boss battles from start to defeat.
+ * It credits the damage players deal to a boss in battle, detects when the boss has been defeated,
+ * executes cleanup logic, and fires relevant events and developer hooks.
  */
 object BossDefeatListener {
 
     private val defeatHooks = mutableListOf<(PokemonEntity, List<ServerPlayer>, PokemonBattle) -> Unit>()
+
+    /**
+     * A running battle against a boss, with the boss health seen on the last tick.
+     */
+    private class TrackedBossBattle(
+        val battle: PokemonBattle,
+        val bossActor: BattleActor,
+        val bossPokemon: BattlePokemon,
+        val bossEntity: PokemonEntity
+    ) {
+        var lastHealth: Int = bossPokemon.health
+    }
 
     /**
      * Boss actor/entity captured at [CobblemonEvents.BATTLE_STARTED_POST] time, keyed by battle ID.
@@ -30,7 +44,7 @@ object BossDefeatListener {
      * the entity from its `Pokemon` data during the heal/recall pass. Snapshotting here, while the
      * entity is still attached, avoids re-deriving it from a reference that's no longer reliable.
      */
-    private val trackedBossBattles = mutableMapOf<UUID, Pair<BattleActor, PokemonEntity>>()
+    private val trackedBossBattles = mutableMapOf<UUID, TrackedBossBattle>()
 
     /**
      * Registers a custom callback to be executed when a boss is defeated.
@@ -57,29 +71,54 @@ object BossDefeatListener {
                 }
             } ?: return@subscribe
 
-            val bossEntity = bossActor.pokemonList.firstNotNullOfOrNull { pkmn ->
-                pkmn.entity?.takeIf { it.tags.contains("lux_is_boss") || it.tags.contains("lux_is_world_boss") }
+            val (bossPokemon, bossEntity) = bossActor.pokemonList.firstNotNullOfOrNull { pkmn ->
+                pkmn.entity
+                    ?.takeIf { it.tags.contains("lux_is_boss") || it.tags.contains("lux_is_world_boss") }
+                    ?.let { pkmn to it }
             } ?: return@subscribe
 
-            trackedBossBattles[battle.battleId] = bossActor to bossEntity
+            trackedBossBattles[battle.battleId] = TrackedBossBattle(battle, bossActor, bossPokemon, bossEntity)
         }
 
         CobblemonEvents.BATTLE_VICTORY.subscribe { event ->
             val battle = event.battle
             val winners = event.winners
 
-            val (bossActor, bossEntity) = trackedBossBattles.remove(battle.battleId) ?: return@subscribe
+            val tracked = trackedBossBattles.remove(battle.battleId) ?: return@subscribe
 
             // Check if the boss was on the losing side
-            if (!winners.contains(bossActor)) {
-                val participatingPlayers = battle.actors
-                    .filterIsInstance<PlayerBattleActor>()
-                    .mapNotNull { it.entity }
-
-                handleDefeatSequence(bossEntity, participatingPlayers, battle)
+            if (!winners.contains(tracked.bossActor)) {
+                handleDefeatSequence(tracked.bossEntity, playersIn(battle), battle)
             }
         }
     }
+
+    /**
+     * Credits the health each boss lost in battle since the last tick to the players fighting it.
+     * Cobblemon does not report who dealt the damage, so several players share it evenly.
+     * Must be called on every server tick: Cobblemon heals the boss before it reports the victory.
+     */
+    internal fun tick() {
+        trackedBossBattles.values.removeIf { it.battle.ended }
+
+        trackedBossBattles.values.forEach { tracked ->
+            val health = tracked.bossPokemon.health
+            val damage = tracked.lastHealth - health
+            tracked.lastHealth = health
+            if (damage <= 0) return@forEach
+
+            val players = playersIn(tracked.battle)
+            players.forEach { player ->
+                BossDamageListener.recordDamage(tracked.bossEntity, player, damage.toDouble() / players.size)
+            }
+        }
+    }
+
+    /**
+     * Returns the online players taking part in a battle.
+     */
+    private fun playersIn(battle: PokemonBattle): List<ServerPlayer> =
+        battle.actors.filterIsInstance<PlayerBattleActor>().mapNotNull { it.entity }
 
     /**
      * Orchestrates the entire cleanup sequence after a boss is confirmed to be defeated.
@@ -117,6 +156,7 @@ object BossDefeatListener {
         // Fire the official API event with damage data
         val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
         BossHooks.triggerDefeat(BossDefeatEvent(bossEntity, topDamagers))
+        BossAggroManager.clearAggro(bossEntity.uuid)
 
         // Despawn the boss entity
         bossEntity.discard()

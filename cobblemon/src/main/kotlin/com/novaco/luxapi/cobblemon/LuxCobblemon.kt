@@ -32,6 +32,7 @@ object LuxCobblemon {
             if (server != null) {
                 NPCTracker.tick(server)
             }
+            BossDefeatListener.tick()
             BossHpSynchronizer.tick()
         }
 
