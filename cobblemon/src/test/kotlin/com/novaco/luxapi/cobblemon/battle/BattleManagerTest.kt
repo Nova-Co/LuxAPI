@@ -3,6 +3,7 @@ package com.novaco.luxapi.cobblemon.battle
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.battles.ActiveBattlePokemon
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
+import com.cobblemon.mod.common.net.messages.client.battle.BattleEndPacket
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.isA
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -64,10 +66,32 @@ class BattleManagerTest {
     @Test
     fun `failed turn cancels the health poll task even when closing the battle fails`() {
         val battle = battleWithHealthTrigger()
+        whenever(battle.stop()).thenThrow(IllegalStateException("no engine"))
 
         BattleManager.executeCrashSafeTurn(battle) { throw IllegalArgumentException("bad turn") }
 
         verify(task).cancel()
+    }
+
+    @Test
+    fun `failed turn ends the battle the way Cobblemon does`() {
+        val battle = battleWithHealthTrigger()
+
+        BattleManager.executeCrashSafeTurn(battle) { throw IllegalArgumentException("bad turn") }
+
+        verify(battle).stop()
+        verify(battle, never()).sendUpdate(any())
+    }
+
+    @Test
+    fun `failed turn still releases the players when the engine cannot stop the battle`() {
+        val battle = battleWithHealthTrigger()
+        whenever(battle.stop()).thenThrow(UnsupportedOperationException("engine is down"))
+
+        BattleManager.executeCrashSafeTurn(battle) { throw IllegalArgumentException("bad turn") }
+
+        verify(battle).sendUpdate(isA<BattleEndPacket>())
+        verify(battle).onEndHandlers
     }
 
     @Test

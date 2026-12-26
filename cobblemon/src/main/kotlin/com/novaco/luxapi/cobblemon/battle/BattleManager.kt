@@ -2,6 +2,7 @@ package com.novaco.luxapi.cobblemon.battle
 
 import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
+import com.cobblemon.mod.common.net.messages.client.battle.BattleEndPacket
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
@@ -32,9 +33,13 @@ object BattleManager {
     }
 
     /**
-     * Executes turn operations safely inside a Crash-Safe containment layer.
-     * Intercepts failures originating from GraalJS or Sockets runner implementations.
-     * Provided by Nova Co. Core AI Project Companion.
+     * Runs [turnAction] and keeps the server alive if it throws a [RuntimeException].
+     *
+     * A failed turn is logged, every participant is told, and [battle] is stopped without a winner.
+     * Players leave the battle screen and can start a new battle right away.
+     *
+     * @param battle The battle the turn belongs to.
+     * @param turnAction The turn logic to run.
      */
     fun executeCrashSafeTurn(battle: PokemonBattle, turnAction: () -> Unit) {
         try {
@@ -65,12 +70,22 @@ object BattleManager {
                 }
             }
 
-            Cobblemon.battleRegistry.closeBattle(battle)
+            stopOrRelease(battle)
             logger.info("Compromised combat session closed out successfully.")
         } catch (inner: IllegalStateException) {
             logger.warn("Secondary recovery failure - battle already terminated or in invalid state: {}", inner.message)
         } catch (inner: NullPointerException) {
             logger.warn("Secondary recovery failure - missing actor or battle reference: {}", inner.message)
+        }
+    }
+
+    private fun stopOrRelease(battle: PokemonBattle) {
+        try {
+            battle.stop()
+        } catch (e: RuntimeException) {
+            logger.warn("Battle {} could not be stopped normally, releasing its players", battle.battleId, e)
+            battle.sendUpdate(BattleEndPacket())
+            Cobblemon.battleRegistry.closeBattle(battle)
         }
     }
 }
