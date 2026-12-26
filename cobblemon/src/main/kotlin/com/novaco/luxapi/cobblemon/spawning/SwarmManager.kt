@@ -123,8 +123,7 @@ object SwarmManager {
         // Create the Pokémon instance.
         val species = PokemonSpecies.getByIdentifier(swarm.speciesName.lowercase().asIdentifierDefaultingNamespace())
             ?: return
-        val pokemon = species.create()
-        pokemon.level = Random.nextInt(swarm.minLevel, swarm.maxLevel + 1)
+        val pokemon = species.create(Random.nextInt(swarm.minLevel, swarm.maxLevel + 1))
 
         // Create and position the entity in the world.
         val entity = PokemonEntity(level, pokemon)
