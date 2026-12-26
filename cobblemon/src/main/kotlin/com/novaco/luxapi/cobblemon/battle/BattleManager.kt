@@ -49,6 +49,7 @@ object BattleManager {
         val battleId = battle.battleId
 
         logger.error("Turn engine execution error intercepted! Battle ID: {}", battleId, t)
+        BattleInterceptor.unregister(battle)
 
         // Recover and terminate the compromised battle state safely to prevent full server crashes
         try {
