@@ -17,7 +17,7 @@ object PokemonInterceptor {
 
     /**
      * Runs when the shiny odds of a new Pokemon are calculated. The value is a "1 in N" rate, so lower
-     * means shinier. Change it with the event's addModifier or addModificationFunction.
+     * means shinier, but a rate of 0 or less is never shiny. Change it with the event's addModifier or addModificationFunction.
      */
     fun onShinyChance(listener: (ShinyChanceCalculationEvent) -> Unit): ObservableSubscription<ShinyChanceCalculationEvent> =
         CobblemonEvents.SHINY_CHANCE_CALCULATION.subscribe { listener(it) }

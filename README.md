@@ -414,7 +414,7 @@ Every hook returns its subscription. Call `unsubscribe()` on it to stop listenin
 |---|---|
 | `BattleInterceptor.onBattleEnded` | read the result |
 | `PokeballManager.onCatchRate` | change the catch rate |
-| `PokemonInterceptor.onShinyChance` | change the shiny rate ("1 in N", lower is shinier) |
+| `PokemonInterceptor.onShinyChance` | change the shiny rate ("1 in N", lower is shinier, 0 or less is never shiny) |
 | `PokemonInterceptor.onExperienceGain` | change the amount or cancel |
 | `PokemonInterceptor.onEvGain` | change the amount or cancel |
 | `PokemonInterceptor.onRelease` | cancel |
