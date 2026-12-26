@@ -72,19 +72,27 @@ class FabricLuxSchedulerTest {
         simulateTick() // Tick 1: Delay 1 -> 0
         assertEquals(0, executionCount)
 
-        simulateTick() // Tick 2: Delay is 0 -> Executes, Resets delay to 2
+        simulateTick() // Tick 2: Delay is 0 -> Executes, Resets delay to 1
         assertEquals(1, executionCount)
 
-        simulateTick() // Tick 3: Delay 2 -> 1
+        simulateTick() // Tick 3: Delay 1 -> 0
         assertEquals(1, executionCount)
 
-        simulateTick() // Tick 4: Delay 1 -> 0
-        assertEquals(1, executionCount)
-
-        simulateTick() // Tick 5: Delay is 0 -> Executes, Resets delay to 2
+        simulateTick() // Tick 4: Delay is 0 -> Executes, Resets delay to 1
         assertEquals(2, executionCount)
 
         task.cancel() // Clean up
+    }
+
+    @Test
+    fun `test repeating task with a period of 1 runs every tick`() {
+        var executionCount = 0
+
+        scheduler.runRepeating(0, 1) { executionCount++ }
+
+        repeat(5) { simulateTick() }
+
+        assertEquals(5, executionCount, "A period of 1 must run once per tick.")
     }
 
     @Test

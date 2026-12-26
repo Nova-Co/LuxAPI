@@ -69,7 +69,7 @@ class NeoForgeLuxScheduler : LuxScheduler {
 
             // 4. Handle repeating logic
             if (data.period > 0) {
-                data.currentDelay = data.period // Reset the delay to the period
+                data.currentDelay = data.period - 1
             } else {
                 iterator.remove() // One-time task, remove it after running
             }
