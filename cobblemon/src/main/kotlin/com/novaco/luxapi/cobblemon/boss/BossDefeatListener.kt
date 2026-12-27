@@ -11,6 +11,7 @@ import com.novaco.luxapi.cobblemon.boss.aggro.BossDamageListener
 import com.novaco.luxapi.cobblemon.boss.event.BossDefeatEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
+import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
@@ -61,6 +62,7 @@ object BossDefeatListener {
     /**
      * Initializes the listener by subscribing to Cobblemon's battle and faint events.
      * A boss is defeated when it loses a battle, or when it faints without one.
+     * Fainting first runs the phases the boss had not reached yet.
      */
     fun register() {
         CobblemonEvents.BATTLE_STARTED_POST.subscribe { event ->
@@ -99,6 +101,8 @@ object BossDefeatListener {
         CobblemonEvents.POKEMON_FAINTED.subscribe { event ->
             val bossEntity = event.pokemon.entity ?: return@subscribe
             if (!bossEntity.tags.contains("lux_is_boss") && !bossEntity.tags.contains("lux_is_world_boss")) return@subscribe
+
+            BossPhaseManager.evaluatePhases(bossEntity, 0f)
 
             val tracked = trackedBossBattles.values.find { it.bossEntity.uuid == bossEntity.uuid }
             if (tracked != null) {

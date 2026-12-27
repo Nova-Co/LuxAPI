@@ -13,6 +13,8 @@ import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
 import com.novaco.luxapi.cobblemon.boss.aggro.BossDamageListener
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
+import com.novaco.luxapi.cobblemon.boss.phase.BossPhase
+import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.boss.reward.BossRewardManager
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
@@ -265,5 +267,67 @@ class BossDefeatListenerTest {
         faint()
 
         assertTrue(defeats.isEmpty())
+    }
+
+    private fun recordPhases(vararg thresholds: Float): List<String> {
+        val log = mutableListOf<String>()
+        BossPhaseManager.registerPhases(boss.uuid, thresholds.map { threshold -> BossPhase(threshold, { log.add("phase $threshold") }) })
+        BossRewardManager.createPool(boss.tags.first { it.startsWith("lux_boss_id:") }.removePrefix("lux_boss_id:")) {
+            participationReward { log.add("reward") }
+        }
+        return log
+    }
+
+    @Test
+    fun `boss knocked out in one hit runs all of its phases before the defeat`() {
+        val log = recordPhases(0.75f, 0.5f, 0.25f)
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        faint()
+        win(battle, player)
+
+        assertEquals(listOf("phase 0.75", "phase 0.5", "phase 0.25", "reward"), log)
+    }
+
+    @Test
+    fun `boss killed in one hit outside a battle runs all of its phases before the defeat`() {
+        val log = recordPhases(0.75f, 0.5f)
+        hitInOverworld(player(), 100.0)
+
+        faint()
+
+        assertEquals(listOf("phase 0.75", "phase 0.5", "reward"), log)
+    }
+
+    @Test
+    fun `phase reached before the knockout does not run again`() {
+        val log = recordPhases(0.75f, 0.25f)
+        BossPhaseManager.evaluatePhases(boss, 0.5f)
+        assertEquals(1, log.size)
+
+        startBattle(player())
+        faint()
+
+        assertEquals(2, log.size)
+    }
+
+    @Test
+    fun `failing phase does not stop the other phases or the defeat`() {
+        val log = mutableListOf<String>()
+        BossPhaseManager.registerPhases(
+            boss.uuid,
+            listOf(
+                BossPhase(0.75f, { error("broken phase") }),
+                BossPhase(0.5f, { log.add("phase") })
+            )
+        )
+        hitInOverworld(player(), 100.0)
+
+        faint()
+
+        assertEquals(listOf("phase"), log)
+        assertEquals(1, defeats.size)
     }
 }

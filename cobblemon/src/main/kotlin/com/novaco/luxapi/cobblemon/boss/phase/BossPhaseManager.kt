@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.event.BossPhaseChangeEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
+import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -25,6 +26,8 @@ data class BossPhase(
  * It tracks registered phases and executes their associated actions when health thresholds are met.
  */
 object BossPhaseManager {
+
+    private val logger = LoggerFactory.getLogger(BossPhaseManager::class.java)
 
     // Map<BossUUID, List<BossPhase>>
     private val activePhases = ConcurrentHashMap<UUID, MutableList<BossPhase>>()
@@ -51,7 +54,9 @@ object BossPhaseManager {
 
     /**
      * Evaluates the current health of a boss and triggers any corresponding phase changes.
-     * It checks against all untriggered phases for the boss.
+     * It checks against all untriggered phases for the boss, so a hit that crosses several thresholds runs each of them.
+     * A knocked out boss is evaluated at 0, before its defeat is reported.
+     * A phase that throws is logged and does not stop the others.
      *
      * @param bossEntity The boss entity whose health is being evaluated.
      * @param currentHpRatio The current health of the boss as a ratio (currentHP / maxHP).
@@ -62,8 +67,12 @@ object BossPhaseManager {
         phases.forEach { phase ->
             if (!phase.isTriggered && currentHpRatio <= phase.healthThreshold) {
                 phase.isTriggered = true
-                phase.action(bossEntity)
-                BossHooks.triggerPhaseChange(BossPhaseChangeEvent(bossEntity, phase.healthThreshold))
+                try {
+                    phase.action(bossEntity)
+                    BossHooks.triggerPhaseChange(BossPhaseChangeEvent(bossEntity, phase.healthThreshold))
+                } catch (e: RuntimeException) {
+                    logger.error("Boss phase at {} failed for boss {}", phase.healthThreshold, bossEntity.uuid, e)
+                }
             }
         }
     }
