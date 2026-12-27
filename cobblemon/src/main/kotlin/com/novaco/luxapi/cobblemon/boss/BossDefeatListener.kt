@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
 /**
- * Follows boss battles from start to defeat.
+ * Follows bosses to their defeat, in a battle or by hits in the overworld.
  * It credits the damage players deal to a boss in battle, detects when the boss has been defeated,
  * executes cleanup logic, and fires relevant events and developer hooks.
  */
@@ -35,6 +35,7 @@ object BossDefeatListener {
         val bossEntity: PokemonEntity
     ) {
         var lastHealth: Int = bossPokemon.health
+        var fainted: Boolean = false
     }
 
     /**
@@ -47,8 +48,9 @@ object BossDefeatListener {
     private val trackedBossBattles = mutableMapOf<UUID, TrackedBossBattle>()
 
     /**
-     * Registers a custom callback to be executed when a boss is defeated.
-     * This allows other developers to add their own logic, such as loot drops or announcements.
+     * Registers a custom callback to be executed when players defeat a boss by winning a battle.
+     * It is not called for a boss killed in the overworld, which has no battle to report.
+     * Use [BossHooks.onBossDefeated] to handle every defeat.
      *
      * @param action The lambda to execute, providing the defeated boss, participating players, and the battle context.
      */
@@ -57,8 +59,8 @@ object BossDefeatListener {
     }
 
     /**
-     * Initializes the listener by subscribing to Cobblemon's battle victory event.
-     * It filters these events to identify when a battle involving a LuxAPI boss has concluded with the boss's loss.
+     * Initializes the listener by subscribing to Cobblemon's battle and faint events.
+     * A boss is defeated when it loses a battle, or when it faints without one.
      */
     fun register() {
         CobblemonEvents.BATTLE_STARTED_POST.subscribe { event ->
@@ -88,18 +90,35 @@ object BossDefeatListener {
 
             // Check if the boss was on the losing side
             if (!winners.contains(tracked.bossActor)) {
-                handleDefeatSequence(tracked.bossEntity, playersIn(battle), battle)
+                runBattleDefeatHooks(tracked.bossEntity, playersIn(battle), battle)
+                handleDefeatSequence(tracked.bossEntity)
+                tracked.bossEntity.discard()
+            }
+        }
+
+        CobblemonEvents.POKEMON_FAINTED.subscribe { event ->
+            val bossEntity = event.pokemon.entity ?: return@subscribe
+            if (!bossEntity.tags.contains("lux_is_boss") && !bossEntity.tags.contains("lux_is_world_boss")) return@subscribe
+
+            val tracked = trackedBossBattles.values.find { it.bossEntity.uuid == bossEntity.uuid }
+            if (tracked != null) {
+                tracked.fainted = true
+            } else {
+                handleDefeatSequence(bossEntity)
             }
         }
     }
 
     /**
-     * Credits the health each boss lost in battle since the last tick to the players fighting it.
+     * Completes the defeat of bosses that fainted in a battle which then ended without a winner, and
+     * credits the health each boss lost in battle since the last tick to the players fighting it.
      * Cobblemon does not report who dealt the damage, so several players share it evenly.
      * Must be called on every server tick: Cobblemon heals the boss before it reports the victory.
      */
     internal fun tick() {
-        trackedBossBattles.values.removeIf { it.battle.ended }
+        val ended = trackedBossBattles.values.filter { it.battle.ended }
+        trackedBossBattles.values.removeAll(ended)
+        ended.filter { it.fainted }.forEach { handleDefeatSequence(it.bossEntity) }
 
         trackedBossBattles.values.forEach { tracked ->
             val health = tracked.bossPokemon.health
@@ -121,15 +140,13 @@ object BossDefeatListener {
         battle.actors.filterIsInstance<PlayerBattleActor>().mapNotNull { it.entity }
 
     /**
-     * Orchestrates the entire cleanup sequence after a boss is confirmed to be defeated.
-     * This includes running custom hooks, cleaning up UI, removing minions, and firing the final event.
+     * Runs the callbacks added through [onBossDefeated].
      *
      * @param bossEntity The PokemonEntity of the defeated boss.
      * @param players A list of players who participated in the battle.
      * @param battle The final battle object for context.
      */
-    private fun handleDefeatSequence(bossEntity: PokemonEntity, players: List<ServerPlayer>, battle: PokemonBattle) {
-        // Execute all registered custom developer logic
+    private fun runBattleDefeatHooks(bossEntity: PokemonEntity, players: List<ServerPlayer>, battle: PokemonBattle) {
         defeatHooks.forEach { hook ->
             try {
                 hook(bossEntity, players, battle)
@@ -137,7 +154,15 @@ object BossDefeatListener {
                 e.printStackTrace()
             }
         }
+    }
 
+    /**
+     * Orchestrates the cleanup after a boss is confirmed to be defeated: UI, minions and the final event.
+     * The entity is left in the world, because a boss killed in the overworld drops its loot while it dies.
+     *
+     * @param bossEntity The PokemonEntity of the defeated boss.
+     */
+    private fun handleDefeatSequence(bossEntity: PokemonEntity) {
         // Clean up associated UI and tracking elements
         BossBarManager.unregister(bossEntity.uuid)
         BossHpSynchronizer.unbind(bossEntity.uuid)
@@ -157,8 +182,5 @@ object BossDefeatListener {
         val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
         BossHooks.triggerDefeat(BossDefeatEvent(bossEntity, topDamagers))
         BossAggroManager.clearAggro(bossEntity.uuid)
-
-        // Despawn the boss entity
-        bossEntity.discard()
     }
 }

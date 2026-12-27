@@ -5,11 +5,13 @@ import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.battles.BattleStartedEvent
 import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent
+import com.cobblemon.mod.common.api.events.pokemon.PokemonFaintedEvent
 import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
+import com.novaco.luxapi.cobblemon.boss.aggro.BossDamageListener
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.reward.BossRewardManager
 import net.minecraft.SharedConstants
@@ -23,6 +25,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
@@ -110,6 +114,17 @@ class BossDefeatListenerTest {
         CobblemonEvents.BATTLE_VICTORY.post(event)
     }
 
+    private fun hitInOverworld(player: PlayerBattleActor, amount: Double) {
+        BossDamageListener.recordDamage(boss, player.entity!!, amount)
+    }
+
+    private fun faint() {
+        bossHealth(0)
+        val event = mock<PokemonFaintedEvent>()
+        whenever(event.pokemon).thenReturn(pokemon)
+        CobblemonEvents.POKEMON_FAINTED.post(event)
+    }
+
     private fun PlayerBattleActor.id(): UUID = entity!!.uuid
 
     @Test
@@ -189,5 +204,66 @@ class BossDefeatListenerTest {
 
         assertEquals(1, defeats.single().size)
         assertTrue(BossAggroManager.getTopDamagers(boss).isEmpty())
+    }
+
+    @Test
+    fun `boss killed outside a battle pays the reward`() {
+        val player = player()
+        hitInOverworld(player, 100.0)
+
+        faint()
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+        assertTrue(BossAggroManager.getTopDamagers(boss).isEmpty())
+    }
+
+    @Test
+    fun `boss killed outside a battle is left to drop its loot`() {
+        hitInOverworld(player(), 100.0)
+
+        faint()
+
+        assertEquals(1, defeats.size)
+        verify(boss, never()).discard()
+    }
+
+    @Test
+    fun `boss that faints in a won battle is defeated once`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        faint()
+        win(battle, player)
+        BossDefeatListener.tick()
+
+        assertEquals(1, defeats.size)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
+    fun `boss killed from outside during a battle pays the reward when the battle ends without a winner`() {
+        val outsider = player()
+        val battle = startBattle(player())
+        hitInOverworld(outsider, 100.0)
+
+        faint()
+        assertTrue(defeats.isEmpty())
+        whenever(battle.ended).thenReturn(true)
+        BossDefeatListener.tick()
+        BossDefeatListener.tick()
+
+        assertEquals(1, defeats.size)
+        assertTrue(outsider.id() in rewarded)
+    }
+
+    @Test
+    fun `fainting of an ordinary Pokemon is not a defeat`() {
+        whenever(boss.tags).thenReturn(mutableSetOf())
+
+        faint()
+
+        assertTrue(defeats.isEmpty())
     }
 }
