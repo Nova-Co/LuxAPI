@@ -6,41 +6,38 @@ Per-release detail (when a release warrants more than a summary line) lives in `
 
 ## [1.10.1] - Unreleased
 
-- GUIs now run on one shared engine in `commons`, with a `gui(...) { }` DSL, panes with per-player pages, working next/previous buttons, `onClose`, per-item `cooldown`/`singleClick`/`async`, and ready-made `GuiScreens` (confirm, select one, select many, number, toggle). Existing builders and constructors still work.
-- Moving from one GUI to another no longer closes the first one on the client, so the cursor stays in place for any size, and the new title is always shown.
-- Fixed GUI bugs: paged items ignored clicks, one viewer's page changed every viewer's screen, items and click handlers from the previous GUI stayed behind, `customModelData` was ignored on Fabric and NeoForge, items could be pulled out by double click (all platforms) or pushed in by shift click and drag (Bukkit), and animations never resumed after reopening.
-- Changed: `NeoForgeGui.itemsMap` (protected) is gone; use `getItem`/`setItem`. The slots of a paged area only show its pages, so a static item placed there is no longer visible. Async animation items are placed on the main thread.
-- Added `Attributes`: save plain Kotlin classes per player or shared by a group, without SQL, with `edit`/`read` for offline players and an `onLoad` callback. `LuxDatabase.init(config, dataFolder)` sets up the database in one call, and `LuxDatabase.shutdown()` saves and closes it.
-- Added `DataStore` (text by key) and `ServerStopEvent` to `commons`, and `PersistentAttribute.onLoaded()`.
-- Fixed `PersistentAttribute` data loss: on SQLite, loading through `service.query` kept the defaults; a quick rejoin could load old data; nothing was saved when a Fabric or NeoForge server stopped.
-- Fixed `PokemonPersistenceBridge` saving and loading, which always failed. Call `saveToDatabaseAsync` on the main thread.
-- Fixed lost Pokemon: `PokemonSerializer`, `toBase64String` and `GlobalTradeManager` listings stored no data, so a random Pokemon came back. Data saved by an affected version is empty and cannot be recovered; loading it now returns null, as does any other data Cobblemon cannot read.
-- Added `GlobalTradeManager.getActiveListings()`. Before, a mod had no way to get the listing ID that `purchaseListing` and `cancelListing` need.
-- Fixed `GlobalTradeManager` losing every listed Pokemon when the server restarted. Listings are now kept in the world save, without a database.
-- Fixed `GlobalTradeManager.purchaseListing` losing the Pokemon and the buyer's money when the economy service threw while paying the seller. The buyer is now refunded and the listing stays for sale, also when the service refuses the payment; before, the sale went through and the seller got nothing.
-- Fixed boss rewards: a boss gave no reward and fired no defeat event when its battle started in the same tick it was spawned with LuxAPI.
-- Changed: SQL errors inside `loadData`/`saveData` now throw instead of returning an empty result, so a failed load leaves `isLoaded` false. Both run on LuxAPI's own database threads instead of through `DatabaseService.executeAsync`. The migrations table can now be created on MySQL.
-- Added H2 (`type: H2`), Redis for `Attributes` (`LuxDatabase.useRedis(RedisConfig())`), and `DatabaseDialects` to register other SQL databases. The H2 driver and the Redis client `jedis` are not bundled; the error names the dependency if one is missing.
-- Changed: an unknown `type` in `database.yml` is now an error that lists the supported types; before, LuxAPI tried to connect to MySQL.
-- Fixed the first login to MySQL 8 with its default settings, which failed with "Public Key Retrieval is not allowed". Changed: `type: MYSQL` now encrypts the connection when the server supports it, without checking the certificate. A server that only offers TLS 1.0 or 1.1 no longer connects; turn on TLS 1.2 there, or turn TLS off.
-- Fixed `ConfigService.load`, which always failed for `DatabaseConfig` and `DiscordConfig`. A config class now needs only `@Config`; nested classes still need `@ConfigSerializable`.
-- Fixed: a stopping server did not wait for attribute saves when you registered your own `DataStore`.
-- Commands: nested sub-commands (`@SubCommand("npc edit")`), classes as sub-command groups, `@Arg` with defaults, optional and greedy arguments and fixed suggestions, `@Async`, `"quoted text"`, `@s`, and `Long`, `Double`, `Float`, `Boolean` and enum arguments. Mistakes now show the usage line, and every message can be translated under `luxapi.command.*`.
-- Commands, sub-commands and suggestions are hidden from senders who may not use them.
-- Fixed commands: a class with only `@SubCommand` methods could not be registered, `LuxPlayer` senders and arguments never worked on Bukkit, the console got no suggestions on Fabric and NeoForge, and an unknown player name reached the command as null on Fabric and NeoForge.
-- Changed: extra arguments are now an error, so a custom injector that reads several words needs `@Arg(greedy = true)`. A mistyped sub-command no longer runs a main method that takes no arguments. On Bukkit the sender of a player's command is a `BukkitLuxPlayer` instead of a `BukkitCommandSender`.
-- `LuxPlayer` can now teleport, show timed titles and action bar messages, play sounds, run commands as the player, close the open screen, and save and restore the inventory, on Fabric, NeoForge and Bukkit. `PlayerManager.getPlayer(...)` can be called directly.
-- Fixed players: titles did nothing on Fabric and NeoForge, a `LuxPlayer` kept pointing at the dead player after a respawn, and a player who rejoined within two seconds could be dropped from the cache.
-- Changed: the catch, defeat, level-up, evolution and egg-hatch hooks in `HookManager` now fire; before, they never did. `getPlayer` returns null right after a player leaves, and `LuxPlayer.parent` can return a new object after a respawn.
-- Messages, titles, action bars, kick reasons and all GUI texts now translate `&` and `&#RRGGBB` color codes on every platform. Added `LuxPlayer.freeSlots`, `@TabComplete(OtherPlayers::class)` to suggest everyone except the sender, and panes inside panes.
-- Fixed startup: LuxAPI did not start by itself on NeoForge although the README said so, and both loaders crashed with `NoClassDefFoundError` when Cobblemon was missing. Calling `LuxNeoForgeInitializer(modEventBus)` yourself still works, and a second start does nothing.
-- Fixed on Fabric: `PlayerQuitEvent` could run on a network thread when a player closed the game. It now always runs on the server thread. `fabric.mod.json` also shows the real version instead of `${version}`, and `:fabric:runServer` starts again. `MinecraftPlayerManager.getTrackedPlayers()` lists players who have not been logged out yet.
-- Fixed on Bukkit: a plugin could not start without PlaceholderAPI, `initPackage` and `CommandScanner` found nothing inside a plugin jar, `BukkitItemBuilder.skullTexture` had no effect, and the scheduler kept every finished task in memory.
-- Fixed on Bukkit: players still online when the server stops now get one `PlayerQuitEvent`, sent before `ServerStopEvent`.
-- Changed: a text such as "R&D" now shows `&D` as a color; write "R & D", or call `stripColors()` on text typed by players. `stripColors()` also removes `&` codes. `TextUtils.format` keeps an `&` that does not start a code. `onEntityDamaged` and `onEntityInteract` are gone from `LuxNeoForgeInitializer`.
-- Maven coordinates changed: the group is now `io.github.nova-co` (was `com.novaco.luxapi`). Kotlin/Java source packages (`com.novaco.luxapi.*`) are unchanged, so only dependency declarations in consumer builds need updating.
-- Publishing now targets Maven Central through the `com.vanniktech.maven.publish` plugin, with a manual/release-triggered `publish.yml` workflow that builds and tests before publishing.
-- README usage and dependency instructions updated for the new coordinates.
+Some changes need action when you upgrade. See the upgrade notes in [`changelogs/1.10.1.md`](changelogs/1.10.1.md), which also has the full list of changes.
+
+### Changed
+
+- The Maven group is now `io.github.nova-co`. Package names stay the same.
+- Players can no longer catch a boss they are fighting.
+- `WorldBossBattleAPI.joinOngoingBattle` is deprecated and always rejects the player, because Cobblemon cannot add anyone to a running battle.
+- Commands reject extra arguments, and `&` color codes are translated in every text.
+- SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
+
+### Added
+
+- A shared GUI engine with a `gui(...) { }` DSL, panes and ready-made `GuiScreens`.
+- `Attributes`, which saves plain Kotlin classes without SQL, plus H2, Redis and custom database dialects.
+- Nested sub-commands, `@Arg`, `@Async`, more argument types and translatable messages.
+- Teleports, titles, sounds, inventory snapshots and more on `LuxPlayer`, on every platform.
+- Cobblemon hooks for battle end, catch rate, shiny chance, experience, EVs, release, send out and held items.
+- `GlobalTradeManager.getActiveListings()`.
+
+### Fixed
+
+- Pokemon saved with `PokemonSerializer` or listed for trade lost all their data. Data saved by an affected version cannot be recovered.
+- Trade listings disappeared on a restart, and a failed payment could cost the buyer their money and the Pokemon.
+- Bosses gave no reward when killed outside battle or fought in the tick they spawned, and a one-hit knockout skipped their remaining phases.
+- Battles could freeze on the first turn or trap players after a crashed turn.
+- `PersistentAttribute` could lose player data.
+- LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
+- Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
+
+### Known issues
+
+- Cobblemon's own `BattleBuilder.pve` can still freeze when called in the tick a Pokemon spawns. Use `LuxBattleBuilder.startAgainstWild` instead.
 
 ## [1.10.0] - 2026-09-08
 

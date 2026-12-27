@@ -405,7 +405,55 @@ SpawnInterceptor.onPokemonSpawn { event ->
 PokeballManager.onCatchRate { event -> event.catchRate *= 1.5F }
 ```
 
-Every hook returns its subscription. Call `unsubscribe()` on it to stop listening.
+`onPokemonSpawn` and every hook under [Control hooks](#control-hooks) return their subscription. Call `unsubscribe()` on it to stop listening.
+
+#### Bosses
+
+A boss bar makes a wild Pokemon a boss. Without one, add the tag `lux_is_boss` yourself; its phases then only run when it is knocked out.
+
+```kotlin
+BossHooks.onBossDefeated { event ->
+    event.topDamagers.forEach { (playerId, damage) -> reward(playerId, damage) }
+}
+
+val boss = WildPokemonBuilder("charizard")
+    .setLevel(80)
+    .setBossBar("Raid Charizard")
+    .addPhase(0.5F) { entity -> BossFxWrapper.playCry(entity) }
+    .spawn(serverLevel, position)
+
+if (boss != null) LuxBattleBuilder(luxPlayer).startAgainstWild(boss)
+```
+
+`BossHooks.onBossDefeated` runs for bosses defeated in battle and for bosses killed outside it. Register it once, when your mod starts.
+
+Bosses cannot be caught, in or out of battle. A ball thrown in battle still uses the player's turn. LuxAPI sends no message, so add your own with `UncatchableManager.onCaptureBlocked`:
+
+```kotlin
+UncatchableManager.onCaptureBlocked = { player, _ ->
+    player.sendSystemMessage(Component.literal("This boss cannot be caught."))
+}
+```
+
+> [!WARNING]
+> Do not call Cobblemon's own `BattleBuilder.pve` in the same tick you add a Pokemon to the world yourself. The battle can freeze on its first turn. `startAgainstWild` is safe.
+
+#### Trade listings
+
+`GlobalTradeManager` needs an `EconomyService`. Listings are kept in the world save.
+
+```kotlin
+GlobalTradeManager.listPokemon(seller, pokemon, price = 500.0)
+
+val listing = GlobalTradeManager.getActiveListings().first()
+GlobalTradeManager.purchaseListing(buyer, listing.listingId)
+    .ifSuccessful { bought -> buyer.sendMessage("You bought ${bought.species.name}.") }
+    .ifFailed { reason -> buyer.sendMessage(reason) }
+```
+
+If the seller cannot be paid, the buyer is refunded and the listing stays for sale.
+
+#### Control hooks
 
 <details>
 <summary><b>All control hooks</b></summary>
