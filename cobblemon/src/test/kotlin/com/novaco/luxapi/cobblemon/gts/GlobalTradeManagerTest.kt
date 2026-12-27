@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -25,10 +26,12 @@ import java.util.UUID
 
 private class FakeEconomyService : EconomyService {
     val balances = mutableMapOf<UUID, Double>()
+    var onDeposit: (UUID) -> Boolean = { true }
 
     override fun getBalance(player: LuxPlayer): Double = balances.getOrDefault(player.uniqueId, 0.0)
     override fun hasEnough(player: LuxPlayer, amount: Double): Boolean = getBalance(player) >= amount
     override fun deposit(uuid: UUID, amount: Double): Boolean {
+        if (!onDeposit(uuid)) return false
         balances[uuid] = balances.getOrDefault(uuid, 0.0) + amount
         return true
     }
@@ -232,6 +235,93 @@ class GlobalTradeManagerTest {
 
         assertEquals(100.0, economy.balances[buyerUuid]) // paid full 100
         assertEquals(80.0, economy.balances[sellerUuid])  // received 100 - 20% tax
+    }
+
+    private class Sale(others: List<TradeListing> = emptyList()) {
+        val buyerUuid: UUID = UUID.randomUUID()
+        val listing = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Merchant", "serialized_data", 100.0, createdAt = 1L)
+        val listings = (listOf(listing) + others).associateByTo(linkedMapOf()) { it.listingId }
+        val economy = FakeEconomyService().also { it.balances[buyerUuid] = 200.0 }
+        val pokemon = mock<Pokemon>()
+        val party = mock<PlayerPartyStore>().also {
+            whenever(it.getFirstAvailablePosition()).thenReturn(PartyPosition(0))
+            whenever(it.add(pokemon)).thenReturn(true)
+        }
+
+        fun buy(): TradeResult {
+            val buyer = mock<LuxPlayer>()
+            whenever(buyer.uniqueId).thenReturn(buyerUuid)
+            return purchaseListingCore(
+                buyer, party, mock<PCStore>(), listing.listingId, listings, economy, deserialize = { pokemon }
+            )
+        }
+
+        fun assertUndone() {
+            assertEquals(200.0, economy.balances[buyerUuid])
+            assertEquals(null, economy.balances[listing.sellerUuid])
+            assertEquals(listing, listings[listing.listingId])
+            verify(party, never()).add(pokemon)
+        }
+    }
+
+    @Test
+    fun `purchaseListingCore undoes the sale when paying the seller throws`() {
+        val sale = Sale()
+        sale.economy.onDeposit = { if (it == sale.listing.sellerUuid) error("economy down") else true }
+
+        assertTrue(sale.buy() is TradeResult.Failure)
+        sale.assertUndone()
+    }
+
+    @Test
+    fun `purchaseListingCore undoes the sale when the seller payment is refused`() {
+        val sale = Sale()
+        sale.economy.onDeposit = { it != sale.listing.sellerUuid }
+
+        assertTrue(sale.buy() is TradeResult.Failure)
+        sale.assertUndone()
+    }
+
+    @Test
+    fun `purchaseListingCore puts an undone listing back in its old place`() {
+        val newer = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Other", "other_data", 5.0, createdAt = 2L)
+        val sale = Sale(listOf(newer))
+        sale.economy.onDeposit = { it != sale.listing.sellerUuid }
+
+        sale.buy()
+
+        assertEquals(listOf(sale.listing, newer), sale.listings.values.toList())
+    }
+
+    @Test
+    fun `purchaseListingCore gives the buyer the pokemon when the refund fails too`() {
+        val sale = Sale()
+        sale.economy.onDeposit = { error("economy down") }
+
+        assertTrue(sale.buy() is TradeResult.Success)
+        verify(sale.party).add(sale.pokemon)
+        assertTrue(sale.listings.isEmpty())
+        assertEquals(100.0, sale.economy.balances[sale.buyerUuid])
+    }
+
+    @Test
+    fun `purchaseListingCore changes nothing when a tax rule throws`() {
+        TradeTaxManager.registerTaxCalculator { _, _, _ -> error("bad rule") }
+        val sale = Sale()
+
+        assertThrows<IllegalStateException> { sale.buy() }
+        sale.assertUndone()
+    }
+
+    @Test
+    fun `purchaseListingCore completes the sale without a payment when tax takes everything`() {
+        TradeTaxManager.registerTaxCalculator { _, price, _ -> price }
+        val sale = Sale()
+        sale.economy.onDeposit = { false }
+
+        assertTrue(sale.buy() is TradeResult.Success)
+        verify(sale.party).add(sale.pokemon)
+        assertTrue(sale.listings.isEmpty())
     }
 
     @Test

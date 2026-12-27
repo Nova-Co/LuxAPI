@@ -12,7 +12,10 @@ import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.economy.EconomyService
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.core.server.LuxServerManager
+import org.slf4j.LoggerFactory
 import java.util.UUID
+
+private val logger = LoggerFactory.getLogger(GlobalTradeManager::class.java)
 
 /**
  * Manages all operations for the Global Trade System (GTS), including listing and purchasing
@@ -64,6 +67,12 @@ object GlobalTradeManager {
      * for a trade that can't complete. On success, the seller receives the price minus
      * [TradeTaxManager]'s computed tax, and the buyer receives the actual listed Pokémon
      * (not a blank placeholder).
+     *
+     * If the seller cannot be paid, because the economy service returns `false` or throws, the
+     * buyer is refunded, the listing stays for sale and the result is a [TradeResult.Failure]. If
+     * the refund fails as well, the buyer keeps the Pokémon they paid for, and the amount owed to
+     * the seller is logged as an error. An economy service must therefore not throw after it has
+     * already moved the money.
      */
     fun purchaseListing(buyer: LuxPlayer, listingId: UUID): TradeResult {
         return purchaseListingCore(
@@ -157,18 +166,51 @@ internal fun purchaseListingCore(
         return TradeResult.Failure("Insufficient funds.")
     }
 
+    val payout = listing.price - TradeTaxManager.calculateTax(listing.sellerUuid, listing.price)
+
     if (!economyService.withdraw(buyer, listing.price)) {
         return TradeResult.Failure("Failed to process payment. Transaction aborted.")
     }
 
     listings.remove(listingId)
 
-    val tax = TradeTaxManager.calculateTax(listing.sellerUuid, listing.price)
-    economyService.deposit(listing.sellerUuid, listing.price - tax)
+    if (payout > 0.0 && !economyService.tryDeposit(listing.sellerUuid, payout)) {
+        if (economyService.tryDeposit(buyer.uniqueId, listing.price)) {
+            restoreListing(listings, listing)
+            return TradeResult.Failure("The seller could not be paid. You have been refunded.")
+        }
+        logger.error(
+            "Listing {} was sold to {}, but seller {} ({}) could not be paid and is owed {}",
+            listingId, buyer.uniqueId, listing.sellerName, listing.sellerUuid, payout
+        )
+    }
 
     grantPokemon(party, pc, pokemon)
 
     return TradeResult.Success(pokemon)
+}
+
+/**
+ * Deposits [amount] and returns whether it worked. An exception from the economy service is logged
+ * and counts as a failed deposit.
+ */
+private fun EconomyService.tryDeposit(uuid: UUID, amount: Double): Boolean = try {
+    deposit(uuid, amount)
+} catch (e: Exception) {
+    logger.error("Economy service failed to deposit {} to {}", amount, uuid, e)
+    false
+}
+
+/**
+ * Puts [listing] back for sale, in front of the listings made after it.
+ */
+private fun restoreListing(listings: MutableMap<UUID, TradeListing>, listing: TradeListing) {
+    val newer = listings.values.filter { it.createdAt > listing.createdAt }
+    listings[listing.listingId] = listing
+    newer.forEach {
+        listings.remove(it.listingId)
+        listings[it.listingId] = it
+    }
 }
 
 /**
