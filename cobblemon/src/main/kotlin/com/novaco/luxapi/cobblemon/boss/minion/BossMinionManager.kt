@@ -3,6 +3,7 @@ package com.novaco.luxapi.cobblemon.boss.minion
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
+import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import net.minecraft.server.level.ServerLevel
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -53,7 +54,7 @@ object BossMinionManager {
             // Make them slightly smaller to distinguish them from the boss
             minionEntity.pokemon.scaleModifier = 0.8f
 
-            if (level.addFreshEntity(minionEntity)) {
+            if (PokemonSpawner.addToWorld(level, minionEntity)) {
                 minionList.add(minionEntity)
             }
         }

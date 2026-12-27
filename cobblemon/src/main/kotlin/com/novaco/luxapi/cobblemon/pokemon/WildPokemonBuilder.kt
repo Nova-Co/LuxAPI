@@ -11,6 +11,7 @@ import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhase
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.listener.UncatchableManager
+import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.bossbar.buildBossBar
 import net.minecraft.network.chat.Component
@@ -307,7 +308,7 @@ class WildPokemonBuilder(private val speciesName: String) {
         if (requirePermission != null) pokemonEntity.addTag("lux_permission:$requirePermission")
 
         // Spawn into the World
-        serverLevel.addFreshEntity(pokemonEntity)
+        PokemonSpawner.addToWorld(serverLevel, pokemonEntity)
 
         if (phases.isNotEmpty()) {
             BossPhaseManager.registerPhases(pokemonEntity.uuid, phases)

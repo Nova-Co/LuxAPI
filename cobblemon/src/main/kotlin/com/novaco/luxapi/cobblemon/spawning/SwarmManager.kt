@@ -6,6 +6,7 @@ import com.cobblemon.mod.common.util.asIdentifierDefaultingNamespace
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxTask
 import com.novaco.luxapi.core.server.LuxServerManager
+import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
@@ -130,7 +131,7 @@ object SwarmManager {
         entity.setPos(spawnPos.x.toDouble() + 0.5, spawnPos.y.toDouble(), spawnPos.z.toDouble() + 0.5)
 
         // Add the entity to the world and track it.
-        if (level.addFreshEntity(entity)) {
+        if (PokemonSpawner.addToWorld(level, entity)) {
             swarm.activeEntities.add(entity.uuid)
         }
     }

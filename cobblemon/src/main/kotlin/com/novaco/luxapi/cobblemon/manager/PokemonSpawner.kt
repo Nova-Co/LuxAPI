@@ -3,7 +3,9 @@ package com.novaco.luxapi.cobblemon.manager
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.CobblemonEntities
+import com.cobblemon.mod.common.pokemon.activestate.SentOutState
 import com.novaco.luxapi.commons.player.LuxPlayer
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 
 /**
@@ -56,7 +58,7 @@ object PokemonSpawner {
         pokemonEntity.pokemon = pokemon
         pokemonEntity.setPos(spawnPos.x, spawnPos.y, spawnPos.z)
 
-        val success = serverLevel.addFreshEntity(pokemonEntity)
+        val success = addToWorld(serverLevel, pokemonEntity)
 
         return if (success) pokemonEntity else null
     }
@@ -81,6 +83,19 @@ object PokemonSpawner {
         pokemonEntity.pokemon = pokemon
         pokemonEntity.setPos(spawnPos.x, spawnPos.y, spawnPos.z)
 
-        return if (serverLevel.addFreshEntity(pokemonEntity)) pokemonEntity else null
+        return if (addToWorld(serverLevel, pokemonEntity)) pokemonEntity else null
+    }
+
+    /**
+     * Adds a Pokemon entity to the world and links the Pokemon to it at once.
+     * Cobblemon only makes this link on the entity's first tick, so without it a battle started
+     * in the same tick cannot find the entity.
+     *
+     * @return Whether the entity was added.
+     */
+    internal fun addToWorld(level: ServerLevel, entity: PokemonEntity): Boolean {
+        val added = level.addFreshEntity(entity)
+        if (added) entity.pokemon.state = SentOutState(entity)
+        return added
     }
 }
