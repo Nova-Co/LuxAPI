@@ -24,6 +24,16 @@ object GlobalTradeManager {
     private val activeListings = mutableMapOf<UUID, TradeListing>()
 
     /**
+     * Returns the listings that can be purchased or cancelled right now, oldest first. Pass a
+     * listing's [TradeListing.listingId] to [purchaseListing] or [cancelListing]. A seller's
+     * newest listing is the last one with their [TradeListing.sellerUuid].
+     *
+     * The list is a copy: later listings, sales and cancellations do not change it. Call this
+     * on the main server thread.
+     */
+    fun getActiveListings(): List<TradeListing> = activeListings.values.toList()
+
+    /**
      * Creates a new listing for a Pokémon on the GTS. The Pokémon is serialized and immediately
      * removed from [seller]'s party — it does not exist anywhere else until the listing is
      * purchased ([purchaseListing]) or cancelled ([cancelListing]).

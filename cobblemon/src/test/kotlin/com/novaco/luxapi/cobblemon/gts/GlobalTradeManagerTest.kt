@@ -382,4 +382,26 @@ class GlobalTradeManagerTest {
         assertFalse(result)
         assertEquals(1, listings.size)
     }
+
+    @Test
+    fun `getActiveListings returns a snapshot in the order the listings were made`() {
+        val field = GlobalTradeManager::class.java.getDeclaredField("activeListings")
+        field.isAccessible = true
+
+        @Suppress("UNCHECKED_CAST")
+        val active = field.get(GlobalTradeManager) as MutableMap<UUID, TradeListing>
+        val made = List(20) { TradeListing(sellerUuid = UUID.randomUUID(), sellerName = "S$it", pokemonBase64 = "data", price = 1.0) }
+        made.forEach { active[it.listingId] = it }
+
+        try {
+            val listings = GlobalTradeManager.getActiveListings()
+            assertEquals(made, listings)
+
+            active.clear()
+            assertEquals(made, listings)
+            assertTrue(GlobalTradeManager.getActiveListings().isEmpty())
+        } finally {
+            active.clear()
+        }
+    }
 }
