@@ -11,6 +11,7 @@ import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.util.party
+import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
@@ -48,10 +49,18 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
         return battleReadyList
     }
 
+    /**
+     * Starts a battle between the player and a wild Pokemon.
+     * The entity may have been added to the world in the same tick.
+     *
+     * @param wildEntity The wild Pokemon to battle. It must already be in the world.
+     * @return The started battle, or null if the player has no healthy Pokemon or the battle was refused.
+     */
     fun startAgainstWild(wildEntity: PokemonEntity): PokemonBattle? {
         val serverPlayer = initiator.parent as ServerPlayer
         val battleParty = getBattleReadyParty(serverPlayer)
         if (battleParty.isEmpty()) return null
+        if (wildEntity.isAlive) PokemonSpawner.linkToEntity(wildEntity)
 
         val format = if (isDoubleBattle) BattleFormat.GEN_9_DOUBLES else BattleFormat.GEN_9_SINGLES
         val p1Side = BattleSide(PlayerBattleActor(serverPlayer.uuid, battleParty))

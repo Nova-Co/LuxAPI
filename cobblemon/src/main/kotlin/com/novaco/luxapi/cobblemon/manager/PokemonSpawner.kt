@@ -95,7 +95,15 @@ object PokemonSpawner {
      */
     internal fun addToWorld(level: ServerLevel, entity: PokemonEntity): Boolean {
         val added = level.addFreshEntity(entity)
-        if (added) entity.pokemon.state = SentOutState(entity)
+        if (added) linkToEntity(entity)
         return added
+    }
+
+    /**
+     * Links a Pokemon to its entity, the same way Cobblemon does on the entity's first tick.
+     * Does nothing when the link already exists.
+     */
+    internal fun linkToEntity(entity: PokemonEntity) {
+        if (entity.pokemon.entity !== entity) entity.pokemon.state = SentOutState(entity)
     }
 }
