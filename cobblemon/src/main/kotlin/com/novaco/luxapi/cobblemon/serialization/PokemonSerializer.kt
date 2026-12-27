@@ -20,11 +20,10 @@ object PokemonSerializer {
      * Throws explicit errors if server registry state is detached.
      */
     fun serializeToBase64(pokemon: Pokemon): String {
-        val tag = CompoundTag()
         val registryAccess = server()?.registryAccess()
             ?: throw java.lang.IllegalStateException("[LuxAPI] Server RegistryAccess is missing during serialization flow!")
 
-        pokemon.saveToNBT(registryAccess, tag)
+        val tag = pokemon.saveToNBT(registryAccess, CompoundTag())
 
         val outputStream = ByteArrayOutputStream()
         NbtIo.writeCompressed(tag, outputStream)
@@ -35,6 +34,8 @@ object PokemonSerializer {
 
     /**
      * Deserializes a Base64 string back into a fully functional [Pokemon] object.
+     *
+     * @return The Pokemon, or null if the data is empty, broken or cannot be read by Cobblemon.
      */
     fun deserializeFromBase64(base64: String): Pokemon? {
         return try {
@@ -46,10 +47,7 @@ object PokemonSerializer {
 
             val tag = NbtIo.readCompressed(inputStream, NbtAccounter.unlimitedHeap())
 
-            val pokemon = Pokemon()
-            pokemon.loadFromNBT(registryAccess, tag)
-
-            pokemon
+            Pokemon.loadFromNBT(registryAccess, tag)
         } catch (e: IllegalArgumentException) {
             System.err.println("[LuxAPI | Core Engine Error] Failed to reconstruct Pokemon from payload array.")
             e.printStackTrace()
