@@ -11,6 +11,7 @@ import com.novaco.luxapi.cobblemon.storage.PCStorageManager
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.economy.EconomyService
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.core.server.LuxServerManager
 import java.util.UUID
 
 /**
@@ -18,20 +19,31 @@ import java.util.UUID
  * Pokémon. Listing removes the Pokémon from the seller's party immediately (via real NBT
  * serialization, not a placeholder), and purchasing grants the real deserialized Pokémon to
  * the buyer — no duplication, no data loss.
+ *
+ * Listings are kept in the world save, so they survive a restart and each world has its own. They
+ * are written when the world saves. If the server process is killed, a Pokémon listed since the
+ * last save can be lost, and a listing sold or cancelled since then can come back. Use this object
+ * on the main server thread, after the server has started.
  */
 object GlobalTradeManager {
-
-    private val activeListings = mutableMapOf<UUID, TradeListing>()
 
     /**
      * Returns the listings that can be purchased or cancelled right now, oldest first. Pass a
      * listing's [TradeListing.listingId] to [purchaseListing] or [cancelListing]. A seller's
      * newest listing is the last one with their [TradeListing.sellerUuid].
      *
-     * The list is a copy: later listings, sales and cancellations do not change it. Call this
-     * on the main server thread.
+     * The list is a copy: later listings, sales and cancellations do not change it.
+     *
+     * @throws IllegalStateException if no server is running.
      */
-    fun getActiveListings(): List<TradeListing> = activeListings.values.toList()
+    fun getActiveListings(): List<TradeListing> =
+        TradeListingData.of(LuxServerManager.getServer()).listings.values.toList()
+
+    /**
+     * Returns the stored listings for changing, and marks them to be written with the next world save.
+     */
+    internal fun editListings(): MutableMap<UUID, TradeListing> =
+        TradeListingData.of(LuxServerManager.getServer()).also { it.setDirty() }.listings
 
     /**
      * Creates a new listing for a Pokémon on the GTS. The Pokémon is serialized and immediately
@@ -43,7 +55,7 @@ object GlobalTradeManager {
      * guard violated (same rule Phase 6's PC deposit already enforces).
      */
     fun listPokemon(seller: LuxPlayer, pokemon: Pokemon, price: Double): Boolean {
-        return listPokemonCore(seller.getParty(), pokemon, seller.uniqueId, seller.name, price, activeListings)
+        return listPokemonCore(seller.getParty(), pokemon, seller.uniqueId, seller.name, price, editListings())
     }
 
     /**
@@ -55,7 +67,7 @@ object GlobalTradeManager {
      */
     fun purchaseListing(buyer: LuxPlayer, listingId: UUID): TradeResult {
         return purchaseListingCore(
-            buyer, buyer.getParty(), PCStorageManager.getPC(buyer), listingId, activeListings, LuxAPI.getEconomyService()
+            buyer, buyer.getParty(), PCStorageManager.getPC(buyer), listingId, editListings(), LuxAPI.getEconomyService()
         )
     }
 
@@ -66,7 +78,7 @@ object GlobalTradeManager {
      * has actually been handed back, never before.
      */
     fun cancelListing(seller: LuxPlayer, listingId: UUID): Boolean {
-        return cancelListingCore(seller, seller.getParty(), PCStorageManager.getPC(seller), listingId, activeListings)
+        return cancelListingCore(seller, seller.getParty(), PCStorageManager.getPC(seller), listingId, editListings())
     }
 }
 

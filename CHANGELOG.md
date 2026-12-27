@@ -16,6 +16,7 @@ Per-release detail (when a release warrants more than a summary line) lives in `
 - Fixed `PokemonPersistenceBridge` saving and loading, which always failed. Call `saveToDatabaseAsync` on the main thread.
 - Fixed lost Pokemon: `PokemonSerializer`, `toBase64String` and `GlobalTradeManager` listings stored no data, so a random Pokemon came back. Data saved by an affected version is empty and cannot be recovered; loading it now returns null, as does any other data Cobblemon cannot read.
 - Added `GlobalTradeManager.getActiveListings()`. Before, a mod had no way to get the listing ID that `purchaseListing` and `cancelListing` need.
+- Fixed `GlobalTradeManager` losing every listed Pokemon when the server restarted. Listings are now kept in the world save, without a database.
 - Fixed boss rewards: a boss gave no reward and fired no defeat event when its battle started in the same tick it was spawned with LuxAPI.
 - Changed: SQL errors inside `loadData`/`saveData` now throw instead of returning an empty result, so a failed load leaves `isLoaded` false. Both run on LuxAPI's own database threads instead of through `DatabaseService.executeAsync`. The migrations table can now be created on MySQL.
 - Added H2 (`type: H2`), Redis for `Attributes` (`LuxDatabase.useRedis(RedisConfig())`), and `DatabaseDialects` to register other SQL databases. The H2 driver and the Redis client `jedis` are not bundled; the error names the dependency if one is missing.
