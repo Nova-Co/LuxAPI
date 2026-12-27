@@ -4,18 +4,24 @@ import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.CobblemonNetwork
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
+import com.cobblemon.mod.common.api.events.CobblemonEvents
+import com.cobblemon.mod.common.api.events.pokeball.ThrownPokeballHitEvent
 import com.cobblemon.mod.common.api.storage.PokemonStoreManager
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore
 import com.cobblemon.mod.common.battles.BattleFormat
 import com.cobblemon.mod.common.battles.BattleRegistry
 import com.cobblemon.mod.common.battles.BattleSide
 import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
+import com.cobblemon.mod.common.entity.pokeball.EmptyPokeBallEntity
+import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
+import com.novaco.luxapi.cobblemon.listener.UncatchableManager
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerPlayer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -92,5 +98,33 @@ class WorldBossBattleAPITest {
         WorldBossBattleAPI.joinOngoingBattle(player, battle) { _, status -> statuses.add(status) }
 
         assertEquals(listOf(BossJoinStatus.ALREADY_IN_BATTLE), statuses)
+    }
+
+    @Test
+    fun `the battle hook still runs when catching is blocked by default`() {
+        UncatchableManager.register()
+        WorldBossBattleAPI.register()
+        val ball = mock<EmptyPokeBallEntity>()
+        whenever(ball.owner).thenReturn(player)
+        val boss = mock<PokemonEntity>()
+        val battleId = battle.battleId
+        whenever(boss.tags).thenReturn(mutableSetOf("lux_is_boss"))
+        whenever(boss.isBattling).thenReturn(true)
+        whenever(boss.battleId).thenReturn(battleId)
+        val hooked = mutableListOf<PokemonEntity>()
+        val event = ThrownPokeballHitEvent(ball, boss)
+
+        mockStatic(BattleRegistry::class.java).use { registry ->
+            registry.`when`<PokemonBattle?> { BattleRegistry.getBattle(battleId) }.thenReturn(battle)
+            WorldBossBattleAPI.onPlayerJoinBossBattle = { _, _, target -> hooked.add(target); false }
+            try {
+                CobblemonEvents.THROWN_POKEBALL_HIT.post(event)
+            } finally {
+                WorldBossBattleAPI.onPlayerJoinBossBattle = null
+            }
+        }
+
+        assertEquals(listOf(boss), hooked)
+        assertTrue(event.isCanceled)
     }
 }

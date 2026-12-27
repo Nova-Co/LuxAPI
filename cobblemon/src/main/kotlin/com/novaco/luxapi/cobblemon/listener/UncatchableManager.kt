@@ -5,10 +5,14 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import net.minecraft.server.level.ServerPlayer
 
 /**
- * Logic engine to enforce uncatchable rules for specific Pokémon.
- * Listens for Poké Ball impacts and cancels the capture sequence if the target has restricted tags.
+ * Blocks Poké Balls thrown at bosses and uncatchable Pokémon, in and out of battle.
+ * Applies to entities tagged `lux_uncatchable`, `lux_is_boss` or `lux_is_world_boss`.
+ * A ball blocked in battle uses the player's turn, unless Cobblemon's own `uncatchable` property
+ * rejects it first.
  */
 object UncatchableManager {
+
+    private val BLOCKED_TAGS = setOf("lux_uncatchable", "lux_is_boss", "lux_is_world_boss")
 
     /**
      * Optional callback allowing developers to define custom feedback (e.g., messages, sounds, particles)
@@ -28,17 +32,9 @@ object UncatchableManager {
         CobblemonEvents.THROWN_POKEBALL_HIT.subscribe { event ->
             val targetEntity = event.pokemon
 
-            // Check if the entity has our custom uncatchable tags
-            if (targetEntity.tags.contains("lux_uncatchable") || targetEntity.tags.contains("lux_is_boss")) {
-
-                if (targetEntity.isBattling) {
-                    return@subscribe
-                }
-
-                // Immediately cancel the event, causing the Poké Ball to bounce off
+            if (targetEntity.tags.any { it in BLOCKED_TAGS }) {
                 event.cancel()
 
-                // Execute developer-defined feedback logic, if provided
                 val player = event.pokeBall.owner as? ServerPlayer
                 if (player != null) {
                     onCaptureBlocked?.invoke(player, targetEntity)

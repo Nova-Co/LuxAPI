@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.boss
 
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.battles.BattleRegistry
@@ -18,7 +19,8 @@ enum class BossJoinStatus {
 }
 
 /**
- * Stops a player from catching a boss they are fighting.
+ * Optional feedback for a player who throws a Poke Ball at a boss they are fighting.
+ * LuxAPI already blocks the catch without it, through `UncatchableManager`.
  *
  * Players cannot join a battle that has already started. When a player outside the battle throws a Poke Ball
  * at the boss, Cobblemon rejects it and sends its own message, so nothing in this object is called.
@@ -48,11 +50,12 @@ object WorldBossBattleAPI {
 
     /**
      * Registers the listener that blocks Poke Balls a player throws at the boss they are fighting.
-     * LuxAPI does not call this itself. Call it once, when your mod starts.
+     * LuxAPI does not call this itself. Call it once, when your mod starts, to use the hooks in this object.
+     * These balls then no longer reach `UncatchableManager.onCaptureBlocked`.
      */
     @Suppress("DEPRECATION")
     fun register() {
-        CobblemonEvents.THROWN_POKEBALL_HIT.subscribe { event ->
+        CobblemonEvents.THROWN_POKEBALL_HIT.subscribe(Priority.HIGH) { event ->
             val targetBoss = event.pokemon
             val player = event.pokeBall.owner as? ServerPlayer ?: return@subscribe
 
