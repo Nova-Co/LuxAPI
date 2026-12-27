@@ -35,6 +35,7 @@ object BossHpSynchronizer {
     /**
      * The main update loop for the synchronizer. This method should be called on every server tick.
      * It iterates through all tracked bosses, updates their health, and handles cleanup for dead or removed entities.
+     * A boss that despawned also loses its phases, while one in an unloaded chunk keeps them.
      */
     fun tick() {
         if (trackedBosses.isEmpty()) return
@@ -44,6 +45,7 @@ object BossHpSynchronizer {
         for ((uuid, bossEntity) in trackedBosses) {
             if (!bossEntity.isAlive || bossEntity.isRemoved) {
                 toRemove.add(uuid)
+                if (bossEntity.removalReason?.shouldDestroy() == true) BossPhaseManager.unregister(uuid)
                 continue
             }
             syncHealth(bossEntity)

@@ -44,7 +44,8 @@ object BossPhaseManager {
 
     /**
      * Removes all registered phases for a specific boss.
-     * This should be called when the boss is defeated or despawns to prevent memory leaks.
+     * Called automatically when a boss is defeated, or when a boss with a boss bar despawns.
+     * Call it yourself for any other boss that despawns, to prevent memory leaks.
      *
      * @param bossUuid The UUID of the boss whose phases should be unregistered.
      */

@@ -161,7 +161,7 @@ object BossDefeatListener {
     }
 
     /**
-     * Orchestrates the cleanup after a boss is confirmed to be defeated: UI, minions and the final event.
+     * Orchestrates the cleanup after a boss is confirmed to be defeated: UI, phases, minions and the final event.
      * The entity is left in the world, because a boss killed in the overworld drops its loot while it dies.
      *
      * @param bossEntity The PokemonEntity of the defeated boss.
@@ -170,6 +170,7 @@ object BossDefeatListener {
         // Clean up associated UI and tracking elements
         BossBarManager.unregister(bossEntity.uuid)
         BossHpSynchronizer.unbind(bossEntity.uuid)
+        BossPhaseManager.unregister(bossEntity.uuid)
 
         // Destroy the raid scoreboard
         val server = bossEntity.server

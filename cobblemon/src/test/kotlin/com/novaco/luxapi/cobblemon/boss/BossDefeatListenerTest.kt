@@ -330,4 +330,17 @@ class BossDefeatListenerTest {
         assertEquals(listOf("phase"), log)
         assertEquals(1, defeats.size)
     }
+
+    @Test
+    fun `defeated boss no longer has phases`() {
+        val log = recordPhases(0.5f)
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        win(battle, player)
+        BossPhaseManager.evaluatePhases(boss, 0f)
+
+        assertEquals(listOf("reward"), log)
+    }
 }
