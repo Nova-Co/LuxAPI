@@ -18,19 +18,23 @@ enum class BossJoinStatus {
 }
 
 /**
- * Handles players who throw a Poke Ball at a boss that is already in battle.
- * Joining a running battle is not supported by Cobblemon, so every attempt is rejected with feedback.
+ * Stops a player from catching a boss they are fighting.
+ *
+ * Players cannot join a battle that has already started. When a player outside the battle throws a Poke Ball
+ * at the boss, Cobblemon rejects it and sends its own message, so nothing in this object is called.
  */
 object WorldBossBattleAPI {
 
     /**
-     * A customizable event hook that is triggered when a player attempts to join an ongoing boss battle.
-     * Return true to send the player the join result, or false to handle the attempt silently.
+     * Called when a player throws a Poke Ball at the boss they are fighting. The ball is always blocked.
+     * Return true to send the player feedback, or false to block it silently.
+     * Not called for players outside the battle.
      */
     var onPlayerJoinBossBattle: ((ServerPlayer, PokemonBattle, PokemonEntity) -> Boolean)? = null
 
     /**
-     * The global default feedback handler for join attempts.
+     * Sends the feedback for a blocked Poke Ball or a rejected [joinOngoingBattle] call.
+     * A blocked Poke Ball always reports [BossJoinStatus.ALREADY_IN_BATTLE].
      */
     var joinFeedbackHandler: (ServerPlayer, BossJoinStatus) -> Unit = { player, status ->
         val message = when (status) {
@@ -43,7 +47,8 @@ object WorldBossBattleAPI {
     }
 
     /**
-     * Registers the listener that blocks Poke Balls thrown at a boss in battle and tells the player why.
+     * Registers the listener that blocks Poke Balls a player throws at the boss they are fighting.
+     * LuxAPI does not call this itself. Call it once, when your mod starts.
      */
     @Suppress("DEPRECATION")
     fun register() {
