@@ -135,6 +135,7 @@ LuxAPI starts by itself. Declare your setup class under `luxapi:init` in your `f
 
 ```json
 {
+  "jars": [{ "file": "META-INF/jars/fabric-permissions-api-0.3.1.jar" }],
   "entrypoints": {
     "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"],
     "luxapi:init": ["com.example.mymod.MyModInit"]
@@ -142,7 +143,9 @@ LuxAPI starts by itself. Declare your setup class under `luxapi:init` in your `f
 }
 ```
 
-The `main` line is needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list it.
+The `main` and `jars` lines are needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list `LuxFabricInitializer` under `main`.
+
+The `jars` line loads `fabric-permissions-api`, which arrives in your jar with the `fabric` module. Without it, and with no other mod providing that API, permission checks use operator levels only.
 
 </details>
 
@@ -341,7 +344,7 @@ The installed permission provider (for example LuckPerms) is asked first. If it 
 
 | Platform | Backend | Notes |
 |---|---|---|
-| Fabric | `fabric-permissions-api` (bundled) | Provider rules apply to players, console and command blocks |
+| Fabric | `fabric-permissions-api` (bundled, needs the `jars` line from [Start LuxAPI](#1-start-luxapi)) | Provider rules apply to players, console and command blocks |
 | NeoForge | `PermissionAPI` | Console and command blocks use operator level 2 |
 | Bukkit | `hasPermission` | Honours any installed permission plugin |
 
