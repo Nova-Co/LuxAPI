@@ -41,6 +41,13 @@ object ConfigService {
     }
 
     /**
+     * Loads [clazz] from exactly [file], ignoring the `path` of its `@Config` annotation.
+     */
+    internal fun <T : LuxConfig> loadFile(clazz: Class<T>, file: File): T {
+        return load(clazz, file, requireConfigAnnotation(clazz).resource)
+    }
+
+    /**
      * Loads every `*.yml` file directly inside [directory] as an instance of [clazz],
      * e.g. a folder of per-arena or per-world configs sharing one shape.
      * The `@Config` annotation's `path` is ignored here (each file supplies its own path);

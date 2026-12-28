@@ -30,6 +30,11 @@ class ArenaTestConfig : LuxConfig() {
     var name: String = "unnamed"
 }
 
+@Config("settings/messages.yml")
+class NestedPathTestConfig : LuxConfig() {
+    var greeting: String = "default"
+}
+
 data class Point(val x: Int, val y: Int)
 
 class PointTypeSerializer : TypeSerializer<Point> {
@@ -81,6 +86,32 @@ class ConfigServiceUpliftTest {
 
         assertEquals("base-changed", reloaded.baseField, "Field from the intermediate superclass must be synced on reload.")
         assertEquals("leaf-changed", reloaded.leafField)
+    }
+
+    @Test
+    fun `reload reads the same file when the config path has a folder`(@TempDir tempDir: File) {
+        val config = ConfigService.load(NestedPathTestConfig::class.java, tempDir)
+        File(tempDir, "settings/messages.yml").writeText("greeting: edited\n")
+
+        config.reload()
+
+        assertEquals("edited", config.greeting)
+        assertFalse(File(tempDir, "settings/settings").exists(), "Reload must not create a second file.")
+    }
+
+    @Test
+    fun `reload of a loadAll instance reads its own file`(@TempDir tempDir: File) {
+        File(tempDir, "a.yml").writeText("name: alpha\n")
+        File(tempDir, "b.yml").writeText("name: beta\n")
+        val (first, second) = ConfigService.loadAll(ArenaTestConfig::class.java, tempDir)
+        File(tempDir, "b.yml").writeText("name: gamma\n")
+
+        first.reload()
+        second.reload()
+
+        assertEquals("alpha", first.name)
+        assertEquals("gamma", second.name)
+        assertFalse(File(tempDir, "arena.yml").exists(), "Reload must not create the annotated file.")
     }
 
     @Test
