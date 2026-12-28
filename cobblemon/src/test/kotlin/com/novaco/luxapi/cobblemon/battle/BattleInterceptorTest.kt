@@ -147,4 +147,23 @@ class BattleInterceptorTest {
 
         assertEquals(listOf(event), received)
     }
+
+    @Test
+    fun `an action can add another trigger`() {
+        val pokemon = pokemonWithHealth(current = 10, max = 100)
+        val battlePokemon = BattlePokemon(pokemon)
+        val battle = battleWith(ActiveBattlePokemon(mock(), battlePokemon))
+        val fired = mutableListOf<String>()
+        BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.5F) { _, _ ->
+            fired.add("first")
+            BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.4F) { _, _ -> fired.add("added") }
+        }
+        BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.5F) { _, _ -> fired.add("second") }
+
+        scheduler.tick()
+        scheduler.tick()
+
+        assertEquals(listOf("first", "second", "added"), fired)
+        BattleInterceptor.unregister(battle)
+    }
 }

@@ -10,6 +10,7 @@ import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxTask
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A one-shot action tied to a specific Pokemon's health ratio dropping to or below [healthThreshold]
@@ -36,6 +37,7 @@ object BattleInterceptor {
     /**
      * Registers a one-shot action that fires when [target]'s health ratio drops to or below
      * [threshold] (0.0-1.0) during [battle]. Starts a per-battle poll task on first use.
+     * An action may add more triggers. They are checked from the next poll on.
      */
     fun onHealthThreshold(
         battle: PokemonBattle,
@@ -43,7 +45,7 @@ object BattleInterceptor {
         threshold: Float,
         action: (PokemonBattle, BattlePokemon) -> Unit
     ) {
-        val triggers = activeTriggers.getOrPut(battle.battleId) { mutableListOf() }
+        val triggers = activeTriggers.getOrPut(battle.battleId) { CopyOnWriteArrayList() }
         triggers.add(BattleHealthTrigger(target.originalPokemon.uuid, threshold, action))
 
         pollTasks.getOrPut(battle.battleId) {

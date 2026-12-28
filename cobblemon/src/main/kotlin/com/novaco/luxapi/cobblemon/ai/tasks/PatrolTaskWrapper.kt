@@ -4,8 +4,12 @@ import com.cobblemon.mod.common.CobblemonMemories
 import com.cobblemon.mod.common.api.ai.BehaviourConfigurationContext
 import com.cobblemon.mod.common.api.ai.CobblemonAttackTargetData
 import com.cobblemon.mod.common.api.ai.config.task.SingleTaskConfig
+import com.cobblemon.mod.common.api.molang.MoLangFunctions.asMostSpecificMoLangValue
 import com.cobblemon.mod.common.api.npc.configuration.MoLangConfigVariable
 import com.cobblemon.mod.common.util.asExpression
+import com.cobblemon.mod.common.util.mainThreadRuntime
+import com.cobblemon.mod.common.util.resolveBoolean
+import com.cobblemon.mod.common.util.withQueryValue
 import com.novaco.luxapi.cobblemon.ai.event.LuxAIEventListener
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.LivingEntity
@@ -20,6 +24,12 @@ import net.minecraft.world.entity.ai.sensing.SensorType
 /**
  * A specialized wrapper providing continuous waypoint patrolling for guardian or wild Pokemon.
  * Switches seamlessly to target acquisition when an eligible entity enters its detection range.
+ *
+ * @param waypoints The positions to walk between, in order.
+ * @param targetCondition A MoLang expression that decides which entities are targeted. `q.entity` is
+ * the entity being checked.
+ * @param scanRange The distance in blocks at which a target is noticed.
+ * @param movementSpeed The walking speed between waypoints.
  */
 class PatrolTaskWrapper(
     private val waypoints: List<BlockPos>,
@@ -53,10 +63,14 @@ class PatrolTaskWrapper(
                 Trigger { world, mob, gameTime ->
                     // 1. Scan for threat targets first
                     val threat = instance.get(entities).findClosest {
-                        mob.distanceTo(it) <= scanRange
+                        if (mob.distanceTo(it) > scanRange) return@findClosest false
+                        mainThreadRuntime.withQueryValue("entity", it.asMostSpecificMoLangValue())
+                        mainThreadRuntime.resolveBoolean(condition)
                     }.orElse(null)
 
                     if (threat != null) {
+                        if (instance.tryGet(attackTarget).orElse(null) === threat) return@Trigger true
+
                         mob.brain.setMemory(
                             CobblemonMemories.ATTACK_TARGET_DATA,
                             CobblemonAttackTargetData(condition, -1, {})
