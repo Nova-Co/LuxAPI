@@ -17,6 +17,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Chat stays with the server unless a `PlayerChatEvent` listener changes or cancels the message.
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
+- API with fixed messages, prices or rule sets is deprecated: `startAgainstNPC`, `forceBattleNPC`, `executeCrashSafeTurn`, `PokemonPriceCalculator`, `SMOGON_OU_RULES` and `DRAFT_LEAGUE_RULES`. The trade system only gets fixes and becomes an optional module in 2.0.
 - Boss reward ranks use the damage dealt instead of aggro, and `BossHooks.onBossSpawned` only fires for bosses.
 
 ### Added
@@ -27,6 +28,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Teleports, titles, sounds, inventory snapshots and more on `LuxPlayer`, on every platform.
 - Cobblemon hooks for battle end, catch rate, shiny chance, experience, EVs, release, send out and held items.
 - `GlobalTradeManager.getActiveListings()`.
+- Battle starts and turns that return what went wrong, and a configurable boss damage scoreboard and minion size.
 
 ### Fixed
 

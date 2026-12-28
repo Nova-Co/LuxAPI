@@ -348,6 +348,16 @@
 
 **Done when:** every 27.1 entry has a test that failed before the fix, `./gradlew build` passes, the README shows no deprecated name, and the changelog lists every deprecation with its replacement.
 
+### 27.5 API scope
+*LuxAPI gives developers building blocks. It does not message players with text they cannot change, set balance numbers, or ship a finished feature. Old API stays until 2.0.*
+- [x] ~~**Trade system (`gts/`)**~~ **Frozen 2026-12-28:** fixes only, noted in the KDoc and README.
+- [x] ~~**`PokemonPriceCalculator`**~~ **Deprecated 2026-12-28:** the README has an example appraiser instead.
+- [x] ~~**`SMOGON_OU_RULES`, `DRAFT_LEAGUE_RULES`**~~ **Deprecated 2026-12-28:** the rule classes stay.
+- [x] ~~**Fixed messages in `LuxBattleBuilder` and `BattleManager`**~~ **Fixed 2026-12-28:** `tryStartAgainst*` returns Cobblemon's `BattleStartResult` and `runTurnSafely` returns `TurnResult`. The methods that send messages are deprecated.
+- [x] ~~**Boss damage scoreboard: fixed text and top 5**~~ **Fixed 2026-12-28:** `BossDamageListener.scoreboardLines` and `scoreboardLineFormat`.
+- [x] ~~**Boss minions: fixed 0.8 scale**~~ **Fixed 2026-12-28:** `summonMinions` takes a `scale`.
+- [ ] **In 2.0:** move `gts/` to an optional module, and remove the deprecated API above.
+
 ## ⚪ Phase 25: Backlog, Deferred by Decision (2026-11-03)
 *Deliberately not scheduled. Revisit only when a real consumer asks.*
 - [ ] **Proxy support (Velocity/Bungee):** deferred. Groundwork only: keep `commons` free of single-process assumptions, and introduce a `MessageBus` contract with an in-process default so a networked implementation can be added later without breaking consumers. Build the proxy module when a consumer needs cross-server data.

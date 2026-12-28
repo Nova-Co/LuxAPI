@@ -438,10 +438,56 @@ UncatchableManager.onCaptureBlocked = { player, _ ->
 }
 ```
 
+To show who deals the most damage, create a scoreboard with the ID `raid_<boss UUID>`. The text and the number of lines are yours to choose, once for the whole server:
+
+```kotlin
+BossDamageListener.scoreboardLines = 3
+BossDamageListener.scoreboardLineFormat = BossScoreboardLineFormat { _, rank, playerName, damage ->
+    "§b#$rank §f${playerName ?: "offline"} §7${damage.toInt()}"
+}
+
+ScoreboardManager.createScoreboard("raid_${boss.uuid}", Component.literal("Raid")).showTo(serverPlayer)
+BossMinionManager.summonMinions(boss, "species=zubat level=15", amount = 4, scale = 0.6f)
+```
+
 > [!WARNING]
 > Do not call Cobblemon's own `BattleBuilder.pve` in the same tick you add a Pokemon to the world yourself. The battle can freeze on its first turn. `startAgainstWild` is safe.
 
+#### Battle results
+
+`tryStartAgainstWild`, `tryStartAgainstPlayer` and `tryStartAgainstNPC` return Cobblemon's `BattleStartResult`, which holds the battle or the errors. They send nothing to the player, so you decide what to say:
+
+```kotlin
+val result = LuxBattleBuilder(luxPlayer).tryStartAgainstNPC(npc)
+if (result is ErroredBattleStart) {
+    result.errors.forEach { error -> player.sendSystemMessage(error.getMessageFor(player)) }
+}
+```
+
+`BattleManager.runTurnSafely` does the same for a turn that throws: it stops the battle and returns `TurnResult.Failed` with the exception.
+
+#### Prices
+
+LuxAPI has no price formula of its own. Write one and register it once, when your mod starts:
+
+```kotlin
+object MyAppraiser : PokemonAppraiser {
+    override fun appraise(playerUuid: UUID, pokemon: Pokemon, currentPrice: Double): Double {
+        var price = currentPrice
+        if (pokemon.isLegendary()) price *= 10.0
+        if (pokemon.shiny) price *= 5.0
+        return price * (1.0 + pokemon.getIVPercentage() / 100.0)
+    }
+}
+
+LuxPokemonEconomy.registerAppraiser(MyAppraiser)
+val worth = LuxPokemonEconomy.evaluatePokemonWorth(playerId, pokemon, basePrice = 100.0)
+```
+
 #### Trade listings
+
+> [!NOTE]
+> The trade system only gets fixes, no new features. In 2.0 it moves to its own optional module.
 
 `GlobalTradeManager` needs an `EconomyService`. Listings are kept in the world save.
 
