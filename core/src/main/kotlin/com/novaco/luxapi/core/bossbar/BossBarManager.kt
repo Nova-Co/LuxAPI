@@ -1,9 +1,12 @@
 package com.novaco.luxapi.core.bossbar
 
+import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.scheduler.LuxTask
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.LivingEntity
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * An automated tracking engine for entity-bound Boss Bars.
@@ -19,10 +22,11 @@ object BossBarManager {
         val radius: Double
     )
 
-    private val activeBosses = mutableMapOf<UUID, TrackedBoss>()
+    private val activeBosses = ConcurrentHashMap<UUID, TrackedBoss>()
+    private var tickTask: LuxTask? = null
 
     /**
-     * Registers a LivingEntity to be tracked by the manager.
+     * Registers a LivingEntity to be tracked by the manager. The bar then updates on every server tick.
      *
      * @param entity The boss entity.
      * @param bossBar The ServerBossEvent created via BossBarBuilder.
@@ -30,6 +34,16 @@ object BossBarManager {
      */
     fun register(entity: LivingEntity, bossBar: ServerBossEvent, radius: Double = 50.0) {
         activeBosses[entity.uuid] = TrackedBoss(entity, bossBar, radius)
+        startTicking()
+    }
+
+    /**
+     * Starts the repeating update, unless it is already running.
+     */
+    @Synchronized
+    private fun startTicking() {
+        if (tickTask?.isCancelled == false) return
+        tickTask = LuxAPI.getScheduler().runRepeating(0L, 1L) { tick() }
     }
 
     /**
@@ -53,8 +67,8 @@ object BossBarManager {
     }
 
     /**
-     * Must be called every server tick (e.g., via ServerTickEvents.END_SERVER_TICK in Fabric).
-     * Automatically handles health updates and player tracking for all registered bosses.
+     * Updates the health and the viewers of every registered boss.
+     * LuxAPI runs it on every server tick, so you do not need to call it.
      */
     fun tick() {
         if (activeBosses.isEmpty()) return
