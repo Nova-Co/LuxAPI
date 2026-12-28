@@ -10,6 +10,8 @@ import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.entity.pokeball.EmptyPokeBallEntity
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.cobblemon.mod.common.pokemon.Pokemon
+import com.cobblemon.mod.common.pokemon.Species
 import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.commons.permission.PermissionChecker
 import com.novaco.luxapi.commons.player.LuxPlayer
@@ -69,8 +71,13 @@ class WildPokemonRulesTest {
         val playerActor = mock<PlayerBattleActor>()
         whenever(playerActor.entity).thenReturn(player)
         whenever(playerActor.pokemonList).thenReturn(mutableListOf())
+        val species = mock<Species>()
+        whenever(species.name).thenReturn("Pidgey")
+        val pokemon = mock<Pokemon>()
+        whenever(pokemon.species).thenReturn(species)
         val battlePokemon = mock<BattlePokemon>()
         whenever(battlePokemon.entity).thenReturn(wild)
+        whenever(battlePokemon.originalPokemon).thenReturn(pokemon)
         val wildActor = mock<BattleActor>()
         whenever(wildActor.pokemonList).thenReturn(mutableListOf(battlePokemon))
         val battle = mock<PokemonBattle>()

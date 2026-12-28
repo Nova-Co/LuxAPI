@@ -6,8 +6,8 @@ import net.minecraft.network.chat.Component
 
 /**
  * Enforces global battle-entry constraints — species bans and level caps — by rejecting battles
- * before they start. Scoped to what Cobblemon 1.7.3 actually exposes: [BattleStartedEvent.Pre] is the
- * only cancellable pre-battle hook, and it only lets you inspect species/level of both sides' Pokemon.
+ * before they start. Every Pokemon in both teams is checked, not only the ones sent out first.
+ * [BattleStartedEvent.Pre] is the only cancellable pre-battle hook Cobblemon exposes.
  * Item restrictions and weather-forcing have no equivalent Cobblemon hook and are not supported.
  */
 object BattleRuleManager {
@@ -36,7 +36,8 @@ object BattleRuleManager {
 
     /**
      * Registers a custom rule evaluated after species/level checks pass. Return a non-null string to
-     * reject the battle with that message as the reason; return null to allow it.
+     * reject the battle with that message as the reason; return null to allow it. Read the teams from
+     * `event.battle.actors` and their `pokemonList`: `getPokemonOnSide` is still empty at this point.
      */
     fun setCustomRule(rule: (BattleStartedEvent.Pre) -> String?) {
         this.customRule = rule
@@ -57,8 +58,7 @@ object BattleRuleManager {
     }
 
     private fun findViolation(event: BattleStartedEvent.Pre): String? {
-        val allPokemon = (event.getPokemonOnSide(1).orEmpty() + event.getPokemonOnSide(2).orEmpty())
-            .mapNotNull { it.battlePokemon?.originalPokemon }
+        val allPokemon = event.battle.actors.flatMap { it.pokemonList }.map { it.originalPokemon }
 
         for (pokemon in allPokemon) {
             val speciesName = pokemon.species.name.lowercase()
