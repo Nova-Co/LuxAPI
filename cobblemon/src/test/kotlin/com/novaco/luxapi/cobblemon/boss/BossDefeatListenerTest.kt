@@ -265,6 +265,36 @@ class BossDefeatListenerTest {
     }
 
     @Test
+    fun `boss that faints again after its battle was stopped is defeated once`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        faint()
+        bossHealth(MAX_HEALTH)
+        whenever(battle.ended).thenReturn(true)
+        BossDefeatListener.tick()
+        faint()
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
+    fun `boss healed while it dies outside a battle is defeated once`() {
+        val player = player()
+        hitInOverworld(player, 100.0)
+
+        faint()
+        bossHealth(MAX_HEALTH)
+        hitInOverworld(player, 100.0)
+        faint()
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
     fun `fainting of an ordinary Pokemon is not a defeat`() {
         whenever(boss.tags).thenReturn(mutableSetOf())
 

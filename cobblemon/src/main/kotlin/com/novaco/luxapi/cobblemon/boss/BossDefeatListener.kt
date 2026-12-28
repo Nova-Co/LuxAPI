@@ -16,7 +16,9 @@ import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
+import java.util.Collections
 import java.util.UUID
+import java.util.WeakHashMap
 
 /**
  * Follows bosses to their defeat, in a battle or by hits in the overworld.
@@ -48,6 +50,12 @@ object BossDefeatListener {
      * entity is still attached, avoids re-deriving it from a reference that's no longer reliable.
      */
     private val trackedBossBattles = mutableMapOf<UUID, TrackedBossBattle>()
+
+    /**
+     * Bosses whose defeat has been handled. Cobblemon can report the same boss as fainted again while
+     * it dies: ending a battle heals the boss, and a pending faint of that battle then empties its health.
+     */
+    private val defeatedBosses = Collections.newSetFromMap(WeakHashMap<PokemonEntity, Boolean>())
 
     /**
      * Registers a custom callback to be executed when players defeat a boss by winning a battle.
@@ -162,11 +170,14 @@ object BossDefeatListener {
 
     /**
      * Orchestrates the cleanup after a boss is confirmed to be defeated: UI, phases, minions and the final event.
+     * Does nothing for a boss that has already been defeated.
      * The entity is left in the world, because a boss killed in the overworld drops its loot while it dies.
      *
      * @param bossEntity The PokemonEntity of the defeated boss.
      */
     private fun handleDefeatSequence(bossEntity: PokemonEntity) {
+        if (!defeatedBosses.add(bossEntity)) return
+
         // Clean up associated UI and tracking elements
         BossBarManager.unregister(bossEntity.uuid)
         BossHpSynchronizer.unbind(bossEntity.uuid)

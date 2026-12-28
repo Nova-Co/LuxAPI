@@ -36,7 +36,7 @@ data class BossPhaseChangeEvent(
 ) : BossEvent
 
 /**
- * Fired when a boss is defeated.
+ * Fired once when a boss is defeated.
  * This event provides a summary of the encounter, including a list of players who dealt the most damage.
  *
  * @property bossEntity The boss Pokemon entity that was defeated.
