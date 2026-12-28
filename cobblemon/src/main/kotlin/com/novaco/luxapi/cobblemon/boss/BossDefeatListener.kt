@@ -12,6 +12,7 @@ import com.novaco.luxapi.cobblemon.boss.event.BossDefeatEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
+import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
@@ -92,9 +93,12 @@ object BossDefeatListener {
 
             // Check if the boss was on the losing side
             if (!winners.contains(tracked.bossActor)) {
-                runBattleDefeatHooks(tracked.bossEntity, playersIn(battle), battle)
-                handleDefeatSequence(tracked.bossEntity)
-                tracked.bossEntity.discard()
+                try {
+                    runBattleDefeatHooks(tracked.bossEntity, playersIn(battle), battle)
+                    handleDefeatSequence(tracked.bossEntity)
+                } finally {
+                    tracked.bossEntity.discard()
+                }
             }
         }
 
@@ -152,11 +156,7 @@ object BossDefeatListener {
      */
     private fun runBattleDefeatHooks(bossEntity: PokemonEntity, players: List<ServerPlayer>, battle: PokemonBattle) {
         defeatHooks.forEach { hook ->
-            try {
-                hook(bossEntity, players, battle)
-            } catch (e: RuntimeException) {
-                e.printStackTrace()
-            }
+            runIsolated("boss battle defeat hook") { hook(bossEntity, players, battle) }
         }
     }
 

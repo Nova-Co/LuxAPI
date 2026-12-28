@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import java.io.IOException
 
 class HookManagerTest {
 
@@ -117,5 +118,21 @@ class HookManagerTest {
 
         assertTrue(firstFired)
         assertTrue(secondFired)
+    }
+
+    @Test
+    fun `failing hook does not stop the next one`() {
+        val broken = hook<Pokemon> { _, _ -> throw IOException("broken hook") }
+        var nextFired = false
+
+        HookManager.registerCatchHook(broken)
+        HookManager.registerCatchHook(hook { _, _ -> nextFired = true })
+        try {
+            HookManager.broadcastCatch(mock(), mock())
+        } finally {
+            HookManager.unregisterCatchHook(broken)
+        }
+
+        assertTrue(nextFired)
     }
 }

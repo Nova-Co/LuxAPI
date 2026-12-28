@@ -11,6 +11,7 @@ import com.novaco.luxapi.commons.player.LuxPlayer
  * A centralized manager for registering and broadcasting custom game event hooks.
  * This registry allows external sub-modules (such as Bukkit/Paper bridges) to listen
  * to translated game activities smoothly.
+ * A hook that throws is logged and does not stop the others.
  */
 object HookManager {
     private val catchHooks = mutableListOf<Hook<Pokemon>>()
@@ -50,22 +51,22 @@ object HookManager {
     fun unregisterEggHatchHook(hook: Hook<HatchEggEvent>): Boolean = eggHatchHooks.remove(hook)
 
     internal fun broadcastCatch(player: LuxPlayer, pokemon: Pokemon) {
-        catchHooks.forEach { it.onTrigger(player, pokemon) }
+        catchHooks.forEach { runIsolated("catch hook") { it.onTrigger(player, pokemon) } }
     }
 
     internal fun broadcastDefeat(player: LuxPlayer, event: BattleVictoryEvent) {
-        defeatHooks.forEach { it.onTrigger(player, event) }
+        defeatHooks.forEach { runIsolated("defeat hook") { it.onTrigger(player, event) } }
     }
 
     internal fun broadcastLevelUp(player: LuxPlayer, event: LevelUpEvent) {
-        levelUpHooks.forEach { it.onTrigger(player, event) }
+        levelUpHooks.forEach { runIsolated("level-up hook") { it.onTrigger(player, event) } }
     }
 
     internal fun broadcastEvolution(player: LuxPlayer, event: EvolutionEvent) {
-        evolutionHooks.forEach { it.onTrigger(player, event) }
+        evolutionHooks.forEach { runIsolated("evolution hook") { it.onTrigger(player, event) } }
     }
 
     internal fun broadcastEggHatch(player: LuxPlayer, event: HatchEggEvent) {
-        eggHatchHooks.forEach { it.onTrigger(player, event) }
+        eggHatchHooks.forEach { runIsolated("egg-hatch hook") { it.onTrigger(player, event) } }
     }
 }

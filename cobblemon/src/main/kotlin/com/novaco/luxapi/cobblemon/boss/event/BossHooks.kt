@@ -1,11 +1,13 @@
 package com.novaco.luxapi.cobblemon.boss.event
 
+import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A centralized event bus for hooking into the lifecycle of LuxAPI boss encounters.
  * This object provides methods for subscribing to various boss events and is responsible
  * for dispatching those events to all registered listeners.
+ * A listener that throws is logged and does not stop the others.
  */
 object BossHooks {
 
@@ -47,7 +49,7 @@ object BossHooks {
      * @param event The [BossSpawnEvent] to be triggered.
      */
     internal fun triggerSpawn(event: BossSpawnEvent) {
-        spawnListeners.forEach { it.invoke(event) }
+        spawnListeners.forEach { runIsolated("boss spawn listener") { it(event) } }
     }
 
     /**
@@ -57,7 +59,7 @@ object BossHooks {
      * @param event The [BossPhaseChangeEvent] to be triggered.
      */
     internal fun triggerPhaseChange(event: BossPhaseChangeEvent) {
-        phaseChangeListeners.forEach { it.invoke(event) }
+        phaseChangeListeners.forEach { runIsolated("boss phase listener") { it(event) } }
     }
 
     /**
@@ -67,6 +69,6 @@ object BossHooks {
      * @param event The [BossDefeatEvent] to be triggered.
      */
     internal fun triggerDefeat(event: BossDefeatEvent) {
-        defeatListeners.forEach { it.invoke(event) }
+        defeatListeners.forEach { runIsolated("boss defeat listener") { it(event) } }
     }
 }

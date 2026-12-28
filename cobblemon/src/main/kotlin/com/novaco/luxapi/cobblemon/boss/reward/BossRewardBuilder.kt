@@ -1,6 +1,7 @@
 package com.novaco.luxapi.cobblemon.boss.reward
 
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
@@ -17,6 +18,7 @@ class BossRewardPool(
 ) {
     /**
      * Distributes the rewards to eligible players based on their damage ranking.
+     * A reward that throws is logged and does not stop the others.
      * 
      * @param bossEntity The boss entity that was defeated.
      * @param topDamagers The list of players and their total damage dealt.
@@ -32,17 +34,17 @@ class BossRewardPool(
             val rank = index + 1 // Rank starts from 1
 
             // Give rewards for exact rank match (e.g., top 1)
-            exactRankRewards[rank]?.invoke(player)
+            exactRankRewards[rank]?.let { runIsolated("boss reward") { it(player) } }
 
             // Give rewards for rank range match (e.g., top 2-5)
             rangeRankRewards.forEach { (range, action) ->
                 if (rank in range) {
-                    action.invoke(player)
+                    runIsolated("boss reward") { action(player) }
                 }
             }
 
             // Give participation reward to everyone who passed the damage threshold
-            participationReward?.invoke(player)
+            participationReward?.let { runIsolated("boss reward") { it(player) } }
         }
     }
 }

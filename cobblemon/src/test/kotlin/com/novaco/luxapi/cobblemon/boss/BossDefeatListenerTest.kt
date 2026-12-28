@@ -30,6 +30,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.util.UUID
 
 class BossDefeatListenerTest {
@@ -37,6 +38,7 @@ class BossDefeatListenerTest {
     companion object {
         private const val MAX_HEALTH = 100
         private val defeats = mutableListOf<List<Pair<UUID, Double>>>()
+        private var listenerFails = false
 
         @JvmStatic
         @BeforeAll
@@ -44,6 +46,7 @@ class BossDefeatListenerTest {
             SharedConstants.tryDetectVersion()
             Bootstrap.bootStrap()
             BossDefeatListener.register()
+            BossHooks.onBossDefeated { if (listenerFails) throw IOException("broken listener") }
             BossRewardManager.register()
             BossHooks.onBossDefeated { defeats.add(it.topDamagers) }
         }
@@ -59,6 +62,7 @@ class BossDefeatListenerTest {
     @BeforeEach
     fun setUpBoss() {
         defeats.clear()
+        listenerFails = false
         val bossId = "boss-${UUID.randomUUID()}"
         val bossUuid = UUID.randomUUID()
         whenever(server.playerList).thenReturn(playerList)
@@ -342,5 +346,36 @@ class BossDefeatListenerTest {
         BossPhaseManager.evaluatePhases(boss, 0f)
 
         assertEquals(listOf("reward"), log)
+    }
+
+    @Test
+    fun `failing defeat listener does not stop the reward or the cleanup`() {
+        listenerFails = true
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(0)
+        win(battle, player)
+
+        assertEquals(1, defeats.size)
+        assertEquals(listOf(player.id()), rewarded)
+        assertTrue(BossAggroManager.getTopDamagers(boss).isEmpty())
+        verify(boss).discard()
+    }
+
+    @Test
+    fun `failing reward does not stop the rewards of other players`() {
+        val first = player()
+        val second = player()
+        BossRewardManager.createPool(boss.tags.first { it.startsWith("lux_boss_id:") }.removePrefix("lux_boss_id:")) {
+            topDamager(1) { throw IOException("broken reward") }
+            participationReward { rewarded.add(it.uuid) }
+        }
+        val battle = startBattle(first, second)
+
+        damageTo(0)
+        win(battle, first, second)
+
+        assertEquals(setOf(first.id(), second.id()), rewarded.toSet())
     }
 }
