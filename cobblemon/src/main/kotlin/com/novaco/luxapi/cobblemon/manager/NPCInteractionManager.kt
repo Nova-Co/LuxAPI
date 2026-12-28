@@ -5,16 +5,22 @@ import com.cobblemon.mod.common.platform.events.PlatformEvents
 import com.novaco.luxapi.cobblemon.npc.event.NPCInteractionListener
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages global, ambient interactions for Cobblemon NPCs across all platforms.
  */
 object NPCInteractionManager {
 
+    private val registered = AtomicBoolean()
+
     /**
      * Registers the platform event listeners to supervise and handle custom interactions safely.
+     * LuxAPI calls it at startup, and calling it again does nothing.
      */
     fun register() {
+        if (!registered.compareAndSet(false, true)) return
+
         PlatformEvents.SERVER_TICK_POST.subscribe { event ->
             val server = event.server
 

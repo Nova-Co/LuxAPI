@@ -115,4 +115,17 @@ class CobblemonEventHandlerTest {
         assertEquals(listOf(luxPlayer to event), victories)
         assertNoMessageSent()
     }
+
+    @Test
+    fun `registering again does not fire the hooks twice`() {
+        CobblemonEventHandler.register()
+        val pokemon = mock<Pokemon>()
+        val event = mock<PokemonCapturedEvent>()
+        whenever(event.pokemon).thenReturn(pokemon)
+        whenever(event.player).thenReturn(player)
+
+        CobblemonEvents.POKEMON_CAPTURED.post(event)
+
+        assertEquals(listOf(luxPlayer to pokemon), caught)
+    }
 }

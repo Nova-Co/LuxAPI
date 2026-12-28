@@ -7,6 +7,7 @@ import com.novaco.luxapi.cobblemon.hooks.HookManager
 import com.novaco.luxapi.cobblemon.listener.CobblemonEventHandler.register
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.player.PlayerManager
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Forwards Cobblemon events to the hooks registered in [HookManager].
@@ -16,11 +17,15 @@ import com.novaco.luxapi.commons.player.PlayerManager
  */
 object CobblemonEventHandler {
 
+    private val registered = AtomicBoolean()
+
     /**
-     * Subscribes to the Cobblemon events. LuxAPI calls it once at startup, and calling it again
-     * makes every hook fire twice.
+     * Subscribes to the Cobblemon events. LuxAPI calls it at startup, and calling it again does
+     * nothing.
      */
     fun register() {
+        if (!registered.compareAndSet(false, true)) return
+
         registerCapturePipeline()
         registerBattleVictoryPipeline()
         registerLifecyclePipelines()

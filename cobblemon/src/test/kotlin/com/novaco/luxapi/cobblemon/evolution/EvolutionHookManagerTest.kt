@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.evolution
 
+import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.pokemon.evolution.EvolutionAcceptedEvent
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.cobblemon.mod.common.pokemon.Species
@@ -87,5 +88,31 @@ class EvolutionHookManagerTest {
         // would trigger the lambda. We would then verify:
         // verify(mockEvent).cancel()
         // assertTrue(strictHook.failureTriggered)
+    }
+
+    @Test
+    fun `initializing twice checks each hook once`() {
+        net.minecraft.SharedConstants.tryDetectVersion()
+        net.minecraft.server.Bootstrap.bootStrap()
+        var checks = 0
+        EvolutionHookManager.register(object : EvolutionHook("magikarp") {
+            override fun checkConditions(pokemon: Pokemon, player: ServerPlayer): Boolean {
+                checks++
+                return true
+            }
+        })
+        val species = mock<Species>()
+        val pokemon = mock<Pokemon>()
+        val event = mock<EvolutionAcceptedEvent>()
+        whenever(species.name).thenReturn("magikarp")
+        whenever(pokemon.species).thenReturn(species)
+        whenever(pokemon.getOwnerPlayer()).thenReturn(mock())
+        whenever(event.pokemon).thenReturn(pokemon)
+
+        EvolutionHookManager.initialize()
+        EvolutionHookManager.initialize()
+        CobblemonEvents.EVOLUTION_ACCEPTED.post(event)
+
+        assertEquals(1, checks)
     }
 }
