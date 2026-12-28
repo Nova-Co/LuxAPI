@@ -51,14 +51,23 @@ abstract class GuiBuilder {
     }
 
     /**
-     * Places a specific GUI item into the specified slot.
+     * Places a specific GUI item into the specified slot. Set the number of rows first.
+     *
+     * @throws IllegalArgumentException If [slot] is outside the GUI.
      */
     open fun setItem(slot: Int, item: GuiItem): GuiBuilder {
-        val maxSlot = rows * 9
-        if (slot in 0 until maxSlot) {
-            this.items[slot] = item
-        }
+        requireSlot(slot)
+        this.items[slot] = item
         return this
+    }
+
+    /**
+     * True if [slot] lies inside the GUI with its current number of rows.
+     */
+    internal fun hasSlot(slot: Int): Boolean = slot in 0 until rows * 9
+
+    private fun requireSlot(slot: Int) {
+        require(hasSlot(slot)) { "Slot $slot is outside this GUI, whose slots are 0 to ${rows * 9 - 1}" }
     }
 
     /**
@@ -110,7 +119,8 @@ abstract class GuiBuilder {
 
     /**
      * Places a slot that updates itself on a repeating schedule, without the caller needing to
-     * run its own scheduler loop — e.g. a live leaderboard or auction menu slot.
+     * run its own scheduler loop — e.g. a live leaderboard or auction menu slot. Set the number of
+     * rows first.
      *
      * @param slot The target slot.
      * @param period Ticks between updates.
@@ -119,6 +129,7 @@ abstract class GuiBuilder {
      * instead of the main thread. Only safe if [supplier] does no platform/inventory API calls itself;
      * the item it returns is placed on the main thread.
      * @param supplier Produces the item to display each time the slot updates.
+     * @throws IllegalArgumentException If [slot] is outside the GUI.
      */
     open fun setAnimatedItem(
         slot: Int,
@@ -127,11 +138,9 @@ abstract class GuiBuilder {
         async: Boolean = false,
         supplier: () -> GuiItem
     ): GuiBuilder {
-        val maxSlot = rows * 9
-        if (slot in 0 until maxSlot) {
-            setItem(slot, supplier())
-            animatedItems[slot] = AnimatedSlot(initialDelay, period, async, supplier)
-        }
+        requireSlot(slot)
+        setItem(slot, supplier())
+        animatedItems[slot] = AnimatedSlot(initialDelay, period, async, supplier)
         return this
     }
 

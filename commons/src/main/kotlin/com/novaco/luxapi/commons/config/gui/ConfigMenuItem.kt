@@ -4,6 +4,7 @@ import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.gui.GuiBuilder
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.player.LuxPlayer
+import org.slf4j.LoggerFactory
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 /**
@@ -43,6 +44,9 @@ class ConfigMenuItem {
     @Transient
     private var frameIndex: Int = 0
 
+    @Transient
+    private var warnedAboutSlots: Boolean = false
+
     /**
      * Applies [displayRules] in order for [player], short-circuiting to null the moment a rule
      * hides the item. Returns null immediately if [enabled] is false.
@@ -60,6 +64,16 @@ class ConfigMenuItem {
     /** [positions] plus every slot covered by [positionRanges], de-duplicated. Malformed ranges are skipped. */
     fun effectivePositions(): List<Int> {
         return (positions + positionRanges.flatMap { parseRange(it) }).distinct()
+    }
+
+    /** [effectivePositions] inside [builder]. The first time others are found, they are logged. */
+    internal fun slotsIn(builder: GuiBuilder): List<Int> {
+        val (inside, outside) = effectivePositions().partition(builder::hasSlot)
+        if (outside.isNotEmpty() && !warnedAboutSlots) {
+            warnedAboutSlots = true
+            logger.warn("Menu item '{}' ({}) has slots outside its menu, which were skipped: {}", name, type, outside)
+        }
+        return inside
     }
 
     /** True if this item should be placed as an animated slot (see [com.novaco.luxapi.commons.gui.GuiBuilder.setAnimatedItem]). */
@@ -88,9 +102,9 @@ class ConfigMenuItem {
         return resolved.buildGuiItem(player, frame)
     }
 
-    /** Resolves for [player] and places the result into every position from [effectivePositions] on [builder]. */
+    /** Resolves for [player] and places the result into every position from [effectivePositions] on [builder]. Slots outside it are logged and skipped. */
     fun placeInto(builder: GuiBuilder, player: LuxPlayer) {
-        val slots = effectivePositions()
+        val slots = slotsIn(builder)
         if (slots.isEmpty()) return
 
         if (isAnimated()) {
@@ -124,5 +138,9 @@ class ConfigMenuItem {
         val end = parts[1].trim().toIntOrNull() ?: return emptyList()
         if (start > end) return emptyList()
         return (start..end).toList()
+    }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(ConfigMenuItem::class.java)
     }
 }

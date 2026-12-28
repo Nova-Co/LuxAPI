@@ -40,6 +40,10 @@ open class ConfigGuiInterface {
     /** Run when [com.novaco.luxapi.commons.config.gui.MenuNavigator] opens this menu — see its class doc for the caveat on that. */
     var onOpen: MutableList<ClickAction> = mutableListOf()
 
+    /**
+     * Fills [builder] with this menu's title, rows, items and filler as [player] should see them.
+     * Item slots outside the menu are logged and skipped.
+     */
     open fun populate(builder: GuiBuilder, player: LuxPlayer): GuiBuilder {
         if (id.isNotBlank()) MenuRegistry.register(id, this)
 
@@ -48,7 +52,7 @@ open class ConfigGuiInterface {
 
         val usedSlots = mutableSetOf<Int>()
         items.forEach { item ->
-            val slots = item.effectivePositions()
+            val slots = item.slotsIn(builder)
             if (slots.isEmpty()) return@forEach
 
             if (item.isAnimated()) {

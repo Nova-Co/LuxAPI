@@ -5,6 +5,15 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
+/**
+ * The keys [manager] holds in memory, expired or not.
+ */
+fun trackedKeys(manager: CooldownManager<*>): Set<Any?> {
+    val cooldowns = CooldownManager::class.java.getDeclaredField("cooldowns").apply { isAccessible = true }.get(manager)
+    val entries = cooldowns.javaClass.getDeclaredField("entries").apply { isAccessible = true }.get(cooldowns)
+    return (entries as Map<*, *>).keys.toSet()
+}
+
 class CooldownManagerTest {
 
     private lateinit var cooldownManager: CooldownManager<UUID>
@@ -47,5 +56,16 @@ class CooldownManagerTest {
         cooldownManager.clearCooldown(testPlayerId)
 
         assertFalse(cooldownManager.isOnCooldown(testPlayerId), "Cooldown should be cleared manually")
+    }
+
+    @Test
+    fun `cleanUp removes expired entries and keeps running ones`() {
+        val expired = UUID.randomUUID()
+        cooldownManager.setCooldown(expired, 0L)
+        cooldownManager.setCooldown(testPlayerId, 60_000L)
+
+        cooldownManager.cleanUp()
+
+        assertEquals(setOf<Any?>(testPlayerId), trackedKeys(cooldownManager))
     }
 }

@@ -1,5 +1,10 @@
 package com.novaco.luxapi.commons.config.gui
 
+import com.novaco.luxapi.commons.gui.TestPlayer
+import com.novaco.luxapi.commons.gui.TestGui
+import com.novaco.luxapi.commons.data.trackedKeys
+import com.novaco.luxapi.commons.data.CooldownManager
+import com.novaco.luxapi.commons.captureLogs
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderProvider
@@ -86,6 +91,13 @@ private class RecordingPaginatedGuiBuilder(private val log: MutableList<String>)
             override fun getCurrentPage(player: LuxPlayer): Int = 0
             override fun getTotalPages(): Int = 1
         }
+    }
+}
+
+private class ClosableMenuBuilder(private val log: MutableList<String>) : GuiBuilder() {
+    override fun build(): Gui {
+        log.add(title)
+        return finish(TestGui(title, rows, items))
     }
 }
 
@@ -293,5 +305,96 @@ class GuiQolFeaturesTest {
         openLog.clear()
         MenuNavigator.refresh(player)
         assertTrue(openLog.isEmpty())
+    }
+
+    @Test
+    fun `a configured slot outside the menu is logged and skipped`() {
+        val stone = ConfigMenuItem().apply { type = "minecraft:stone"; positions = mutableListOf(0, 40) }
+        val clock = ConfigMenuItem().apply {
+            type = "minecraft:clock"
+            positions = mutableListOf(1, 41)
+            refreshTicks = 20
+            frames.add(MenuItemFrame())
+        }
+        val menu = PaginatedConfigGuiInterface().apply {
+            rows = 1
+            items = mutableListOf(stone, clock)
+            nextButtonSlot = 42
+            nextButtonItem = ConfigMenuItem()
+        }
+        val builder = RecordingPaginatedGuiBuilder(openLog)
+
+        val logs = captureLogs { menu.populatePaginated(builder, QolFakePlayer()) }
+
+        assertEquals(setOf(0, 1), builder.setSlots.keys)
+        assertTrue(listOf("40", "41", "42").all { it in logs }, logs)
+        assertDoesNotThrow { stone.placeInto(builder, QolFakePlayer()) }
+    }
+
+    @Test
+    fun `opening an unknown menu is logged`() {
+        val logs = captureLogs { MenuNavigator.open(QolFakePlayer(), "no-such-menu") }
+
+        assertTrue("no-such-menu" in logs, logs)
+        assertTrue(openLog.isEmpty())
+    }
+
+    @Test
+    fun `the back-stack keeps only the most recent menus`() {
+        listOf("cap-a", "cap-b").forEach { MenuRegistry.register(it, ConfigGuiInterface().apply { title = it }) }
+        val player = QolFakePlayer()
+        repeat(500) { MenuNavigator.open(player, if (it % 2 == 0) "cap-a" else "cap-b") }
+
+        openLog.clear()
+        repeat(500) { MenuNavigator.back(player) }
+
+        assertTrue(openLog.size in 10..100, "Went back ${openLog.size} times")
+    }
+
+    @Test
+    fun `a menu opened after the previous one was closed starts without a back-stack`() {
+        LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
+        listOf("old", "new", "next").forEach { MenuRegistry.register(it, ConfigGuiInterface().apply { title = it }) }
+        val player = TestPlayer()
+
+        MenuNavigator.open(player, "old")
+        player.pressEscape()
+        MenuNavigator.open(player, "new")
+        openLog.clear()
+        MenuNavigator.back(player)
+        assertEquals(emptyList<String>(), openLog)
+
+        MenuNavigator.open(player, "next")
+        MenuNavigator.refresh(player)
+        MenuNavigator.back(player)
+        assertEquals(listOf("next", "next", "new"), openLog)
+    }
+
+    @Test
+    fun `a screen in between keeps the menu that refresh returns to`() {
+        LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
+        MenuRegistry.register("shop", ConfigGuiInterface().apply { title = "shop" })
+        val player = TestPlayer()
+
+        MenuNavigator.open(player, "shop")
+        ClosableMenuBuilder(openLog).title("confirm").build().open(player)
+        MenuNavigator.refresh(player)
+
+        assertEquals(listOf("shop", "confirm", "shop"), openLog)
+    }
+
+    @Test
+    fun `expired item cooldowns are removed when a player leaves, running ones stay`() {
+        val leaving = QolFakePlayer()
+        val other = QolFakePlayer()
+        MenuItemCooldowns.start(other, "expired", 0)
+        MenuItemCooldowns.start(leaving, "running", 60_000)
+
+        MenuItemCooldowns.onPlayerQuit(PlayerQuitEvent(leaving))
+
+        val manager = MenuItemCooldowns::class.java.getDeclaredField("manager").apply { isAccessible = true }.get(null)
+        val keys = trackedKeys(manager as CooldownManager<*>)
+        assertFalse((other.uniqueId to "expired") in keys)
+        assertTrue((leaving.uniqueId to "running") in keys)
     }
 }

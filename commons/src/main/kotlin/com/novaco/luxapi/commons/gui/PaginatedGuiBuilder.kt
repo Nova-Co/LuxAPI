@@ -44,6 +44,17 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
 
     override fun border(item: GuiItem): PaginatedGuiBuilder = fillBorder(item)
 
+    override fun setAnimatedItem(
+        slot: Int,
+        period: Long,
+        initialDelay: Long,
+        async: Boolean,
+        supplier: () -> GuiItem
+    ): PaginatedGuiBuilder {
+        super.setAnimatedItem(slot, period, initialDelay, async, supplier)
+        return this
+    }
+
     override fun onClose(handler: (LuxPlayer) -> Unit): PaginatedGuiBuilder {
         super.onClose(handler)
         return this

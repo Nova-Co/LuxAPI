@@ -46,4 +46,12 @@ class CooldownManager<T> {
     fun clearCooldown(key: T) {
         cooldowns.clear(key)
     }
+
+    /**
+     * Removes every expired cooldown from memory. Call it from time to time when keys come and go,
+     * because an expired cooldown otherwise stays until its key is checked again.
+     */
+    fun cleanUp() {
+        cooldowns.cleanUp()
+    }
 }

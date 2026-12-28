@@ -1,6 +1,8 @@
 package com.novaco.luxapi.commons.config.gui
 
 import com.novaco.luxapi.commons.data.CooldownManager
+import com.novaco.luxapi.commons.event.Subscribe
+import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
 import java.util.UUID
 
@@ -13,13 +15,31 @@ object MenuItemCooldowns {
 
     private val manager = CooldownManager<Pair<UUID, String>>()
 
+    /**
+     * Puts [player] on the cooldown [cooldownId] for [durationMillis], replacing a running one.
+     */
     fun start(player: LuxPlayer, cooldownId: String, durationMillis: Long) {
         manager.setCooldown(player.uniqueId to cooldownId, durationMillis)
     }
 
+    /**
+     * True if the cooldown [cooldownId] is still running for [player].
+     */
     fun isOnCooldown(player: LuxPlayer, cooldownId: String): Boolean =
         manager.isOnCooldown(player.uniqueId to cooldownId)
 
+    /**
+     * The milliseconds left of the cooldown [cooldownId] for [player], or 0 if it is not running.
+     */
     fun getRemainingMillis(player: LuxPlayer, cooldownId: String): Long =
         manager.getRemainingTime(player.uniqueId to cooldownId)
+
+    /**
+     * Removes the expired cooldowns of all players. Running ones stay, so leaving and joining
+     * again does not reset them.
+     */
+    @Subscribe
+    internal fun onPlayerQuit(event: PlayerQuitEvent) {
+        manager.cleanUp()
+    }
 }

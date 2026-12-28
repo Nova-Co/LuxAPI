@@ -7,6 +7,7 @@ import com.novaco.luxapi.commons.gui.ClickType
 import com.novaco.luxapi.commons.gui.Gui
 import com.novaco.luxapi.commons.gui.GuiClickEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
+import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -18,44 +19,58 @@ import java.util.concurrent.ConcurrentHashMap
  * menu built and opened without going through here (e.g. a command handler's very first
  * `menu.populate(...).build().open(player)`) won't participate in back-navigation or fire
  * [ConfigGuiInterface.onOpen].
+ *
+ * The back-stack holds the last 32 menus and starts empty again when a menu is opened after the
+ * player left the previous one.
  */
 object MenuNavigator {
 
-    private val currentMenu = ConcurrentHashMap<UUID, String>()
-    private val history = ConcurrentHashMap<UUID, ArrayDeque<String>>()
+    private class Trail(var menuId: String) {
+        val history = ArrayDeque<String>()
+        var shownGui: Gui? = null
+    }
 
-    /** Opens [menuId] for [player], pushing whatever menu they were just on onto their back-stack. */
+    private const val MAX_HISTORY = 32
+    private val logger = LoggerFactory.getLogger(MenuNavigator::class.java)
+    private val trails = ConcurrentHashMap<UUID, Trail>()
+
+    /**
+     * Opens [menuId] for [player], pushing the menu they are on, if any, onto their back-stack.
+     * An id that is not in [MenuRegistry] is logged and nothing opens.
+     */
     fun open(player: LuxPlayer, menuId: String) {
-        val menu = MenuRegistry.get(menuId) ?: return
+        val menu = find(menuId) ?: return
+        val trail = trails.computeIfAbsent(player.uniqueId) { Trail(menuId) }
 
-        currentMenu[player.uniqueId]?.let { previous ->
-            if (previous != menuId) {
-                history.computeIfAbsent(player.uniqueId) { ArrayDeque() }.addLast(previous)
-            }
+        if (trail.shownGui == null) {
+            trail.history.clear()
+        } else if (trail.menuId != menuId) {
+            trail.history.addLast(trail.menuId)
+            if (trail.history.size > MAX_HISTORY) trail.history.removeFirst()
         }
-        currentMenu[player.uniqueId] = menuId
-        show(menu, player)
+        trail.menuId = menuId
+        show(menu, player, trail)
     }
 
     /** Returns to whichever menu is on top of [player]'s back-stack, if any. */
     fun back(player: LuxPlayer) {
-        val previousId = history[player.uniqueId]?.removeLastOrNull() ?: return
-        val menu = MenuRegistry.get(previousId) ?: return
-        currentMenu[player.uniqueId] = previousId
-        show(menu, player)
+        val trail = trails[player.uniqueId] ?: return
+        val previousId = trail.history.removeLastOrNull() ?: return
+        val menu = find(previousId) ?: return
+        trail.menuId = previousId
+        show(menu, player, trail)
     }
 
     /** Re-shows [player]'s current menu without touching their back-stack. */
     fun refresh(player: LuxPlayer) {
-        val menuId = currentMenu[player.uniqueId] ?: return
-        val menu = MenuRegistry.get(menuId) ?: return
-        show(menu, player)
+        val trail = trails[player.uniqueId] ?: return
+        val menu = find(trail.menuId) ?: return
+        show(menu, player, trail)
     }
 
     /** Clears navigation state for [player] — call on logout to avoid an unbounded per-player leak. */
     fun clear(player: LuxPlayer) {
-        currentMenu.remove(player.uniqueId)
-        history.remove(player.uniqueId)
+        trails.remove(player.uniqueId)
     }
 
     /**
@@ -67,12 +82,24 @@ object MenuNavigator {
         clear(event.player)
     }
 
-    private fun show(menu: ConfigGuiInterface, player: LuxPlayer) {
-        val gui: Gui = if (menu is PaginatedConfigGuiInterface) {
-            menu.populatePaginated(LuxAPI.createPaginatedMenu(), player).build()
+    private fun find(menuId: String): ConfigGuiInterface? {
+        val menu = MenuRegistry.get(menuId)
+        if (menu == null) logger.warn("Menu '{}' is not registered, so it was not opened", menuId)
+        return menu
+    }
+
+    private fun show(menu: ConfigGuiInterface, player: LuxPlayer, trail: Trail) {
+        val builder = if (menu is PaginatedConfigGuiInterface) {
+            menu.populatePaginated(LuxAPI.createPaginatedMenu(), player)
         } else {
-            menu.populate(LuxAPI.createMenu(), player).build()
+            menu.populate(LuxAPI.createMenu(), player)
         }
+
+        var opened: Gui? = null
+        builder.onClose { if (trail.shownGui === opened) trail.shownGui = null }
+        val gui = builder.build()
+        opened = gui
+        trail.shownGui = gui
 
         gui.open(player)
 

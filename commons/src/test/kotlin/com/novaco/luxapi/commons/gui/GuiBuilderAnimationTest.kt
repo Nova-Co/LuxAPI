@@ -105,10 +105,12 @@ class GuiBuilderAnimationTest {
     }
 
     @Test
-    fun `test an out-of-bounds slot registers no animation`() {
+    fun `test an out-of-bounds slot is rejected and registers no animation`() {
         val builder = TestGuiBuilder()
         builder.rows(1)
-        builder.setAnimatedItem(slot = 99, period = 20L) { GuiItem("minecraft:clock") }
+        assertThrows(IllegalArgumentException::class.java) {
+            builder.setAnimatedItem(slot = 99, period = 20L) { GuiItem("minecraft:clock") }
+        }
         builder.build()
 
         assertTrue(scheduler.capturedRepeats.isEmpty(), "An out-of-range slot should never reach the scheduler.")
@@ -181,5 +183,25 @@ class GuiBuilderAnimationTest {
 
         assertTrue(captured.task.isCancelled, "The task should cancel itself once its gui now represents a different screen.")
         assertEquals(0, builder.builtGui.refreshAllCallCount, "A stale-generation tick shouldn't bother refreshing anyone.")
+    }
+
+    @Test
+    fun `a slot outside the GUI is rejected`() {
+        val builder = TestGuiBuilder()
+        builder.rows(1)
+
+        assertThrows(IllegalArgumentException::class.java) { builder.setItem(9, GuiItem("minecraft:stone")) }
+        assertThrows(IllegalArgumentException::class.java) { builder.setItem(-1, GuiItem("minecraft:stone")) }
+    }
+
+    @Test
+    fun `an animated item keeps the paginated builder in the call chain`() {
+        val gui = TestPagedBuilder().rows(1)
+            .setAnimatedItem(0, 20L) { GuiItem("clock") }
+            .contentSlots(listOf(1))
+            .globalItems(listOf(GuiItem("a"), GuiItem("b")))
+            .build()
+
+        assertEquals(2, gui.getTotalPages())
     }
 }
