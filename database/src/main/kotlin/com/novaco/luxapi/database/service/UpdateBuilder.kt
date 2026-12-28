@@ -1,13 +1,10 @@
 package com.novaco.luxapi.database.service
 
-import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.database.DatabaseTasks
 import org.slf4j.LoggerFactory
-import java.io.IOException
 import java.sql.SQLException
 import java.sql.Statement
-import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeoutException
 
 /**
  * Fluent, immutable builder for INSERT/UPDATE/DELETE statements against a [DatabaseService].
@@ -58,51 +55,13 @@ class UpdateBuilder internal constructor(
         }
     }
 
-    fun executeAsync(): CompletableFuture<Int> {
-        val future = CompletableFuture<Int>()
+    /**
+     * Runs [execute] on a database thread. The future always completes, exceptionally if it throws.
+     */
+    fun executeAsync(): CompletableFuture<Int> = DatabaseTasks.async { execute() }
 
-        LuxAPI.getScheduler().runAsync {
-            try {
-                future.complete(execute())
-            } catch (e: SQLException) {
-                future.completeExceptionally(e)
-            } catch (e: IOException) {
-                future.completeExceptionally(e)
-            } catch (e: TimeoutException) {
-                future.completeExceptionally(e)
-            } catch (e: CancellationException) {
-                future.completeExceptionally(e)
-            } catch (e: IllegalStateException) {
-                future.completeExceptionally(e)
-            } catch (e: IllegalArgumentException) {
-                future.completeExceptionally(e)
-            }
-        }
-
-        return future
-    }
-
-    fun executeInsertAsync(): CompletableFuture<Long?> {
-        val future = CompletableFuture<Long?>()
-
-        LuxAPI.getScheduler().runAsync {
-            try {
-                future.complete(executeInsert())
-            } catch (e: SQLException) {
-                future.completeExceptionally(e)
-            } catch (e: IOException) {
-                future.completeExceptionally(e)
-            } catch (e: TimeoutException) {
-                future.completeExceptionally(e)
-            } catch (e: CancellationException) {
-                future.completeExceptionally(e)
-            } catch (e: IllegalStateException) {
-                future.completeExceptionally(e)
-            } catch (e: IllegalArgumentException) {
-                future.completeExceptionally(e)
-            }
-        }
-
-        return future
-    }
+    /**
+     * Runs [executeInsert] on a database thread. The future always completes, exceptionally if it throws.
+     */
+    fun executeInsertAsync(): CompletableFuture<Long?> = DatabaseTasks.async { executeInsert() }
 }

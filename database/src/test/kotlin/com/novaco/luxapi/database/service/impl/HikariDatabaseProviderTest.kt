@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.sql.SQLException
+import java.util.concurrent.TimeUnit
 
 class HikariDatabaseProviderTest {
 
@@ -67,5 +68,19 @@ class HikariDatabaseProviderTest {
         }
 
         provider.close()
+    }
+
+    @Test
+    fun `test executeAsync reports any exception from the query`(@TempDir tempDir: File) {
+        val failure = NullPointerException("simulated failure")
+        val provider = HikariDatabaseProvider(DatabaseConfig().apply { databaseName = "async_failure_test" }, tempDir)
+
+        try {
+            val future = provider.executeAsync { throw failure }
+
+            assertSame(failure, future.handle { _, error -> error }.get(5, TimeUnit.SECONDS))
+        } finally {
+            provider.close()
+        }
     }
 }

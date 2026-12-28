@@ -1,6 +1,6 @@
 package com.novaco.luxapi.database.service.impl
 
-import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.database.DatabaseTasks
 import com.novaco.luxapi.database.config.DatabaseConfig
 import com.novaco.luxapi.database.dialect.DatabaseDialect
 import com.novaco.luxapi.database.dialect.DatabaseDialects
@@ -70,27 +70,19 @@ class HikariDatabaseProvider(
     }
 
     /**
-     * Executes a database query asynchronously using LuxAPI's cross-platform async scheduler.
+     * Runs [query] on a database thread and closes the connection afterwards.
      *
      * @param query The SQL operation to execute.
-     * @return A CompletableFuture representing the async execution.
+     * @return A future that always completes, exceptionally if [query] throws.
      */
-    override fun executeAsync(query: (Connection) -> Unit): CompletableFuture<Void> {
-        val future = CompletableFuture<Void>()
-
-        LuxAPI.getScheduler().runAsync {
-            try {
-                getConnection().use { connection ->
-                    query(connection)
-                }
-                future.complete(null)
-            } catch (e: java.sql.SQLException) {
-                logger.error("An error occurred during an asynchronous database operation", e)
-                future.completeExceptionally(e)
-            }
+    override fun executeAsync(query: (Connection) -> Unit): CompletableFuture<Void> = DatabaseTasks.async {
+        try {
+            getConnection().use(query)
+        } catch (e: Throwable) {
+            logger.error("An error occurred during an asynchronous database operation", e)
+            throw e
         }
-
-        return future
+        null
     }
 
     /**

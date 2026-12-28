@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class LuxDatabaseTest {
 
@@ -46,5 +48,23 @@ class LuxDatabaseTest {
         assertTrue(migrationRan, "LuxDatabase.init() must run pending migrations when a DatabaseService is registered.")
 
         service.close()
+    }
+
+    @Test
+    fun `test shutdown waits for async work that has started`(@TempDir tempDir: File) {
+        LuxDatabase.init(DatabaseConfig().apply { databaseName = "async_shutdown_test" }, tempDir)
+        val service = ServiceManager.get(DatabaseService::class.java)!!
+        val started = CountDownLatch(1)
+
+        val future = service.executeAsync { connection ->
+            started.countDown()
+            Thread.sleep(300)
+            connection.createStatement().use { it.execute("CREATE TABLE t (id INTEGER)") }
+        }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        LuxDatabase.shutdown()
+
+        assertTrue(future.isDone, "shutdown() must not close the database while async work is running.")
+        assertDoesNotThrow { future.join() }
     }
 }

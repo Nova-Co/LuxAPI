@@ -20,6 +20,7 @@ internal object DatabaseTasks {
 
     private val logger = LoggerFactory.getLogger(DatabaseTasks::class.java)
     private val workers = AsyncUtils.newExecutor("LuxAPI-Database", WORKERS)
+    private val queries = AsyncUtils.newExecutor("LuxAPI-Query", WORKERS)
     private val lastByKey = ConcurrentHashMap<String, CompletableFuture<*>>()
     private val pending: MutableSet<CompletableFuture<*>> = ConcurrentHashMap.newKeySet()
     private val mainTasks = LinkedBlockingQueue<Runnable>()
@@ -53,6 +54,23 @@ internal object DatabaseTasks {
         }
         result.whenComplete { _, _ -> lastByKey.remove(key, result) }
         return track(result)
+    }
+
+    /**
+     * Runs a consumer's [work] on its own threads, so slow queries do not delay attributes. The
+     * future always completes, and callbacks get the exception [work] threw without a wrapper.
+     * [finish] waits for it.
+     */
+    fun <T> async(work: () -> T?): CompletableFuture<T> {
+        val future = CompletableFuture<T>()
+        queries.execute {
+            try {
+                future.complete(work())
+            } catch (e: Throwable) {
+                future.completeExceptionally(e)
+            }
+        }
+        return track(future)
     }
 
     /**

@@ -20,9 +20,10 @@ interface DatabaseService {
     fun getConnection(): Connection
 
     /**
-     * Executes a database query asynchronously to prevent server thread blocking.
-     * * @param query The SQL query or operation to execute.
-     * @return A CompletableFuture representing the async execution.
+     * Runs [query] on a database thread, so the server thread is not blocked.
+     *
+     * @param query The SQL query or operation to execute.
+     * @return A future that always completes, exceptionally if [query] throws.
      */
     fun executeAsync(query: (Connection) -> Unit): CompletableFuture<Void>
 
