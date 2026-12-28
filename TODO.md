@@ -285,6 +285,7 @@
 - [ ] **`config/gui/MenuNavigator.kt:28-46`:** an unknown menu ID does nothing, the history grows without limit, and `back` can open a menu that was closed long ago.
 - [ ] **`leaderboard/LeaderboardManager.kt:16`:** `getOrCreate` ignores `ascending` when the board exists.
 - [ ] **`data/CooldownManager.kt`, `config/gui/MenuItemCooldowns.kt`:** expired entries stay until the same key is checked again. Add the clean-up `TimeGateManager` has.
+- [x] ~~**`config/LuxConfig.kt`: `reload()` read the wrong file for nested paths and `loadAll` instances (H-11)**~~ **Fixed 2026-12-28:** it passed the parent folder to `ConfigService.load`, which added the `@Config` path again. It now loads the exact file of the instance.
 - [ ] **`config/LuxConfig.kt:26-51`:** `save` and `reload` do nothing without a file, and `init` is public. Throw, and hide `init`.
 - [ ] **`command/annotation/Command.kt:11`:** `@Command` is allowed on functions but only read from classes. Remove the target.
 
