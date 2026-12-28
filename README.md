@@ -412,7 +412,7 @@ PokeballManager.onCatchRate { event -> event.catchRate *= 1.5F }
 
 #### Bosses
 
-A boss bar makes a wild Pokemon a boss. Without one, add the tag `lux_is_boss` yourself; its phases then only run when it is knocked out.
+A boss bar makes a wild Pokemon a boss, and players within 50 blocks see it. Without one, add the tag `lux_is_boss` yourself; its phases then only run when it is knocked out.
 
 ```kotlin
 BossHooks.onBossDefeated { event ->

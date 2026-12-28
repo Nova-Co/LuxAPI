@@ -38,6 +38,8 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - LuxAPI replaced all server chat, delivered messages that a mute plugin had blocked, and let players run placeholders through chat.
 - LuxAPI announced shiny catches and told battle winners they earned points that do not exist. It no longer sends either message.
 - Spawning an NPC turned battles on or off for every NPC of the same class.
+- Boss bars were never shown, and one failing listener could cancel the rewards and leave a defeated boss in the world.
+- `WildPokemonBuilder.setPermission` and `setDisableExp` had no effect, and `spawn` reported success when the world refused it.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 
