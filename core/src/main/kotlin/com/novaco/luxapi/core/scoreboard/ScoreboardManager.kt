@@ -72,35 +72,21 @@ class LuxScoreboard(val id: String, private var title: Component) {
     }
 
     /**
-     * Sets or updates a specific line on the scoreboard.
+     * Sets or updates a specific line on the scoreboard. Several lines can have the same text.
+     *
+     * @param index The line's score. The highest index is at the top.
      */
     fun setLine(index: Int, text: String, playersProvider: (UUID) -> ServerPlayer?) {
-        val oldText = lines[index]
-
-        if (oldText != null && oldText != text) {
-            broadcastPacket(ClientboundResetScorePacket(oldText, objective.name), playersProvider)
-        }
-
         lines[index] = text
-
-        broadcastPacket(
-            ClientboundSetScorePacket(
-                text,
-                objective.name,
-                index,
-                Optional.empty(),
-                Optional.empty()
-            ),
-            playersProvider
-        )
+        broadcastPacket(linePacket(index, text), playersProvider)
     }
 
     /**
      * Removes a specific line from the scoreboard.
      */
     fun removeLine(index: Int, playersProvider: (UUID) -> ServerPlayer?) {
-        val text = lines.remove(index) ?: return
-        broadcastPacket(ClientboundResetScorePacket(text, objective.name), playersProvider)
+        lines.remove(index) ?: return
+        broadcastPacket(ClientboundResetScorePacket(lineOwner(index), objective.name), playersProvider)
     }
 
     /**
@@ -114,15 +100,7 @@ class LuxScoreboard(val id: String, private var title: Component) {
         player.connection.send(ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective))
 
         lines.forEach { (index, text) ->
-            player.connection.send(
-                ClientboundSetScorePacket(
-                    text,
-                    objective.name,
-                    index,
-                    Optional.empty(),
-                    Optional.empty()
-                )
-            )
+            player.connection.send(linePacket(index, text))
         }
     }
 
@@ -144,6 +122,16 @@ class LuxScoreboard(val id: String, private var title: Component) {
         viewers.clear()
         lines.clear()
     }
+
+    private fun lineOwner(index: Int) = "luxapi_line_$index"
+
+    private fun linePacket(index: Int, text: String) = ClientboundSetScorePacket(
+        lineOwner(index),
+        objective.name,
+        index,
+        Optional.of(Component.literal(text)),
+        Optional.empty()
+    )
 
     /**
      * Utility to send a packet to all active viewers safely.
