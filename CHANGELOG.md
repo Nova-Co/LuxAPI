@@ -33,6 +33,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Battles could freeze on the first turn or trap players after a crashed turn.
 - `PersistentAttribute` could lose player data.
 - A failed migration could be saved half done, and async database futures could stay incomplete forever.
+- `InventoryUtils.consumeItem` duplicated items when given a negative amount, and the trade system accepted invalid prices.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 

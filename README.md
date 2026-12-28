@@ -454,7 +454,7 @@ GlobalTradeManager.purchaseListing(buyer, listing.listingId)
     .ifFailed { reason -> buyer.sendMessage(reason) }
 ```
 
-If the seller cannot be paid, the buyer is refunded and the listing stays for sale.
+`listPokemon` returns `false` when the price is not a finite number above zero. If the seller cannot be paid, the buyer is refunded and the listing stays for sale.
 
 #### Control hooks
 
