@@ -14,6 +14,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Players can no longer catch a boss they are fighting.
 - `WorldBossBattleAPI.joinOngoingBattle` is deprecated and always rejects the player, because Cobblemon cannot add anyone to a running battle.
 - Commands reject extra arguments, and `&` color codes are translated in every text.
+- Chat stays with the server unless a `PlayerChatEvent` listener changes or cancels the message.
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
 
 ### Added
@@ -34,6 +35,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - `PersistentAttribute` could lose player data.
 - A failed migration could be saved half done, and async database futures could stay incomplete forever.
 - `InventoryUtils.consumeItem` duplicated items when given a negative amount, and the trade system accepted invalid prices.
+- LuxAPI replaced all server chat, delivered messages that a mute plugin had blocked, and let players run placeholders through chat.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 
