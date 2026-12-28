@@ -14,13 +14,6 @@ class TimeGateManager<T> {
     private val gates = ConcurrentHashMap<String, ExpiringMap<T>>()
 
     /**
-     * Retrieves or creates the [ExpiringMap] for a specific cooldown category.
-     */
-    private fun getCategoryMap(category: String): ExpiringMap<T> {
-        return gates.getOrPut(category) { ExpiringMap() }
-    }
-
-    /**
      * Sets a cooldown for the specified key within a category.
      *
      * @param category The identifier for the type of cooldown (e.g., "kit_starter").
@@ -28,7 +21,7 @@ class TimeGateManager<T> {
      * @param durationMillis The duration of the cooldown in milliseconds.
      */
     fun setCooldown(category: String, key: T, durationMillis: Long) {
-        getCategoryMap(category).set(key, durationMillis)
+        gates.getOrPut(category) { ExpiringMap() }.set(key, durationMillis)
     }
 
     /**
@@ -39,7 +32,7 @@ class TimeGateManager<T> {
      * @param key The identifier to check.
      * @return True if the cooldown is still active, false otherwise.
      */
-    fun isOnCooldown(category: String, key: T): Boolean = getCategoryMap(category).isActive(key)
+    fun isOnCooldown(category: String, key: T): Boolean = gates[category]?.isActive(key) ?: false
 
     /**
      * Calculates the remaining cooldown time for the specified key.
@@ -48,7 +41,7 @@ class TimeGateManager<T> {
      * @param key The identifier to check.
      * @return The remaining time in milliseconds, or 0 if the cooldown has expired.
      */
-    fun getRemainingTime(category: String, key: T): Long = getCategoryMap(category).remaining(key)
+    fun getRemainingTime(category: String, key: T): Long = gates[category]?.remaining(key) ?: 0L
 
     /**
      * Clears the cooldown for a specific key manually.
