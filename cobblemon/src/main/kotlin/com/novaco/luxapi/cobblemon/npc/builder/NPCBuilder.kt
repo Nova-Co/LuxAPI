@@ -5,6 +5,7 @@ import com.cobblemon.mod.common.api.npc.NPCClass
 import com.cobblemon.mod.common.api.npc.NPCClasses
 import com.cobblemon.mod.common.api.npc.NPCPartyProvider
 import com.cobblemon.mod.common.api.npc.NPCPresets
+import com.cobblemon.mod.common.api.npc.configuration.NPCBattleConfiguration
 import com.cobblemon.mod.common.api.npc.configuration.NPCInteractConfiguration
 import com.cobblemon.mod.common.api.npc.configuration.interaction.DialogueNPCInteractionConfiguration
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
@@ -17,6 +18,7 @@ import com.novaco.luxapi.cobblemon.npc.manager.InteractionRegistry
 import com.novaco.luxapi.cobblemon.npc.manager.NPCManager
 import com.novaco.luxapi.cobblemon.npc.party.PartyBuilder
 import com.novaco.luxapi.cobblemon.npc.tracker.NPCTracker
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -151,9 +153,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
             ?: NPCClasses.getByName("standard")
             ?: NPCClasses.dummy()
 
-        val npcClassInst = cloneNPCClass(baseClass)
-        npcPresetId?.let { NPCPresets.getPreset(ResourceLocation.parse(it))?.applyTo(npcClassInst) }
-        npcEntity.npc = npcClassInst
+        applyClass(npcEntity, baseClass)
 
         npcEntity.customName = npcName
         npcEntity.isCustomNameVisible = !hideNameTag
@@ -188,13 +188,6 @@ class NPCBuilder(private val spawner: LuxPlayer) {
             npcEntity.party = simpleProvider.provide(npcEntity, npcEntity.level)
         }
 
-        if (canChallenge) {
-            npcEntity.getBattleConfiguration().canChallenge = true
-            if (battleTheme != null) npcEntity.npc.battleTheme = battleTheme
-        } else {
-            npcEntity.getBattleConfiguration().canChallenge = false
-        }
-
         // Apply updated interaction states safely
         if (interactionConfiguration != null) npcEntity.interaction = interactionConfiguration
         if (registeredInteractionId != null) npcEntity.addTag("lux_interact:$registeredInteractionId")
@@ -224,7 +217,30 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         return if (success) npcEntity else null
     }
 
-    /** Creates a deep clone of an NPCClass to prevent modifying the original registry. */
+    /**
+     * Gives the NPC its own copy of [baseClass] with the preset and battle settings of this builder.
+     * Neither [baseClass] nor other NPCs of that class are changed.
+     */
+    internal fun applyClass(npcEntity: NPCEntity, baseClass: NPCClass) {
+        val npcClassInst = cloneNPCClass(baseClass)
+        npcPresetId?.let { NPCPresets.getPreset(ResourceLocation.parse(it))?.applyTo(npcClassInst) }
+        npcEntity.npc = npcClassInst
+
+        npcEntity.battle = copyOf(baseClass.battleConfiguration).also { it.canChallenge = canChallenge }
+        if (canChallenge && battleTheme != null) npcClassInst.battleTheme = battleTheme
+    }
+
+    /** Returns a separate configuration with the same values as [original]. */
+    private fun copyOf(original: NPCBattleConfiguration): NPCBattleConfiguration {
+        val values = CompoundTag()
+        original.saveToNBT(values)
+        return NPCBattleConfiguration().also { it.loadFromNBT(values) }
+    }
+
+    /**
+     * Copies an [NPCClass] so that changes to the copy do not reach the registered class.
+     * The interaction and party provider are the same objects as in [original]: replace them, do not modify them.
+     */
     private fun cloneNPCClass(original: NPCClass): NPCClass {
         val clone = NPCClass()
         clone.id = original.id
@@ -233,7 +249,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         clone.aspects = original.aspects.toMutableSet()
         clone.hitbox = original.hitbox
         clone.modelScale = original.modelScale
-        clone.battleConfiguration = original.battleConfiguration
+        clone.battleConfiguration = copyOf(original.battleConfiguration)
         clone.interaction = original.interaction
         clone.canDespawn = original.canDespawn
         clone.variations = original.variations.toMutableMap()
