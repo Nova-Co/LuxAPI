@@ -17,6 +17,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Chat stays with the server unless a `PlayerChatEvent` listener changes or cancels the message.
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
+- Boss reward ranks use the damage dealt instead of aggro, and `BossHooks.onBossSpawned` only fires for bosses.
 
 ### Added
 

@@ -250,19 +250,19 @@
 ### 27.1 Wrong behaviour
 **cobblemon**
 - [x] ~~**`battle/BattleRuleManager.kt`: species bans and level caps never applied**~~ **Fixed 2026-12-28:** `BATTLE_STARTED_PRE` fires before Cobblemon fills `activePokemon`, so `getPokemonOnSide` was empty. The rules now read `event.battle.actors` and their `pokemonList`, which covers the whole team, and the tests use a real `PokemonBattle` instead of a mocked one.
-- [ ] **`pokemon/WildPokemonBuilder.kt:120-128`:** `setFlawless` and `randomizeIVs` loop over `Stats.values()`, which includes accuracy and evasion. Cobblemon stores them, but its save format accepts permanent stats only. Use `Stats.PERMANENT`. Confirm whether saving such a Pokemon fails today.
-- [ ] **`pokemon/WildPokemonBuilder.kt:342`:** fires `BossSpawnEvent` for every Pokemon it spawns, also ones that are not bosses.
-- [ ] **`boss/aggro/BossAggroManager.kt`:** `addAggro` loses parallel updates (`:26-28`, use `merge`). `getTopTarget` returns null when the top player is offline instead of trying the next one (`:57`). `getTopDamagers` returns threat, so `reduceAggro` also lowers a player's reward rank: track damage and threat separately.
-- [ ] **`ai/tasks/PatrolTaskWrapper.kt:55-66`:** targets any living entity without checking `targetCondition`, and posts `TargetAcquired` on every run instead of once per new target.
-- [ ] **`battle/BattleInterceptor.kt:46-99`:** triggers are kept in a plain list, so an action that adds a trigger breaks the loop.
-- [ ] **`boss/phase/BossPhaseManager.kt:72-73`:** a phase that throws also skips its `BossPhaseChangeEvent`.
-- [ ] **`boss/reward/BossRewardManager.kt:68,95`:** one failing interceptor stops the reward. Use `runIsolated`, as the other hooks do.
-- [ ] **`storage/PCStorageManager.kt:238`:** giving only one of `toBox` and `toSlot` is ignored and the first free slot is used. Reject it.
-- [ ] **`starter/StarterChosenInterceptEvent.kt:19,31`:** `pokemon` keeps the old value after `replacePokemon`, so a second listener sees the wrong one. Read it from the source event.
-- [ ] **`dialogue/ChoicePageBuilder.kt:62,96`:** options added before `appendInputField` are dropped silently, while the other order throws. Two options with the same text get the same value.
-- [ ] **`spawning/SwarmManager.kt:125`:** an unknown species spawns nothing until the swarm expires, without a message. Check it in `startSwarm`.
-- [ ] **Registration guards:** `listener/CobblemonEventHandler.register`, `evolution/EvolutionHookManager.initialize`, `boss/reward/BossRewardManager.register` and `manager/NPCInteractionManager.register` subscribe again on every call. Use the `AtomicBoolean` guard from `WildPokemonRules`.
-- [ ] **`progression/CatchStreakManager.kt`:** a plain map that keeps players forever, and nothing calls `registerCatch`. Document that the consumer must call it, and clear a player on quit or offer an expiry.
+- [x] ~~**`pokemon/WildPokemonBuilder.kt:120-128`: flawless and random IVs included accuracy and evasion**~~ **Fixed 2026-12-28:** both use `Stats.PERMANENT`. Confirmed in a test: Cobblemon's IV format refuses to save the old values.
+- [x] ~~**`pokemon/WildPokemonBuilder.kt:342`: `BossSpawnEvent` fired for every Pokemon**~~ **Fixed 2026-12-28:** only for one with a boss bar or the tag `lux_is_boss` or `lux_is_world_boss`, the rule the rest of the boss code uses.
+- [x] ~~**`boss/aggro/BossAggroManager.kt`: lost parallel updates, no target when the top player was offline, threat used as reward rank**~~ **Fixed 2026-12-28:** updates are atomic, the next online player is the target, and `addDamage` tracks damage apart from aggro.
+- [x] ~~**`ai/tasks/PatrolTaskWrapper.kt:55-66`: `targetCondition` not checked, `TargetAcquired` on every run**~~ **Fixed 2026-12-28:** the condition decides who is targeted, and the event fires once per new target.
+- [x] ~~**`battle/BattleInterceptor.kt:46-99`: an action that added a trigger broke the loop**~~ **Fixed 2026-12-28:** triggers are kept in a `CopyOnWriteArrayList`.
+- [x] ~~**`boss/phase/BossPhaseManager.kt:72-73`: a phase that threw skipped its event**~~ **Fixed 2026-12-28:** the event always fires, and checked exceptions are caught too.
+- [x] ~~**`boss/reward/BossRewardManager.kt:68,95`: one failing interceptor stopped the reward**~~ **Fixed 2026-12-28:** interceptors run through `runIsolated`.
+- [x] ~~**`storage/PCStorageManager.kt:238`: only one of `toBox` and `toSlot` was ignored**~~ **Fixed 2026-12-28:** it throws.
+- [x] ~~**`starter/StarterChosenInterceptEvent.kt:19,31`: `pokemon` kept the old value after `replacePokemon`**~~ **Fixed 2026-12-28:** it is read from the source event. Only the listener that replaced it was affected, because every listener gets its own event object.
+- [x] ~~**`dialogue/ChoicePageBuilder.kt:62,96`: options dropped by an input field, equal texts shared a value**~~ **Fixed 2026-12-28:** both orders throw, and every option gets its own value.
+- [x] ~~**`spawning/SwarmManager.kt:125`: an unknown species spawned nothing without a message**~~ **Fixed 2026-12-28:** `startSwarm` throws. Before Cobblemon has loaded its species it cannot check, so the swarm is logged and ended at its first spawn.
+- [x] ~~**Registration guards: four `register`/`initialize` methods subscribed again on every call**~~ **Fixed 2026-12-28:** `CobblemonEventHandler`, `EvolutionHookManager`, `BossRewardManager` and `NPCInteractionManager` use an `AtomicBoolean`.
+- [x] ~~**`progression/CatchStreakManager.kt`: plain map that kept players forever**~~ **Fixed 2026-12-28:** it is concurrent, `removeInactive` drops idle streaks, and the KDoc says the consumer must call `registerCatch`. LuxAPI does not clear on quit, because that would end a streak on every reconnect.
 
 **core**
 - [ ] **`scoreboard/ScoreboardManager.kt:77-95`:** the line text is also the score owner, so two equal lines replace each other. Use a fixed owner per line and send the text as the display.
