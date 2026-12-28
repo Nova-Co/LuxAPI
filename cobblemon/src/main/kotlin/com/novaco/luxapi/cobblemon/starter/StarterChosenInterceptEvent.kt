@@ -11,14 +11,27 @@ import net.minecraft.server.level.ServerPlayer
  *
  * @property player The player who chose the starter.
  * @property properties The [PokemonProperties] string the choice was resolved from.
- * @property pokemon The [Pokemon] about to be given to [player].
  */
-data class StarterChosenInterceptEvent(
+class StarterChosenInterceptEvent internal constructor(
     val player: ServerPlayer,
     val properties: PokemonProperties,
-    val pokemon: Pokemon,
     private val source: StarterChosenEvent
 ) {
+    /**
+     * The [Pokemon] about to be given to [player]. After [replacePokemon] it is the replacement.
+     */
+    val pokemon: Pokemon
+        get() = source.pokemon
+
+    /** Returns [player], for destructuring. */
+    operator fun component1(): ServerPlayer = player
+
+    /** Returns [properties], for destructuring. */
+    operator fun component2(): PokemonProperties = properties
+
+    /** Returns [pokemon], for destructuring. */
+    operator fun component3(): Pokemon = pokemon
+
     /** Prevents this starter from being given to [player] at all. */
     fun cancel() {
         source.cancel()

@@ -26,7 +26,6 @@ object StarterInterceptor {
                 StarterChosenInterceptEvent(
                     player = event.player,
                     properties = event.properties,
-                    pokemon = event.pokemon,
                     source = event
                 )
             )

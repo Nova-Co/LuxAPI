@@ -1,13 +1,15 @@
 package com.novaco.luxapi.cobblemon.spawning
 
+import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
-import com.cobblemon.mod.common.util.asIdentifierDefaultingNamespace
+import com.cobblemon.mod.common.pokemon.Species
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxTask
 import com.novaco.luxapi.core.server.LuxServerManager
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import net.minecraft.core.BlockPos
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.level.levelgen.Heightmap
@@ -29,11 +31,17 @@ object SwarmManager {
 
     /**
      * Starts a new swarm event and begins the spawning process.
+     * Cobblemon loads its species when the server starts. A swarm started earlier cannot be checked
+     * yet, so an unknown species is logged and ends the swarm at its first spawn.
      *
      * @param event The [SwarmEvent] configuration object.
      * @return The unique ID of the created swarm, which can be used to stop it later.
+     * @throws IllegalArgumentException If the species does not exist.
      */
     fun startSwarm(event: SwarmEvent): UUID {
+        require(PokemonSpecies.count() == 0 || findSpecies(event.speciesName) != null) {
+            "Unknown species '${event.speciesName}'"
+        }
         activeSwarms[event.id] = event
         ensureTaskRunning()
         return event.id
@@ -47,6 +55,15 @@ object SwarmManager {
      */
     fun stopSwarm(id: UUID) {
         activeSwarms.remove(id)
+    }
+
+    /**
+     * Finds a species by name, with or without a namespace. Returns null if it does not exist.
+     */
+    private fun findSpecies(name: String): Species? {
+        val id = name.lowercase()
+        val location = ResourceLocation.tryParse(if (':' in id) id else "${Cobblemon.MODID}:$id") ?: return null
+        return PokemonSpecies.getByIdentifier(location)
     }
 
     /**
@@ -122,8 +139,12 @@ object SwarmManager {
         if (level.getBlockState(spawnPos.below()).isAir) return
 
         // Create the Pokémon instance.
-        val species = PokemonSpecies.getByIdentifier(swarm.speciesName.lowercase().asIdentifierDefaultingNamespace())
-            ?: return
+        val species = findSpecies(swarm.speciesName)
+        if (species == null) {
+            logger.error("Swarm {} ended: unknown species '{}'", swarm.id, swarm.speciesName)
+            activeSwarms.remove(swarm.id)
+            return
+        }
         val pokemon = species.create(Random.nextInt(swarm.minLevel, swarm.maxLevel + 1))
 
         // Create and position the entity in the world.

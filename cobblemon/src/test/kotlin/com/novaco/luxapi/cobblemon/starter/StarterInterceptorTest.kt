@@ -75,4 +75,18 @@ class StarterInterceptorTest {
 
         assertTrue(event.isCanceled)
     }
+
+    @Test
+    fun `pokemon shows the replacement after replacePokemon`() {
+        val replacement = mock<Pokemon>()
+        var seen: Pokemon? = null
+
+        subscription = StarterInterceptor.onStarterChosen {
+            it.replacePokemon(replacement)
+            seen = it.pokemon
+        }
+        CobblemonEvents.STARTER_CHOSEN.post(StarterChosenEvent(mock(), PokemonProperties(), mock()))
+
+        assertEquals(replacement, seen)
+    }
 }

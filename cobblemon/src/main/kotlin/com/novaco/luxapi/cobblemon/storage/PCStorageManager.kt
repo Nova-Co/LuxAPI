@@ -197,12 +197,13 @@ object PCStorageManager {
      * if that slot is already occupied — this deliberately does not fall back to the
      * first available slot the way Cobblemon's own PC screen does, since a caller who
      * specified coordinates should get either exactly that result or a clear failure.
-     * If omitted, deposits into the first available PC slot.
+     * If both are omitted, deposits into the first available PC slot.
      *
      * Respects the server's `preventCompletePartyDeposit` config option: if enabled,
      * this fails when [partySlot] holds the player's last remaining party Pokémon.
      *
      * @return True if the deposit succeeded.
+     * @throws IllegalArgumentException If only one of [toBox] and [toSlot] is given.
      */
     fun depositToPC(player: LuxPlayer, partySlot: Int, toBox: Int? = null, toSlot: Int? = null): Boolean {
         return depositToPCCore(player.getParty(), getPC(player), partySlot, toBox, toSlot)
@@ -228,6 +229,8 @@ object PCStorageManager {
  * [PCStorageManager.depositToPC] for the public, [LuxPlayer]-facing entry point.
  */
 internal fun depositToPCCore(party: PlayerPartyStore, pc: PCStore, partySlot: Int, toBox: Int?, toSlot: Int?): Boolean {
+    require((toBox == null) == (toSlot == null)) { "Give both toBox and toSlot, or neither" }
+
     val pokemon = party.get(partySlot) ?: return false
 
     if (Cobblemon.config.preventCompletePartyDeposit && party.occupied() == 1) {

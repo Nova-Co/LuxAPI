@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.storage
 
+import org.junit.jupiter.api.assertThrows
 import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.storage.party.PartyPosition
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore
@@ -199,5 +200,20 @@ class PCStorageManagerTest {
 
         assertFalse(result)
         verify(pc, never()).remove(source)
+    }
+
+    @Test
+    fun `deposit with only a box or only a slot is rejected and moves nothing`() {
+        val party = mock<PlayerPartyStore>()
+        val pc = mock<PCStore>()
+        val pokemon = mock<Pokemon>()
+        whenever(party.get(0)).thenReturn(pokemon)
+        whenever(party.occupied()).thenReturn(2)
+        whenever(pc.getFirstAvailablePosition()).thenReturn(PCPosition(0, 0))
+
+        assertThrows<IllegalArgumentException> { depositToPCCore(party, pc, 0, 2, null) }
+        assertThrows<IllegalArgumentException> { depositToPCCore(party, pc, 0, null, 5) }
+
+        verify(party, never()).remove(pokemon)
     }
 }

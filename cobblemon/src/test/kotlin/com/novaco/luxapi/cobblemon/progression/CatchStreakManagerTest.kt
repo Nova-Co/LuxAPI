@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.progression
 
+import kotlin.concurrent.thread
 import com.novaco.luxapi.commons.player.LuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -67,5 +68,33 @@ class CatchStreakManagerTest {
 
         assertEquals(0, CatchStreakManager.getCurrentStreakCount(mockPlayer))
         assertNull(CatchStreakManager.getCurrentStreakSpecies(mockPlayer))
+    }
+
+    @Test
+    fun `parallel catches of several players are all counted`() {
+        val players = List(8) {
+            val id = UUID.randomUUID()
+            mock<LuxPlayer>(stubOnly = true).also { player -> whenever(player.uniqueId).thenReturn(id) }
+        }
+
+        List(8) { thread { repeat(2000) { players.forEach { CatchStreakManager.registerCatch(it, "eevee") } } } }.forEach { it.join() }
+
+        assertEquals(List(8) { 16000 }, players.map { CatchStreakManager.getCurrentStreakCount(it) })
+    }
+
+    @Test
+    fun `removeInactive drops only streaks idle for that long`() {
+        CatchStreakManager.registerCatch(mockPlayer, "Eevee")
+
+        CatchStreakManager.removeInactive(60_000)
+        assertEquals(1, CatchStreakManager.getCurrentStreakCount(mockPlayer))
+
+        CatchStreakManager.removeInactive(0)
+        assertEquals(0, CatchStreakManager.getCurrentStreakCount(mockPlayer))
+    }
+
+    @Test
+    fun `removeInactive rejects a negative time`() {
+        assertThrows(IllegalArgumentException::class.java) { CatchStreakManager.removeInactive(-1) }
     }
 }

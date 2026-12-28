@@ -1,5 +1,10 @@
 package com.novaco.luxapi.cobblemon.spawning
 
+import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
+import com.cobblemon.mod.common.pokemon.Species
+import net.minecraft.resources.ResourceLocation
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.never
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
 import com.novaco.luxapi.commons.scheduler.LuxTask
@@ -34,6 +39,7 @@ class SwarmManagerTest {
 
     @AfterEach
     fun cleanUp() {
+        PokemonSpecies.reload(emptyMap())
         LuxServerManager.clear()
         LuxAPI.schedulerProvider = {
             throw IllegalStateException("LuxAPI Scheduler Provider has not been initialized!")
@@ -126,5 +132,56 @@ class SwarmManagerTest {
 
         SwarmManager.stopSwarm(id)
         tick.firstValue.run()
+    }
+
+    private fun loadSpecies(vararg ids: String) {
+        PokemonSpecies.reload(ids.associate { id ->
+            val location = ResourceLocation.parse(id)
+            val species = mock<Species>()
+            whenever(species.resourceIdentifier).thenReturn(location)
+            location to species
+        })
+    }
+
+    private fun installScheduler(): Pair<LuxScheduler, LuxTask> {
+        val scheduler = mock<LuxScheduler>()
+        val task = mock<LuxTask>()
+        whenever(scheduler.runRepeating(any(), any(), any())).thenReturn(task)
+        LuxAPI.schedulerProvider = { scheduler }
+        return scheduler to task
+    }
+
+    @Test
+    fun `starting a swarm of an unknown species is rejected`() {
+        val (scheduler, _) = installScheduler()
+        loadSpecies("cobblemon:pikachu")
+
+        assertThrows<IllegalArgumentException> { SwarmManager.startSwarm(swarm(species = "pikachoo")) }
+        assertThrows<IllegalArgumentException> { SwarmManager.startSwarm(swarm(species = "Mr. Mime")) }
+
+        verify(scheduler, never()).runRepeating(any(), any(), any())
+    }
+
+    @Test
+    fun `a known species is accepted in any case and namespace`() {
+        installScheduler()
+        loadSpecies("cobblemon:pikachu", "someaddon:foo")
+
+        listOf("Pikachu", "someaddon:foo").forEach { SwarmManager.stopSwarm(SwarmManager.startSwarm(swarm(species = it))) }
+    }
+
+    @Test
+    fun `a swarm started before the species loaded ends when its species is unknown`() {
+        val (scheduler, task) = installScheduler()
+        val (server, _) = serverWithGround(Blocks.STONE.defaultBlockState())
+        LuxServerManager.init(server)
+        SwarmManager.startSwarm(swarm(species = "pikachoo"))
+        val tick = argumentCaptor<Runnable>()
+        verify(scheduler).runRepeating(any(), any(), tick.capture())
+
+        loadSpecies("cobblemon:pikachu")
+        tick.firstValue.run()
+
+        verify(task).cancel()
     }
 }

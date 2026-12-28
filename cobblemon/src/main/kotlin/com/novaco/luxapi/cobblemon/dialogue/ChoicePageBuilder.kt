@@ -41,6 +41,7 @@ class ChoicePageBuilder(
 
     /**
      * Adds a clickable choice (an option button) to the dialogue page with full predicate support.
+     * Options may share the same text. A page with an input field cannot have options.
      *
      * @param text The text to be displayed on the button.
      * @param targetPageId The ID of the dialogue page to navigate to when this option is clicked. If null, closes dialogue.
@@ -59,7 +60,10 @@ class ChoicePageBuilder(
     ): ChoicePageBuilder {
         if (isInputMode) throw IllegalStateException("Cannot bind standard choices on a page configured for Text Field input!")
 
-        val optionValue = text.lowercase().replace(" ", "_")
+        val baseValue = text.lowercase().replace(" ", "_")
+        val optionValue = generateSequence(1) { it + 1 }
+            .map { if (it == 1) baseValue else "${baseValue}_$it" }
+            .first { candidate -> options.none { it.value == candidate } }
         val dialogueOption = DialogueOption(
             text = WrappedDialogueText(text.text()),
             value = optionValue,
@@ -77,6 +81,7 @@ class ChoicePageBuilder(
 
     /**
      * Registers and embeds a direct TextInput box component safely inside this page.
+     * A page with options cannot have an input field.
      * Applies [sanitizer] to the captured string before [onSubmit] sees it — defaults to stripping
      * everything outside `[a-zA-Z0-9_-\s]`. Pass `{ it }` for the raw string, or a custom sanitizer
      * to allow other characters (e.g. `:`, `.`, `,`) while still filtering out what you don't want.
@@ -93,6 +98,8 @@ class ChoicePageBuilder(
         sanitizer: (String) -> String = DEFAULT_SANITIZER,
         onSubmit: (ServerPlayer, ActiveDialogue, String) -> Unit
     ): ChoicePageBuilder {
+        if (options.isNotEmpty()) throw IllegalStateException("Cannot bind a Text Field input on a page that already has choices!")
+
         this.isInputMode = true
         this.inputPlaceholder = placeholder
         this.textInputNextPageId = targetPageId
