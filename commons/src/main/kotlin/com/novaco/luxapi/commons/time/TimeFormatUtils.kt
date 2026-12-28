@@ -2,6 +2,7 @@ package com.novaco.luxapi.commons.time
 
 import com.novaco.luxapi.commons.i18n.LanguageManager
 import com.novaco.luxapi.commons.player.LuxPlayer
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -73,9 +74,9 @@ object TimeFormatUtils {
         val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60
 
         return if (hours > 0) {
-            String.format("%02d:%02d:%02d", hours, minutes, seconds)
+            String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
         } else {
-            String.format("%02d:%02d", minutes, seconds)
+            String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
         }
     }
 

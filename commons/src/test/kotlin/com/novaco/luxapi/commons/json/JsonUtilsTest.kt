@@ -50,4 +50,22 @@ class JsonUtilsTest {
         assertEquals("fallback", obj.getStringOrDefault("missing", "fallback"))
         assertEquals(42, obj.getIntOrDefault("nullField", 42))
     }
+
+    @Test
+    fun `fromJson keeps the element type of a list`() {
+        val restored = JsonUtils.fromJson<List<DummyPayload>>("""[{"name": "lux", "count": 3}]""")
+
+        assertEquals(DummyPayload("lux", 3), restored?.first() as Any?)
+    }
+
+    @Test
+    fun `a value of the wrong type gives the default`() {
+        val obj = JsonUtils.parseObject("""{"flag": "maybe", "one": 1, "text": "true", "count": "many"}""")!!
+
+        assertTrue(obj.getBooleanOrDefault("flag", true))
+        assertTrue(obj.getBooleanOrDefault("one", true))
+        assertTrue(obj.getBooleanOrDefault("text"))
+        assertEquals(7, obj.getIntOrDefault("count", 7))
+        assertEquals(1.5, obj.getDoubleOrDefault("count", 1.5))
+    }
 }

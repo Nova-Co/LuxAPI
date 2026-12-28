@@ -59,7 +59,7 @@ class ChatPaginatorPagingTest {
     fun `test getPageLines on an empty item list returns the empty-state line`() {
         val empty = ChatPaginator(items = emptyList(), header = "HEADER", commandPrefix = "/pages")
 
-        assertEquals(listOf("HEADER", "<gray><i>No entries found.</i></gray>"), empty.getPageLines(1))
+        assertEquals(listOf("HEADER", "&7&oNo entries found."), empty.getPageLines(1))
     }
 
     @Test
@@ -75,5 +75,25 @@ class ChatPaginatorPagingTest {
 
         val expected = paginator.getPageLines(2) + paginator.getFooterLine(2)
         assertEquals(expected, player.sentMessages)
+    }
+
+    @Test
+    fun `everything sent uses color codes that sendMessage understands`() {
+        val player = RecordingCommandPlayer()
+
+        ChatPaginator(items = emptyList(), commandPrefix = "/pages").sendPage(player, 1)
+        paginator.sendPage(player, 2)
+
+        assertTrue(player.sentMessages.none { Regex("</?[a-z_]+[:>]").containsMatchIn(it) }, player.sentMessages.toString())
+        assertTrue(player.sentMessages.first().startsWith("&6"))
+    }
+
+    @Test
+    fun `the footer shows the command of each page that exists`() {
+        assertFalse("/pages 0" in paginator.getFooterLine(1))
+        assertTrue("/pages 2" in paginator.getFooterLine(1))
+        assertTrue("/pages 1" in paginator.getFooterLine(2))
+        assertTrue("/pages 3" in paginator.getFooterLine(2))
+        assertFalse("/pages 4" in paginator.getFooterLine(3))
     }
 }

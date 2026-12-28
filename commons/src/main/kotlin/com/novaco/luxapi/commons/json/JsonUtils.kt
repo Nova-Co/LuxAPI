@@ -7,6 +7,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonSyntaxException
+import com.google.gson.reflect.TypeToken
 
 /**
  * Shared JSON serialization helpers built on the `Gson` instance already used internally
@@ -24,10 +25,11 @@ object JsonUtils {
 
     /**
      * Deserializes a JSON string into the requested type, or null if parsing fails.
+     * Type arguments are kept, so `fromJson<List<MyType>>(json)` gives a list of `MyType`.
      */
     inline fun <reified T> fromJson(json: String): T? {
         return try {
-            GSON.fromJson(json, T::class.java)
+            GSON.fromJson<T>(json, object : TypeToken<T>() {}.type)
         } catch (_: JsonSyntaxException) {
             null
         }
@@ -66,21 +68,31 @@ object JsonUtils {
      * Reads an int field, or [default] if it's absent, null, or not a valid number.
      */
     fun JsonObject.getIntOrDefault(key: String, default: Int = 0): Int {
-        return safeElement(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: default
+        return numberOrNull(key) { it.asInt } ?: default
     }
 
     /**
      * Reads a double field, or [default] if it's absent, null, or not a valid number.
      */
     fun JsonObject.getDoubleOrDefault(key: String, default: Double = 0.0): Double {
-        return safeElement(key)?.takeIf { it.isJsonPrimitive }?.asDouble ?: default
+        return numberOrNull(key) { it.asDouble } ?: default
     }
 
     /**
      * Reads a boolean field, or [default] if it's absent, null, or not a valid boolean.
+     * The strings `"true"` and `"false"` count as booleans, in any case.
      */
     fun JsonObject.getBooleanOrDefault(key: String, default: Boolean = false): Boolean {
-        return safeElement(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: default
+        return safeElement(key)?.takeIf { it.isJsonPrimitive }?.asString?.lowercase()?.toBooleanStrictOrNull() ?: default
+    }
+
+    private fun <N> JsonObject.numberOrNull(key: String, read: (JsonElement) -> N): N? {
+        val element = safeElement(key)?.takeIf { it.isJsonPrimitive } ?: return null
+        return try {
+            read(element)
+        } catch (_: NumberFormatException) {
+            null
+        }
     }
 
     private fun JsonObject.safeElement(key: String): JsonElement? {

@@ -1,17 +1,19 @@
 package com.novaco.luxapi.commons.text
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormat
-import kotlin.math.log10
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.pow
 
 /**
  * A utility class designed to parse and format raw numerical values into human-readable strings.
  * Ideal for displaying economy balances, player statistics, and damage indicators.
+ * The output is the same for every server locale: a comma between thousands, a dot before decimals.
  */
 object NumberFormatUtils {
 
-    private val COMMA_FORMAT = DecimalFormat("#,###.##")
-    private val SUFFIX_FORMAT = DecimalFormat("#.##")
     private val SUFFIXES = arrayOf("", "K", "M", "B", "T", "Q")
 
     /**
@@ -22,11 +24,11 @@ object NumberFormatUtils {
      * @return The formatted string with commas.
      */
     fun formatWithCommas(value: Number): String {
-        return COMMA_FORMAT.format(value.toDouble())
+        return format("#,###.##", value.toDouble())
     }
 
     /**
-     * Formats a large number by truncating it and appending an alphabetical suffix.
+     * Shortens a large number to at most two decimals, rounded, and appends a suffix.
      * Example: 1500000 -> "1.5M", 2500 -> "2.5K"
      *
      * @param value The numerical value to format.
@@ -37,14 +39,21 @@ object NumberFormatUtils {
 
         if (num.isNaN() || num.isInfinite()) return num.toString()
         if (num < 0) return "-" + formatWithSuffix(-num)
-        if (num < 1000) return formatWithCommas(num)
 
-        val exp = (log10(num) / 3).toInt()
-        val suffixIndex = exp.coerceAtMost(SUFFIXES.size - 1)
-        val divisor = 10.0.pow(suffixIndex * 3)
+        var index = 0
+        while (index < SUFFIXES.lastIndex && roundsToNextUnit(num / divisor(index))) index++
+        if (index == 0) return formatWithCommas(num)
 
-        return SUFFIX_FORMAT.format(num / divisor) + SUFFIXES[suffixIndex]
+        return format("#.##", num / divisor(index)) + SUFFIXES[index]
     }
+
+    private fun divisor(index: Int): Double = 10.0.pow(index * 3)
+
+    private fun roundsToNextUnit(value: Double): Boolean =
+        BigDecimal(value).setScale(2, RoundingMode.HALF_EVEN) >= BigDecimal(1000)
+
+    private fun format(pattern: String, value: Double): String =
+        DecimalFormat(pattern, DecimalFormatSymbols(Locale.ROOT)).format(value)
 }
 
 /**

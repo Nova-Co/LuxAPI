@@ -69,16 +69,26 @@ class RandomWeightedSet<T> {
         val total = totalWeight
         if (total <= 0.0) return null
 
-        var randomValue = Random.nextDouble() * total
+        return pick(Random.nextDouble() * total)
+    }
+
+    /**
+     * Returns the item that [roll] lands on, where [roll] lies between 0 and [totalWeight].
+     * A roll that rounding leaves above every weight lands on the last item.
+     */
+    internal fun pick(roll: Double): T? {
+        var randomValue = roll
+        var last: T? = null
 
         for ((item, weight) in entries) {
             randomValue -= weight
             if (randomValue <= 0) {
                 return item
             }
+            last = item
         }
 
-        return entries.keys.firstOrNull()
+        return last
     }
 
     /**

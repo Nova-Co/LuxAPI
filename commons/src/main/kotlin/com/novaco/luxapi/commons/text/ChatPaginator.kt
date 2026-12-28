@@ -4,13 +4,18 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import kotlin.math.ceil
 
 /**
- * A utility class to automatically split long lists of text into chat pages.
- * Utilizes MiniMessage to generate interactive, clickable navigation buttons.
+ * Splits a long list of text into chat pages. Everything it adds uses `&` color codes, the format
+ * [LuxPlayer.sendMessage] reads. The footer shows the command of the previous and next page.
+ *
+ * @param items The lines to split, in order.
+ * @param linesPerPage How many lines one page holds.
+ * @param header The first line of every page.
+ * @param commandPrefix The command that shows a page when a page number follows it, e.g. `/shop list`.
  */
 class ChatPaginator(
     private val items: List<String>,
     private val linesPerPage: Int = 8,
-    private val header: String = "<gold>--- <bold>Menu</bold> ---</gold>",
+    private val header: String = "&6--- &lMenu&r &6---",
     private val commandPrefix: String
 ) {
 
@@ -34,7 +39,7 @@ class ChatPaginator(
 
         val lines = mutableListOf(header)
         if (items.isEmpty()) {
-            lines.add("<gray><i>No entries found.</i></gray>")
+            lines.add("&7&oNo entries found.")
         } else {
             for (i in startIndex until endIndex) {
                 lines.add(items[i])
@@ -44,15 +49,15 @@ class ChatPaginator(
     }
 
     /**
-     * Computes the interactive MiniMessage footer (page indicator + prev/next buttons)
-     * for a specific page, without sending it anywhere.
+     * Computes the footer for a specific page, without sending it anywhere: the page indicator and
+     * the commands of the previous and next page.
      *
      * @param pageNumber The page number to build the footer for (1-based index, coerced into range).
      */
     fun getFooterLine(pageNumber: Int): String = buildFooter(pageNumber.coerceIn(1, totalPages))
 
     /**
-     * Sends a specific page of text to the player, complete with header and interactive footer.
+     * Sends a specific page of text to the player, complete with header and footer.
      *
      * @param player The target player to receive the messages.
      * @param pageNumber The page number to display (1-based index).
@@ -62,31 +67,9 @@ class ChatPaginator(
         player.sendMessage(getFooterLine(pageNumber))
     }
 
-    /**
-     * Constructs the footer string containing clickable MiniMessage buttons.
-     */
     private fun buildFooter(currentPage: Int): String {
-        val footer = StringBuilder("<gray>")
-
-        // [<<<] Previous Page Button
-        if (currentPage > 1) {
-            val prevCmd = "$commandPrefix ${currentPage - 1}"
-            footer.append("<click:run_command:'$prevCmd'><hover:show_text:'<gray>Click for Previous Page'><green>[<<<]</green></hover></click> ")
-        } else {
-            footer.append("<dark_gray>[<<<]</dark_gray> ") // Disabled state
-        }
-
-        footer.append("<yellow>Page $currentPage of $totalPages</yellow>")
-
-        // [>>>] Next Page Button
-        if (currentPage < totalPages) {
-            val nextCmd = "$commandPrefix ${currentPage + 1}"
-            footer.append(" <click:run_command:'$nextCmd'><hover:show_text:'<gray>Click for Next Page'><green>[>>>]</green></hover></click>")
-        } else {
-            footer.append(" <dark_gray>[>>>]</dark_gray>") // Disabled state
-        }
-
-        footer.append("</gray>")
-        return footer.toString()
+        val previous = if (currentPage > 1) "&a<<< $commandPrefix ${currentPage - 1}" else "&8<<<"
+        val next = if (currentPage < totalPages) "&a$commandPrefix ${currentPage + 1} >>>" else "&8>>>"
+        return "$previous &ePage $currentPage of $totalPages $next"
     }
 }

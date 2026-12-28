@@ -33,4 +33,13 @@ class RandomWeightedSetTest {
         assertNull(emptySet.getRandom(), "Empty set should safely return null")
         assertEquals(0.0, emptySet.totalWeight, "Empty set should have zero weight")
     }
+
+    @Test
+    fun `a roll that rounding leaves above every weight picks the last item`() {
+        val set = RandomWeightedSet<String>()
+        listOf("a", "b", "c").forEach { set.add(it, 1.0) }
+
+        assertEquals(set.pick(2.5), set.pick(3.0000001))
+        assertNotEquals(set.pick(0.5), set.pick(3.0000001))
+    }
 }

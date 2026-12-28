@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.time
 
+import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -31,5 +32,17 @@ class TimeFormatUtilsTest {
     fun `test time formatting without trailing units`() {
         // 2 Minutes exactly (should not show 0s)
         assertEquals("2m", TimeFormatUtils.formatDuration(120000L, null))
+    }
+
+    @Test
+    fun `digital time uses the same digits for every machine locale`() {
+        val original = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("th-TH-u-nu-thai"))
+        try {
+            assertEquals("01:05", TimeFormatUtils.formatDigital(65_000L))
+            assertEquals("01:00:05", TimeFormatUtils.formatDigital(3_605_000L))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }
