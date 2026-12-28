@@ -61,4 +61,17 @@ class TabRegistryTest {
         assertEquals(1, filtered.size)
         assertEquals("SPAwn", filtered[0], "Filtering should be case-insensitive.")
     }
+
+    @Test
+    fun `a handler for a primitive type is found for the boxed type and the other way round`() {
+        val handler = object : TabHandler {
+            override fun getSuggestions(sender: CommandSender, args: Array<String>): List<String> = listOf("1")
+        }
+
+        TabRegistry.register(Short::class.java, handler)
+        assertSame(handler, TabRegistry.getHandler(Short::class.javaObjectType))
+
+        TabRegistry.register(Byte::class.javaObjectType, handler)
+        assertSame(handler, TabRegistry.getHandler(Byte::class.java))
+    }
 }

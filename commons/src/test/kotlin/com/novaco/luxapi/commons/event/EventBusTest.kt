@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.event
 
+import com.novaco.luxapi.commons.captureLogs
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,6 +32,30 @@ class CountingListener(private val counter: AtomicInteger) {
     @Subscribe
     fun onDummyEvent(event: DummyEvent) {
         counter.incrementAndGet()
+    }
+}
+
+data class EqualListener(private val counter: AtomicInteger) {
+    @Subscribe
+    fun onDummyEvent(event: DummyEvent) {
+        counter.incrementAndGet()
+    }
+}
+
+class WrongSignatureListener {
+    @Subscribe
+    fun noParameter() {
+    }
+
+    @Subscribe
+    fun notAnEvent(text: String) {
+    }
+}
+
+class ThrowingListener {
+    @Subscribe
+    fun onDummyEvent(event: DummyEvent) {
+        error("boom")
     }
 }
 
@@ -100,5 +125,46 @@ class EventBusTest {
             "Every concurrently-registered listener must receive the event exactly once " +
                 "-- a race in EventBus's backing collections silently drops registrations."
         )
+    }
+
+    @Test
+    fun `registering the same listener twice delivers each event once`() {
+        val counter = AtomicInteger(0)
+        val listener = CountingListener(counter)
+
+        EventBus.register(listener)
+        EventBus.register(listener)
+        EventBus.fire(DummyEvent())
+
+        assertEquals(1, counter.get())
+    }
+
+    @Test
+    fun `equal but separate listeners both receive the event`() {
+        val counter = AtomicInteger(0)
+
+        EventBus.register(EqualListener(counter))
+        EventBus.register(EqualListener(counter))
+        EventBus.fire(DummyEvent())
+
+        assertEquals(2, counter.get())
+    }
+
+    @Test
+    fun `a subscribed method with a wrong signature is logged`() {
+        val logs = captureLogs { EventBus.register(WrongSignatureListener()) }
+
+        assertTrue("noParameter" in logs, logs)
+        assertTrue("notAnEvent" in logs, logs)
+    }
+
+    @Test
+    fun `the log names the exception a listener threw`() {
+        EventBus.register(ThrowingListener())
+
+        val logs = captureLogs { EventBus.fire(DummyEvent()) }
+
+        assertTrue("IllegalStateException: boom" in logs, logs)
+        assertFalse("InvocationTargetException" in logs, logs)
     }
 }

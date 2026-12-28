@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Allows modules to dynamically inject auto-completion logic into the command system.
  * Backed by a [ConcurrentHashMap] since registration can happen from multiple
  * platform init paths while lookups are already happening on the command thread.
+ * A primitive type and its boxed type, such as `int` and `Integer`, share one handler.
  */
 object TabRegistry {
 
@@ -19,7 +20,7 @@ object TabRegistry {
      * @param handler The implementation providing the suggestions.
      */
     fun register(clazz: Class<*>, handler: TabHandler) {
-        handlers[clazz] = handler
+        handlers[clazz.kotlin.javaObjectType] = handler
     }
 
     /**
@@ -29,6 +30,6 @@ object TabRegistry {
      * @return The corresponding TabHandler, or null if none is registered.
      */
     fun getHandler(clazz: Class<*>): TabHandler? {
-        return handlers[clazz]
+        return handlers[clazz.kotlin.javaObjectType]
     }
 }

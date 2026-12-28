@@ -2,6 +2,8 @@ package com.novaco.luxapi.commons.command.scanning
 
 import com.novaco.luxapi.commons.command.CommandManager
 import com.novaco.luxapi.commons.command.annotation.Command
+import org.slf4j.LoggerFactory
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 
 /**
@@ -16,10 +18,13 @@ import java.lang.reflect.Modifier
  */
 object CommandScanner {
 
+    private val logger = LoggerFactory.getLogger(CommandScanner::class.java)
+
     /**
      * Scans [basePackage] (and its subpackages) on the classpath for `@Command`-annotated,
      * concrete classes exposing a no-arg constructor, instantiates each, and registers it
-     * with [manager]. Classes that can't be instantiated this way are skipped, not thrown.
+     * with [manager]. A class that can't be created or registered is logged and skipped, so one
+     * broken command does not stop the others.
      *
      * @param manager The [CommandManager] to register discovered commands into.
      * @param basePackage The root package to scan, e.g. `"com.example.myplugin.commands"`.
@@ -40,9 +45,12 @@ object CommandScanner {
                 val instance = clazz.getDeclaredConstructor().newInstance()
                 manager.register(instance)
                 registered++
-            } catch (_: ReflectiveOperationException) {
-                // No no-arg constructor, or construction/registration failed — skip silently,
-                // matching a scan's "best-effort discovery" contract.
+            } catch (e: InvocationTargetException) {
+                logSkipped(clazz, e.targetException)
+            } catch (e: Exception) {
+                logSkipped(clazz, e)
+            } catch (e: LinkageError) {
+                logSkipped(clazz, e)
             }
         }
         return registered
@@ -55,6 +63,10 @@ object CommandScanner {
      */
     fun registerAll(manager: CommandManager, instances: Collection<Any>) {
         instances.forEach { manager.register(it) }
+    }
+
+    private fun logSkipped(clazz: Class<*>, cause: Throwable) {
+        logger.error("Command class '{}' could not be registered and was skipped", clazz.name, cause)
     }
 
     private fun findClasses(basePackage: String, classLoader: ClassLoader): List<Class<*>> {

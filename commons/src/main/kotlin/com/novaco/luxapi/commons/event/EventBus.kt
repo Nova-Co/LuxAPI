@@ -16,19 +16,31 @@ object EventBus {
     private val listeners = ConcurrentHashMap<Class<out LuxEvent>, MutableList<Pair<Any, Method>>>()
 
     /**
-     * Registers an object containing methods annotated with @Subscribe.
+     * Registers an object containing methods annotated with @Subscribe. Each method needs exactly
+     * one parameter, a [LuxEvent] type; any other annotated method is logged and ignored.
+     * Registering the same object again changes nothing.
+     *
+     * A method receives only events of exactly its parameter's class, not of subclasses, and only
+     * methods declared in the listener's own class count, not inherited ones.
      */
     fun register(listener: Any) {
         listener.javaClass.declaredMethods.forEach { method ->
-            if (method.isAnnotationPresent(Subscribe::class.java) && method.parameterCount == 1) {
-                val eventType = method.parameterTypes[0]
-                if (LuxEvent::class.java.isAssignableFrom(eventType)) {
-                    @Suppress("UNCHECKED_CAST")
-                    val eventClass = eventType as Class<out LuxEvent>
+            if (!method.isAnnotationPresent(Subscribe::class.java)) return@forEach
 
-                    method.isAccessible = true
-                    listeners.computeIfAbsent(eventClass) { CopyOnWriteArrayList() }.add(Pair(listener, method))
-                }
+            val eventType = method.parameterTypes.singleOrNull()
+            if (eventType == null || !LuxEvent::class.java.isAssignableFrom(eventType)) {
+                logger.warn(
+                    "Ignored @Subscribe method '{}.{}': it needs exactly one parameter, a LuxEvent type",
+                    listener.javaClass.name, method.name
+                )
+                return@forEach
+            }
+
+            method.isAccessible = true
+            listeners.compute(eventType.asSubclass(LuxEvent::class.java)) { _, current ->
+                val list = current ?: CopyOnWriteArrayList()
+                if (list.none { it.first === listener && it.second == method }) list.add(Pair(listener, method))
+                list
             }
         }
     }
@@ -51,7 +63,7 @@ object EventBus {
             try {
                 method.invoke(instance, event)
             } catch (e: InvocationTargetException) {
-                logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e)
+                logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e.targetException)
             } catch (e: IllegalAccessException) {
                 logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e)
             } catch (e: IllegalArgumentException) {

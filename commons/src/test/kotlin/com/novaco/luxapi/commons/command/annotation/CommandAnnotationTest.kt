@@ -51,4 +51,11 @@ class CommandAnnotationTest {
         val ignoredMethod = methods.find { it.name == "notACommand" }
         assertNull(ignoredMethod?.getAnnotation(SubCommand::class.java))
     }
+
+    @Test
+    fun `the command annotation is only allowed on classes`() {
+        val target = Command::class.java.getAnnotation(java.lang.annotation.Target::class.java)
+
+        assertEquals(listOf(java.lang.annotation.ElementType.TYPE), target.value.toList())
+    }
 }

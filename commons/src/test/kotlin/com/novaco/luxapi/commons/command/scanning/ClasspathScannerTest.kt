@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.command.scanning
 
+import org.junit.jupiter.api.Assertions.assertTrue
+import com.novaco.luxapi.commons.captureLogs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -54,5 +56,16 @@ class ClasspathScannerTest {
         }
 
         assertEquals(1, names.count { it == ClasspathScannerTest::class.java.name })
+    }
+
+    @Test
+    fun `a damaged jar and a class that cannot be loaded are logged`() {
+        val jar = File(folder, "damaged.jar").apply { writeText("not a jar") }
+        assertTrue("damaged.jar" in captureLogs { find(jar) })
+
+        val classes = File(folder, "broken")
+        File(classes, "plugin/only").mkdirs()
+        File(classes, "plugin/only/Broken.class").writeText("not a class")
+        assertTrue("plugin.only.Broken" in captureLogs { find(classes) })
     }
 }

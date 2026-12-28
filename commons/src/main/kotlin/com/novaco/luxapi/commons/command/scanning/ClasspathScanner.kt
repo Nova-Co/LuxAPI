@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.command.scanning
 
+import org.slf4j.LoggerFactory
 import java.io.File
 import java.net.URLClassLoader
 import java.util.jar.JarFile
@@ -12,9 +13,11 @@ import java.util.jar.JarFile
  */
 object ClasspathScanner {
 
+    private val logger = LoggerFactory.getLogger(ClasspathScanner::class.java)
+
     /**
      * Finds every class under [basePackage] and its subpackages, loading each via [classLoader].
-     * Classes that fail to load are silently skipped.
+     * Damaged jars and classes that fail to load are logged and skipped.
      *
      * @param basePackage The package to search, e.g. `"com.example.myplugin.commands"`.
      * @param classLoader The class loader to search and to load with, usually your plugin's own.
@@ -47,7 +50,7 @@ object ClasspathScanner {
                     }
                 }
                 file.isFile && file.name.endsWith(".jar") -> {
-                    runCatching {
+                    try {
                         JarFile(file).use { jar ->
                             jar.entries().asSequence()
                                 .filter { !it.isDirectory && it.name.startsWith("$path/") && it.name.endsWith(".class") }
@@ -56,6 +59,8 @@ object ClasspathScanner {
                                     classNames.add(className)
                                 }
                         }
+                    } catch (e: Exception) {
+                        logger.warn("Jar '{}' could not be read and was skipped", file.path, e)
                     }
                 }
             }
@@ -64,9 +69,16 @@ object ClasspathScanner {
         return classNames.mapNotNull { className ->
             try {
                 Class.forName(className, false, classLoader)
-            } catch (_: Throwable) {
-                null
+            } catch (e: Exception) {
+                skipClass(className, e)
+            } catch (e: LinkageError) {
+                skipClass(className, e)
             }
         }
+    }
+
+    private fun skipClass(className: String, cause: Throwable): Class<*>? {
+        logger.warn("Class '{}' could not be loaded and was skipped", className, cause)
+        return null
     }
 }
