@@ -20,7 +20,7 @@ class FireworkBuilder {
     private val fadeColors: IntList = IntArrayList()
     private var trail = false
     private var twinkle = false
-    private var flightDuration = 1
+    private var flightLevel = 1
 
     fun shape(shape: FireworkExplosion.Shape) = apply { this.shape = shape }
 
@@ -32,7 +32,22 @@ class FireworkBuilder {
 
     fun twinkle(value: Boolean = true) = apply { this.twinkle = value }
 
-    fun flightDuration(ticks: Int) = apply { this.flightDuration = ticks }
+    /**
+     * Sets how far the rocket flies, the same as the amount of gunpowder in a crafted rocket (1 to 3).
+     * Each level adds about half a second of flight.
+     *
+     * @throws IllegalArgumentException if [level] is not between 0 and 255.
+     */
+    fun flightLevel(level: Int) = apply {
+        require(level in 0..255) { "Flight level must be between 0 and 255, but was $level" }
+        this.flightLevel = level
+    }
+
+    /**
+     * Sets the flight level. Despite its name, [ticks] was never a number of ticks.
+     */
+    @Deprecated("The value is a flight level, not ticks.", ReplaceWith("flightLevel(ticks)"))
+    fun flightDuration(ticks: Int) = apply { this.flightLevel = ticks }
 
     /**
      * Builds the firework rocket ItemStack (data only — use [spawn] to actually launch it).
@@ -40,7 +55,7 @@ class FireworkBuilder {
     fun build(): ItemStack {
         val explosion = FireworkExplosion(shape, colors, fadeColors, trail, twinkle)
         val stack = ItemStack(Items.FIREWORK_ROCKET)
-        stack.set(DataComponents.FIREWORKS, Fireworks(flightDuration, listOf(explosion)))
+        stack.set(DataComponents.FIREWORKS, Fireworks(flightLevel, listOf(explosion)))
         return stack
     }
 
