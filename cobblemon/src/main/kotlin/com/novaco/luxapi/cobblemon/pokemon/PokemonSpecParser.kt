@@ -6,8 +6,7 @@ import net.minecraft.resources.ResourceLocation
 import org.slf4j.LoggerFactory
 
 /**
- * A utility registry for parsing and generating Pokemon entities from strings.
- * Upgraded to safely interface with modern Cobblemon genetic matrices and aspect layers.
+ * Creates and modifies Pokemon from Cobblemon property strings.
  */
 object PokemonSpecParser {
 
@@ -56,8 +55,9 @@ object PokemonSpecParser {
     }
 
     /**
-     * Parses a spec and directly applies it to modify an EXISTING Pokemon.
-     * Fully updates genetic variants and aspect trackers.
+     * Applies a spec to an existing Pokemon.
+     *
+     * @return True if the spec was applied, or false if it was invalid.
      */
     fun modify(pokemon: Pokemon, spec: String): Boolean {
         return try {
@@ -77,12 +77,10 @@ object PokemonSpecParser {
     }
 
     /**
-     * Appends an aspect label directly into an existing Pokemon's genetic tracking matrix.
-     * Synchronizes visual and structural tags natively via forcedAspects lifecycle mutation.
-     * Provided by Nova Co. Core AI Project Companion.
+     * Adds a forced aspect to the Pokemon.
      *
-     * @param pokemon The targeted Pokemon object.
-     * @param aspectKey The property identifier key (e.g., "gmax").
+     * @param pokemon The Pokemon to change.
+     * @param aspectKey The aspect to add, such as "gmax".
      */
     fun appendAspectLabel(pokemon: Pokemon, aspectKey: String) {
         try {
