@@ -1,6 +1,5 @@
 package com.novaco.luxapi.neoforge.event
 
-import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
@@ -9,6 +8,7 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.neoforge.LuxNeoForgeInitializer
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.ServerChatEvent
@@ -54,7 +54,11 @@ object NeoForgeEventBridge {
         }
     }
 
-    @SubscribeEvent
+    /**
+     * Offers chat to LuxAPI listeners after other mods had their say, so messages that a mod blocks are
+     * never delivered. The server delivers everything that no listener changed.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     fun onPlayerChat(event: ServerChatEvent) {
         val player = event.player
         val playerManager = LuxNeoForgeInitializer.playerManager ?: return
@@ -66,14 +70,14 @@ object NeoForgeEventBridge {
             playerManager.getPlayer(it.uuid)
         }.toMutableSet()
 
-        val luxEvent = PlayerChatEvent(luxPlayer, rawMessage, "<%player_name%> %message%", recipients)
+        val luxEvent = PlayerChatEvent(luxPlayer, rawMessage, recipients = recipients)
         EventBus.fire(luxEvent)
 
+        if (!luxEvent.isCancelled && !luxEvent.isModified) return
         event.isCanceled = true
 
         if (!luxEvent.isCancelled) {
-            val renderedText = PlaceholderManager.replace(luxPlayer, luxEvent.getRenderedMessage())
-            val component = Component.literal(renderedText)
+            val component = Component.literal(luxEvent.getRenderedMessage())
 
             luxEvent.recipients.forEach { target ->
                 val targetServerPlayer = target.parent as ServerPlayer

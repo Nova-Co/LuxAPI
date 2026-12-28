@@ -1,7 +1,6 @@
 package com.novaco.luxapi.bukkit.event
 
 import com.novaco.luxapi.bukkit.player.BukkitPlayerManager
-import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
@@ -67,22 +66,23 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
         EventBus.fire(ServerStopEvent())
     }
 
-    @EventHandler
+    /**
+     * Offers chat to LuxAPI listeners after other plugins had their say. Messages that a plugin
+     * already cancelled are ignored, and the server delivers everything no listener changed.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onChat(event: AsyncPlayerChatEvent) {
         val luxPlayer = playerManager.getPlayer(event.player.uniqueId) ?: return
         val recipients = event.recipients.mapNotNull { playerManager.getPlayer(it.uniqueId) }.toMutableSet()
 
-        val luxEvent = PlayerChatEvent(luxPlayer, event.message, "<%player_name%> %message%", recipients)
+        val luxEvent = PlayerChatEvent(luxPlayer, event.message, recipients = recipients)
         EventBus.fire(luxEvent)
 
-        // This bridge fully takes over delivery (same pattern as FabricEventBridge) so
-        // format/recipient changes made by listeners are honored exactly, not merged with
-        // Bukkit's own %1$s/%2$s format-string mechanism.
+        if (!luxEvent.isCancelled && !luxEvent.isModified) return
         event.isCancelled = true
-
         if (luxEvent.isCancelled) return
 
-        val renderedText = PlaceholderManager.replace(luxPlayer, luxEvent.getRenderedMessage())
+        val renderedText = luxEvent.getRenderedMessage()
         luxEvent.recipients.forEach { recipient ->
             (recipient.parent as? org.bukkit.entity.Player)?.sendMessage(renderedText)
         }

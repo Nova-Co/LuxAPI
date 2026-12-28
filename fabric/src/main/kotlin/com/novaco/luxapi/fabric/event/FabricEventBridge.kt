@@ -1,6 +1,5 @@
 package com.novaco.luxapi.fabric.event
 
-import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
@@ -8,9 +7,11 @@ import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.core.player.MinecraftPlayerManager
 import com.novaco.luxapi.fabric.LuxFabricInitializer
+import net.fabricmc.fabric.api.event.Event
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
@@ -20,12 +21,17 @@ import java.util.UUID
  */
 object FabricEventBridge {
 
+    private val CHAT_PHASE = ResourceLocation.fromNamespaceAndPath("luxapi", "chat")
+
     /**
      * Registers all native Fabric event listeners and translates them into LuxAPI events.
      * This includes player connection state changes and chat message interception.
      *
      * Join and quit events always run on the server thread, also when a player closes the game and
      * Fabric reports it from a network thread.
+     *
+     * Chat runs after the default phase, so messages that another mod blocks are never delivered. The
+     * server delivers everything that no LuxAPI listener changed.
      */
     fun register() {
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ ->
@@ -42,24 +48,27 @@ object FabricEventBridge {
             server.execute { quit(manager, leaving) }
         }
 
-        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register { message, sender, _ ->
-            val playerManager = LuxFabricInitializer.playerManager ?: return@register false
-            val luxPlayer = playerManager.getPlayer(sender.uuid) ?: return@register false
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.addPhaseOrdering(Event.DEFAULT_PHASE, CHAT_PHASE)
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(CHAT_PHASE) { message, sender, _ ->
+            val playerManager = LuxFabricInitializer.playerManager ?: return@register true
+            val luxPlayer = playerManager.getPlayer(sender.uuid) ?: return@register true
             val rawMessage = message.signedContent()
 
             val recipients = sender.server.playerList.players.mapNotNull {
                 playerManager.getPlayer(it.uuid)
             }.toMutableSet()
 
-            val event = PlayerChatEvent(luxPlayer, rawMessage, "<%player_name%> %message%", recipients)
+            val event = PlayerChatEvent(luxPlayer, rawMessage, recipients = recipients)
             EventBus.fire(event)
 
             if (event.isCancelled) {
                 return@register false
             }
+            if (!event.isModified) {
+                return@register true
+            }
 
-            val renderedText = PlaceholderManager.replace(luxPlayer, event.getRenderedMessage())
-            val component = Component.literal(renderedText)
+            val component = Component.literal(event.getRenderedMessage())
 
             event.recipients.forEach { target ->
                 val targetServerPlayer = target.parent as ServerPlayer

@@ -1,5 +1,7 @@
 package com.novaco.luxapi.fabric.event
 
+import com.novaco.luxapi.commons.chat.placeholder.DefaultPlayerProvider
+import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.Subscribe
 import com.novaco.luxapi.commons.event.player.PlayerChatEvent
@@ -14,6 +16,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketSender
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.ChatType
+import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.PlayerChatMessage
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
@@ -24,7 +27,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import java.util.UUID
@@ -36,6 +38,7 @@ class TestBridgeSubscriber {
     var joinFired = false
     val quits = mutableListOf<LuxPlayer>()
     var chatEvent: PlayerChatEvent? = null
+    var onChatEdit: (PlayerChatEvent) -> Unit = {}
 
     /**
      * Intercepts the join event.
@@ -53,7 +56,10 @@ class TestBridgeSubscriber {
      * Intercepts the chat event.
      */
     @Subscribe
-    fun onChat(event: PlayerChatEvent) { chatEvent = event }
+    fun onChat(event: PlayerChatEvent) {
+        chatEvent = event
+        onChatEdit(event)
+    }
 }
 
 /**
@@ -206,60 +212,138 @@ class FabricEventBridgeTest {
     }
 
     /**
-     * Validates that standard chat messages are caught, formatted, and delivered correctly.
+     * Without any change by a listener, chat stays with the server and nothing is sent twice.
      */
     @Test
-    @Disabled("Requires a full Fabric Server environment due to intermediary field obfuscation blocking Mockito.")
-    fun `test fabric chat event translates formats and broadcasts correctly`() {
-        val mockServer = mock<MinecraftServer>()
-        val mockPlayerList = mock<PlayerList>()
-        val mockSender = mock<ServerPlayer>()
-        val mockMessage = mock<PlayerChatMessage>()
-        val mockChatParams = mock<ChatType.Bound>()
+    fun `chat that no listener changed is left to the server`() {
+        val chat = Chat()
 
-        whenever(mockSender.server).thenReturn(mockServer)
-        whenever(mockServer.playerList).thenReturn(mockPlayerList)
-        whenever(mockSender.scoreboardName).thenReturn("Hero")
-        whenever(mockMessage.signedContent()).thenReturn("Hello Server!")
+        assertTrue(chat.send("Hello"))
 
-        val isVanillaBroadcastAllowed = ServerMessageEvents.ALLOW_CHAT_MESSAGE.invoker().allowChatMessage(
-            mockMessage, mockSender, mockChatParams
-        )
-
-        assertNotNull(testSubscriber.chatEvent)
-        assertEquals("Hello Server!", testSubscriber.chatEvent?.message)
-        assertFalse(isVanillaBroadcastAllowed)
+        assertEquals("Hello", testSubscriber.chatEvent?.message)
+        assertEquals(2, testSubscriber.chatEvent?.recipients?.size)
+        assertEquals(emptyList<String>(), chat.received)
     }
 
     /**
-     * Ensures that cancelling the cross-platform chat event halts native delivery.
+     * A sender that LuxAPI does not track can still chat.
      */
     @Test
-    @Disabled("Requires a full Fabric Server environment due to intermediary field obfuscation blocking Mockito.")
-    fun `test cancelled lux chat event blocks delivery`() {
-        val mockServer = mock<MinecraftServer>()
-        val mockPlayerList = mock<PlayerList>()
-        val mockSender = mock<ServerPlayer>()
-        val mockMessage = mock<PlayerChatMessage>()
-        val mockChatParams = mock<ChatType.Bound>()
+    fun `chat from an unknown player is left to the server`() {
+        val chat = Chat()
+        whenever(chat.manager.getPlayer(any<UUID>())).thenReturn(null)
 
-        whenever(mockSender.server).thenReturn(mockServer)
-        whenever(mockServer.playerList).thenReturn(mockPlayerList)
-        whenever(mockMessage.signedContent()).thenReturn("Bad Words")
+        assertTrue(chat.send("Hello"))
+        assertNull(testSubscriber.chatEvent)
+    }
 
-        val cancelSubscriber = object {
-            @Subscribe
-            fun onChat(event: PlayerChatEvent) {
-                event.isCancelled = true
-            }
+    /**
+     * Cancelling the cross-platform event blocks the message for everyone.
+     */
+    @Test
+    fun `cancelled chat reaches nobody`() {
+        val chat = Chat()
+
+        assertFalse(chat.send("Hello") { it.isCancelled = true })
+        assertEquals(emptyList<String>(), chat.received)
+    }
+
+    /**
+     * A changed message, format or recipient list is delivered by LuxAPI instead of the server.
+     */
+    @Test
+    fun `changed chat is delivered once by LuxAPI`() {
+        val message = Chat()
+        assertFalse(message.send("Hello") { it.message = "Bye"; it.format = "%message%!" })
+        assertEquals(listOf("Ann: Bye!", "Bob: Bye!"), message.received)
+
+        val recipients = Chat()
+        assertFalse(recipients.send("Hello") { event ->
+            event.format = "%message%"
+            event.recipients.removeIf { it.uniqueId == recipients.bob.uuid }
+        })
+        assertEquals(listOf("Ann: Hello"), recipients.received)
+    }
+
+    /**
+     * Changing only the recipients is enough for LuxAPI to take over.
+     */
+    @Test
+    fun `chat with fewer recipients is not sent to the others`() {
+        val chat = Chat()
+
+        assertFalse(chat.send("Hello") { event -> event.recipients.removeIf { it.uniqueId == chat.bob.uuid } })
+        assertEquals(1, chat.received.size)
+        assertTrue(chat.received.single().startsWith("Ann: "))
+    }
+
+    /**
+     * Player text is shown as typed, even when it looks like a placeholder.
+     */
+    @Test
+    fun `placeholders typed by a player are not resolved`() {
+        val chat = Chat()
+        PlaceholderManager.register(DefaultPlayerProvider())
+
+        assertFalse(chat.send("%player_uuid%") { it.format = "> %message%" })
+        assertEquals(listOf("Ann: > %player_uuid%", "Bob: > %player_uuid%"), chat.received)
+    }
+
+    /**
+     * A mod that blocks chat still wins when it registered after LuxAPI.
+     */
+    @Test
+    fun `changed chat that another mod blocks reaches nobody`() {
+        val chat = Chat()
+        var block = true
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register { _, _, _ -> !block }
+
+        val allowed = chat.send("Hello") { it.message = "Bye" }
+        block = false
+
+        assertFalse(allowed)
+        assertEquals(emptyList<String>(), chat.received)
+    }
+
+    /**
+     * Two players on one server, with everything LuxAPI sends to them recorded in [received].
+     */
+    private inner class Chat {
+        val received = mutableListOf<String>()
+        val manager = mock<FabricPlayerManager>()
+        val server = mock<MinecraftServer>()
+        val ann = player("Ann")
+        val bob = player("Bob")
+
+        init {
+            val list = mock<PlayerList>()
+            whenever(server.playerList).thenReturn(list)
+            whenever(list.players).thenReturn(listOf(ann, bob))
+            val known = listOf(ann, bob).associate { it.uuid to FabricLuxPlayer(it) }
+            whenever(manager.getPlayer(any<UUID>())).thenAnswer { known[it.getArgument(0)] }
+            LuxFabricInitializer::class.java.getDeclaredField("playerManager").apply { isAccessible = true }.set(null, manager)
         }
-        EventBus.register(cancelSubscriber)
 
-        val isVanillaBroadcastAllowed = ServerMessageEvents.ALLOW_CHAT_MESSAGE.invoker().allowChatMessage(
-            mockMessage, mockSender, mockChatParams
-        )
+        private fun player(name: String): ServerPlayer {
+            val player = mock<ServerPlayer>()
+            val uuid = UUID.randomUUID()
+            whenever(player.uuid).thenReturn(uuid)
+            whenever(player.scoreboardName).thenReturn(name)
+            ServerPlayer::class.java.getDeclaredField("server").apply { isAccessible = true }.set(player, server)
+            whenever(player.sendSystemMessage(any<Component>())).thenAnswer {
+                received += "$name: ${it.getArgument<Component>(0).string}"
+                null
+            }
+            return player
+        }
 
-        EventBus.unregister(cancelSubscriber)
-        assertFalse(isVanillaBroadcastAllowed)
+        /**
+         * Sends [text] as Ann, lets [change] edit the LuxAPI event, and returns whether the server may deliver it.
+         */
+        fun send(text: String, change: (PlayerChatEvent) -> Unit = {}): Boolean {
+            testSubscriber.onChatEdit = change
+            return ServerMessageEvents.ALLOW_CHAT_MESSAGE.invoker()
+                .allowChatMessage(PlayerChatMessage.system(text), ann, mock<ChatType.Bound>())
+        }
     }
 }
