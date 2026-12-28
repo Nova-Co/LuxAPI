@@ -7,9 +7,15 @@ import net.minecraft.server.level.ServerPlayer
 object PartyValidator {
 
     /**
-     * Common rule presets for easy access.
+     * Common rule presets for easy access. Covers only two clauses, not the full Smogon OU rules.
      */
+    @Deprecated("Not the full Smogon OU rules. List the rules you want.", ReplaceWith("listOf(SpeciesClause(), ItemClause())"))
     val SMOGON_OU_RULES = listOf(SpeciesClause(), ItemClause())
+
+    /**
+     * A preset for draft leagues: no duplicate species and no legendary Pokemon.
+     */
+    @Deprecated("League rules differ. List the rules you want.", ReplaceWith("listOf(SpeciesClause(), NoLegendariesRule())"))
     val DRAFT_LEAGUE_RULES = listOf(SpeciesClause(), NoLegendariesRule())
 
     /**

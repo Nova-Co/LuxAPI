@@ -11,7 +11,10 @@ import java.util.UUID
  * explicitly via `LuxPokemonEconomy.registerAppraiser(PokemonPriceCalculator)` if this formula
  * (or a copy adapted to their own server) fits their needs; [LuxPokemonEconomy] itself ships with
  * no active appraiser out of the box.
+ *
+ * Deprecated: its multipliers cannot be changed. The README shows how to write your own appraiser.
  */
+@Deprecated("The multipliers are fixed. Register your own PokemonAppraiser instead.")
 object PokemonPriceCalculator : PokemonAppraiser {
 
     /**

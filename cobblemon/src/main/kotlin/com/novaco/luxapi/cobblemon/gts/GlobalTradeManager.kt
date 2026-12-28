@@ -27,6 +27,8 @@ private val logger = LoggerFactory.getLogger(GlobalTradeManager::class.java)
  * are written when the world saves. If the server process is killed, a Pokémon listed since the
  * last save can be lost, and a listing sold or cancelled since then can come back. Use this object
  * on the main server thread, after the server has started.
+ *
+ * This package only gets fixes, no new features. In 2.0 it moves to its own optional module.
  */
 object GlobalTradeManager {
 

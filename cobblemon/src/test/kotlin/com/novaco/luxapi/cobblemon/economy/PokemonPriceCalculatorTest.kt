@@ -19,6 +19,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
+@Suppress("DEPRECATION")
 class PokemonPriceCalculatorTest {
 
     companion object {
