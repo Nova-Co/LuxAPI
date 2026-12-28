@@ -1,5 +1,8 @@
 package com.novaco.luxapi.commons.i18n
 
+import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
+import com.novaco.luxapi.commons.chat.placeholder.PlaceholderProvider
+import com.novaco.luxapi.commons.player.LuxPlayer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -47,5 +50,19 @@ class LanguageManagerTest {
         val result = getTranslatedString("unknown_key_123", emptyMap())
 
         assertEquals("unknown_key_123", result, "If a translation is missing, it should gracefully return the raw key.")
+    }
+
+    @Test
+    fun `placeholders are resolved in the template but not in parameters`() {
+        PlaceholderManager.register(object : PlaceholderProvider {
+            override fun identifier() = "langtest"
+            override fun onPlaceholderRequest(player: LuxPlayer?, params: String) = "resolved-$params"
+        })
+
+        val text = LanguageManager.getTranslation(
+            null, "unknown_key_456", "%langtest_text% {input}", mapOf("input" to "%langtest_input%")
+        )
+
+        assertEquals("resolved-text %langtest_input%", text)
     }
 }

@@ -51,7 +51,8 @@ object LanguageManager {
 
     /**
      * Retrieves a translated string based on the player's client language.
-     * Automatically processes global placeholders and local parameters.
+     * Global placeholders are resolved in the translation only. Parameters are inserted afterwards as
+     * they are, so text typed by a player cannot run placeholders.
      *
      * @param player The target player (used to determine locale).
      * @param key The message key defined in the JSON file.
@@ -67,14 +68,12 @@ object LanguageManager {
     ): String {
         val targetLocale = player?.locale?.lowercase() ?: defaultLanguage
 
-        var rawMessage = translations[targetLocale]?.get(key)
+        val template = translations[targetLocale]?.get(key)
             ?: translations[defaultLanguage]?.get(key)
             ?: defaultText
 
-        params.forEach { (paramKey, paramValue) ->
-            rawMessage = rawMessage.replace("{$paramKey}", paramValue)
+        return params.entries.fold(PlaceholderManager.replace(player, template)) { text, (name, value) ->
+            text.replace("{$name}", value)
         }
-
-        return PlaceholderManager.replace(player, rawMessage)
     }
 }

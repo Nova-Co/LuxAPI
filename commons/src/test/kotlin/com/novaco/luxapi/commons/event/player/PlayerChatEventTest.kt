@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.event.player
 
+import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
+import com.novaco.luxapi.commons.chat.placeholder.PlaceholderProvider
 import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
 import org.junit.jupiter.api.Assertions.*
@@ -52,5 +54,42 @@ class PlayerChatEventTest {
 
         event.isCancelled = true
         assertTrue(event.isCancelled, "Chat event cancellation state should be mutable.")
+    }
+
+    @Test
+    fun `placeholders are resolved in the format but not in the player's text`() {
+        PlaceholderManager.register(object : PlaceholderProvider {
+            override fun identifier() = "chattest"
+            override fun onPlaceholderRequest(player: LuxPlayer?, params: String) = "resolved-$params"
+        })
+        val event = PlayerChatEvent(DummyChatPlayer("Ann"), "%chattest_text%", "[%chattest_format%] %message%", mutableSetOf())
+
+        assertEquals("[resolved-format] %chattest_text%", event.getRenderedMessage())
+    }
+
+    @Test
+    fun `only a real change counts as modified`() {
+        val ann = DummyChatPlayer("Ann")
+        val event = PlayerChatEvent(ann, "hi", recipients = mutableSetOf(ann))
+        assertFalse(event.isModified)
+
+        event.message = "bye"
+        assertTrue(event.isModified)
+        event.message = "hi"
+        assertFalse(event.isModified)
+
+        event.recipients.clear()
+        assertTrue(event.isModified)
+    }
+
+    @Test
+    fun `a placeholder value that contains the message tag stays as it is`() {
+        PlaceholderManager.register(object : PlaceholderProvider {
+            override fun identifier() = "chatnick"
+            override fun onPlaceholderRequest(player: LuxPlayer?, params: String) = "%message%"
+        })
+        val event = PlayerChatEvent(DummyChatPlayer("Ann"), "hi", "%chatnick_name%: %message%", mutableSetOf())
+
+        assertEquals("%message%: hi", event.getRenderedMessage())
     }
 }

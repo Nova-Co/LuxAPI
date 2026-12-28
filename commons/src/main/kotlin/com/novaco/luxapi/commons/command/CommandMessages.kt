@@ -33,8 +33,6 @@ object CommandMessages {
      * placeholders inside them are not resolved.
      * @return The text, ready to send.
      */
-    fun get(sender: CommandSender, key: String, default: String, params: Map<String, String> = emptyMap()): String {
-        val text = LanguageManager.getTranslation(sender as? LuxPlayer, "luxapi.command.$key", default)
-        return params.entries.fold(text) { current, (name, value) -> current.replace("{$name}", value) }
-    }
+    fun get(sender: CommandSender, key: String, default: String, params: Map<String, String> = emptyMap()): String =
+        LanguageManager.getTranslation(sender as? LuxPlayer, "luxapi.command.$key", default, params)
 }
