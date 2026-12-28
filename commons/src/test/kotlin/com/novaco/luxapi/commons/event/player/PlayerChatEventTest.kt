@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.event.player
 
+import com.novaco.luxapi.commons.chat.placeholder.DefaultPlayerProvider
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderProvider
 import com.novaco.luxapi.commons.math.Vector3D
@@ -28,6 +29,7 @@ class PlayerChatEventTest {
 
     @Test
     fun `test message rendering replaces message placeholder`() {
+        PlaceholderManager.register(DefaultPlayerProvider())
         val player = DummyChatPlayer("Novaco")
         val rawMessage = "Hello server!"
         val format = "<%player_name%> %message%"
@@ -41,9 +43,7 @@ class PlayerChatEventTest {
 
         val rendered = event.getRenderedMessage()
 
-        // Note: The %player_name% placeholder is handled separately by PlaceholderManager.
-        // The getRenderedMessage() specifically targets %message%.
-        assertEquals("<%player_name%> Hello server!", rendered, "The %message% tag should be correctly replaced by the raw message.")
+        assertEquals("<Novaco> Hello server!", rendered, "The format's tags should be replaced by the player's name and the raw message.")
     }
 
     @Test
