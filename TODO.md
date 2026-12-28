@@ -240,6 +240,113 @@
   - `WorldBossBattleAPI.register()` can be registered twice.
 - [ ] **Battle gaps found before 1.10.1:** Cobblemon's own `BattleBuilder.pve` can freeze when called in the tick a Pokemon spawns (documented in the README). `startAgainstWild` does not check whether the player or the Pokemon is already in a battle (found by reading the code, not tested).
 
+## 🟡 Phase 27: Naming & Code Quality (planned 2026-12-28)
+*Goal: names that say what a thing is, one way to do each job, and no option that silently does nothing. Based on reading all 400 main source files. Findings come from reading the code, not from running it, unless an entry says "confirmed". Files not listed need no change of their own.*
+
+*Order: 27.1 before the next release, one `fix/` branch per module. 27.2 with any later work on the same file. 27.3 together with the API scope work, because both deprecate public API. 27.4 last. Write a failing test first for every entry in 27.1.*
+
+*Rename rule: 1.10.0 is on Maven Central, so a public name is never changed directly. Add the new name, keep the old one as `@Deprecated` with `ReplaceWith`, and remove it in 2.0.*
+
+### 27.1 Wrong behaviour
+**cobblemon**
+- [ ] **`battle/BattleRuleManager.kt:59-73`: species bans and level caps never apply** (confirmed in the Cobblemon 1.8.4 sources). `BATTLE_STARTED_PRE` fires before Cobblemon fills `activePokemon`, so `getPokemonOnSide` is empty. Read `event.battle.actors.flatMap { it.pokemonList }`, as `WildPokemonRules` does, and replace the mocked test with a real battle.
+- [ ] **`pokemon/WildPokemonBuilder.kt:120-128`:** `setFlawless` and `randomizeIVs` loop over `Stats.values()`, which includes accuracy and evasion. Cobblemon stores them, but its save format accepts permanent stats only. Use `Stats.PERMANENT`. Confirm whether saving such a Pokemon fails today.
+- [ ] **`pokemon/WildPokemonBuilder.kt:342`:** fires `BossSpawnEvent` for every Pokemon it spawns, also ones that are not bosses.
+- [ ] **`boss/aggro/BossAggroManager.kt`:** `addAggro` loses parallel updates (`:26-28`, use `merge`). `getTopTarget` returns null when the top player is offline instead of trying the next one (`:57`). `getTopDamagers` returns threat, so `reduceAggro` also lowers a player's reward rank: track damage and threat separately.
+- [ ] **`ai/tasks/PatrolTaskWrapper.kt:55-66`:** targets any living entity without checking `targetCondition`, and posts `TargetAcquired` on every run instead of once per new target.
+- [ ] **`battle/BattleInterceptor.kt:46-99`:** triggers are kept in a plain list, so an action that adds a trigger breaks the loop.
+- [ ] **`boss/phase/BossPhaseManager.kt:72-73`:** a phase that throws also skips its `BossPhaseChangeEvent`.
+- [ ] **`boss/reward/BossRewardManager.kt:68,95`:** one failing interceptor stops the reward. Use `runIsolated`, as the other hooks do.
+- [ ] **`storage/PCStorageManager.kt:238`:** giving only one of `toBox` and `toSlot` is ignored and the first free slot is used. Reject it.
+- [ ] **`starter/StarterChosenInterceptEvent.kt:19,31`:** `pokemon` keeps the old value after `replacePokemon`, so a second listener sees the wrong one. Read it from the source event.
+- [ ] **`dialogue/ChoicePageBuilder.kt:62,96`:** options added before `appendInputField` are dropped silently, while the other order throws. Two options with the same text get the same value.
+- [ ] **`spawning/SwarmManager.kt:125`:** an unknown species spawns nothing until the swarm expires, without a message. Check it in `startSwarm`.
+- [ ] **Registration guards:** `listener/CobblemonEventHandler.register`, `evolution/EvolutionHookManager.initialize`, `boss/reward/BossRewardManager.register` and `manager/NPCInteractionManager.register` subscribe again on every call. Use the `AtomicBoolean` guard from `WildPokemonRules`.
+- [ ] **`progression/CatchStreakManager.kt`:** a plain map that keeps players forever, and nothing calls `registerCatch`. Document that the consumer must call it, and clear a player on quit or offer an expiry.
+
+**core**
+- [ ] **`scoreboard/ScoreboardManager.kt:77-95`:** the line text is also the score owner, so two equal lines replace each other. Use a fixed owner per line and send the text as the display.
+- [ ] **`region/RegionUtils.kt:35`:** `findSafeSpot` accepts any non-empty block as ground, including lava. Check for a solid top face and no fluid.
+- [ ] **`effect/ExplosionUtils.kt:13-18`:** promises an effect without damage, but `ExplosionInteraction.NONE` only protects blocks. Correct the KDoc and add a `damagesEntities` option.
+- [ ] **`effect/FireworkBuilder.kt:35`:** `flightDuration(ticks)` takes the vanilla flight level, not ticks.
+- [ ] **`text/TextUtils.kt:65`:** `gradient` splits emoji because it walks UTF-16 characters. Walk code points.
+- [ ] **`server/LuxServerManager.kt:11`:** `activeServer` is read from other threads and must be `@Volatile`.
+
+**commons**
+- [ ] **`command/tab/TabRegistry.kt`:** a handler registered for `Int::class.java` is never found, because the lookup uses the boxed class. Normalise both, as `InjectorRegistry` does.
+- [ ] **`command/scanning/CommandScanner.kt:35-46`:** one invalid command aborts the scan, and constructor failures are skipped without a log. Log each failure and continue. `ClasspathScanner.kt:50,65` also hides failures.
+- [ ] **`event/EventBus.kt:51-59`:** a `@Subscribe` method with a wrong signature is ignored silently, registering twice delivers twice, and the log shows `InvocationTargetException` instead of its cause. Document that only the exact event class matches.
+- [ ] **`math/RandomWeightedSet.kt:81`:** the rounding fallback returns the first entry instead of the last.
+- [ ] **`text/NumberFormatUtils.kt:40-46`:** 999,999 becomes `1000K`. This class and `TimeFormatUtils.kt:76-78` also follow the machine's locale: use `Locale.ROOT`.
+- [ ] **`text/ChatPaginator.kt:13,37,69`:** sends MiniMessage tags through `sendMessage`, which reads `&` codes, so players see raw tags. Confirm on each platform, then switch to `&` codes.
+- [ ] **`json/JsonUtils.kt:28-30,82`:** `fromJson<List<Foo>>` loses `Foo`, because it uses `T::class.java`: use a `TypeToken`. An invalid boolean gives `false` instead of the default.
+- [ ] **`gui/PaginatedGuiBuilder.kt`:** does not override `setAnimatedItem`, so the call chain falls back to `GuiBuilder`.
+- [ ] **`gui/GuiBuilder.kt:56,123`:** ignores a slot outside the GUI, while `GuiPane.setItem` throws. Throw in both.
+- [ ] **`config/gui/MenuNavigator.kt:28-46`:** an unknown menu ID does nothing, the history grows without limit, and `back` can open a menu that was closed long ago.
+- [ ] **`leaderboard/LeaderboardManager.kt:16`:** `getOrCreate` ignores `ascending` when the board exists.
+- [ ] **`data/CooldownManager.kt`, `config/gui/MenuItemCooldowns.kt`:** expired entries stay until the same key is checked again. Add the clean-up `TimeGateManager` has.
+- [ ] **`config/LuxConfig.kt:26-51`:** `save` and `reload` do nothing without a file, and `init` is public. Throw, and hide `init`.
+- [ ] **`command/annotation/Command.kt:11`:** `@Command` is allowed on functions but only read from classes. Remove the target.
+
+**neoforge**
+- [ ] **`init/NeoForgeInitScanner.kt:29`:** finds only classes that implement `InitializationTask` directly, not through a base class. Support it or document it.
+
+### 27.2 Internal clean-up, no API change
+- [ ] **Shared constants (`cobblemon`):** `lux_is_boss`, `lux_is_world_boss`, `lux_boss_id:`, `lux_interact:`, `lux_look_at_interactor` and the `raid_<uuid>` scoreboard ID are typed out in up to six files. Move them to one internal `LuxTags` object with `Entity.isLuxBoss()`.
+- [ ] **Repeated code (`cobblemon`):** `BattleBuilder` (three start methods), `DialogueBuilder.addPage`/`addDynamicPage`, `PokemonSpawner.spawnInFrontOf`/`spawnFromSpec`, `BossFxWrapper` (packet sending, radius `64.0`), `CobblemonEventHandler` (player lookup), the stat list in `PokemonInfoUtils.getEvSummary` and `PartySummaryFormatter.buildStatsText`.
+- [ ] **Repeated code (`commons`):** `PlaceholderManager.replace`/`replaceLines`; `PlayerInjector`/`OfflinePlayerInjector` suggestions; `IntegerInjector`/`NumberInjector`; the unit split in `TimeFormatUtils` (four times); `CommandScanner.registerAll`/`CommandManager.registerAll`; `ConfigGuiInterface.populate`/`ConfigMenuItem.placeInto`; `TimeGateManager`/`CooldownManager`.
+- [ ] **Repeated code (other modules):** `core` `LootTable.roll` repeats `RandomWeightedSet`; `database` `QueryBuilder`/`UpdateBuilder` repeat the connect, bind and catch steps; `discord` `UtilRole.grant`/`revoke`, `ComponentRegistry.dispatchButton`/`dispatchModal` and three equal catches in `DiscordCommandProcessor`; `bukkit` world and material injectors.
+- [ ] **Too much in one file:** `commons/config/ConfigService.kt` (loading, comments, serializers), `cobblemon/pokemon/WildPokemonBuilder.kt` (346 lines; split `configureAndAdd` by concern), `cobblemon/npc/builder/NPCBuilder.kt` (class cloning), `core/scoreboard/ScoreboardManager.kt` (two public classes).
+- [ ] **Dead or needless code:** `NPCBuilder.nativeBehaviors`, `WildPokemonBuilder.makeFlawless`, the private `title` in `LuxScoreboard`, `BossPhaseTaskWrapper.safeCreate*` (return `Any?`), `DirectAllOf.java`, `DirectInvoker.java` and `DirectToastListeners.java` (save one array copy each; keep only with a measurement).
+- [ ] **Fully qualified names inside code:** `LuxMenu`, `NeoForgeMenu`, `BukkitGuiListener`, `PokemonInfoUtils`, `AttributeUtils`, `PotionUtils`, `ToastUtils`. Use imports or import aliases. Replace the wildcard imports in `DialogueBuilder.kt:3-4`.
+- [ ] **Logging:** `System.err` and `printStackTrace` in `PokemonSerializer.kt:52-65` and both schedulers (`FabricLuxScheduler.kt:64`, `NeoForgeLuxScheduler.kt:66`) become SLF4J, with one catch instead of four.
+- [ ] **Magic numbers:** scoreboard packet modes `0/1/2`, party size `6` and `0..5`, `slotsPerBox = 30` beside `POKEMON_PER_BOX`, IV limit `31`, Hikari timeouts in `HikariDatabaseProvider.kt:56-57`.
+
+### 27.3 Public names and API shape (deprecate now, remove in 2.0)
+| Module | Now | Better | Why |
+|---|---|---|---|
+| commons | `ConfigGuiInterface`, `PaginatedConfigGuiInterface` | `ConfigMenu`, `PaginatedConfigMenu` | A class, not an interface; the package already says "menu" |
+| commons | `type` in `ConfigMenuItem`, `ConfigItemStack`, `MenuItemFrame` | `material` | Same value as `GuiItem.material`; keep reading the old config key |
+| commons | `DiscordWebHook.executeAsync` | `DiscordWebhook.send` | Usual spelling and verb |
+| commons | `LuxPlayer.parent` | `handle` | It is the native player, not a parent |
+| commons | `ExpiringMap` | `ExpiringSet` | It holds no values |
+| commons | `globalItems` in paginated GUIs | `pagedItems` | They are split over pages, not shown on all |
+| commons | `PlaceholderConditionDisplayRule.equals` | `expected` | Reads like the `equals` method |
+| commons | `getRemainingTime`, `getRemainingMillis`, `remaining` | `remainingMillis` | One name and unit for one value |
+| commons | `delay`, `period` in `LuxScheduler` | `delayTicks`, `periodTicks` | States the unit; also change the overrides |
+| core | `ScoreboardManager.createScoreboard` | `getOrCreateScoreboard` | Returns an existing board |
+| core | `TextUtils.formatHex` | `format` | Does the same |
+| core | `LootTable` | `WeightedLootTable` | Clashes with Minecraft's class |
+| cobblemon | `PCStorageManager.getStats`, `getPCAverageIVs` | `getAverageIvPercentage` | Returns one average, not stats |
+| cobblemon | `getLegendariesInPC` | `getSpecialRarityInPC` | Also returns Mythical and Ultra Beast |
+| cobblemon | `Pokemon.isPerfect` | `isMaxLevelAndFlawless` | Also needs level 100 |
+| cobblemon | `EvolutionHook.targetSpecies` | `sourceSpecies` | It is the species before evolving |
+| cobblemon | `saveToDatabaseAsync(playerUuid, pokemon, pokemonInstance)` | `save(ownerUuid, pokemonId, pokemon)` | `pokemon` is a UUID today, and any `DataStore` works |
+| cobblemon | `TagManager` | `SpeciesLabelManager` | Cobblemon calls them labels; tags are something else |
+| cobblemon | `npc.battle.BattleRegistry` | `NpcBattleCallbacks` | Same name as Cobblemon's class |
+| cobblemon | `LuxAIEventListener.subscribeToX` | `LuxAIEvents.onX` | It sends events; every other hook is `onX` |
+| cobblemon | `BossFxWrapper` | `PokemonEffects` | Works for any Pokemon |
+| cobblemon | `EvolutionHookManager.initialize` | `register` | Same as the other managers |
+| cobblemon | `WorldBossBattleAPI`, `MoLangCinematicAPI` | `BossBallHandler`, `MoLangTimelines` | "API" says nothing in an API |
+| discord | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | Same order as every other helper |
+| database | `AttributeManager` beside `Attributes` | `PersistentAttributes` | The names do not show which one to use |
+
+- [ ] **One builder style:** `core`, `NPCBuilder` and `BossBarBuilder` use `name(...)`, but `WildPokemonBuilder`, `PokemonItemBuilder`, `BattleBuilder` and `GuiBuilder` use `setName(...)`. Use the short form.
+- [ ] **One event style:** `*InterceptEvent`, `*AttemptEvent`, `*CompletedEvent` and raw Cobblemon events are mixed, and only some can be unsubscribed. Decide this with Phase 22, before new events are added. Use `isCancelled` everywhere (`RewardDistributionEvent.cancelled` differs).
+- [ ] **One way to return "not set":** `PokemonPersistenceBridge.getBoolean` gives `false`, while `getInt` and `getString` give null.
+- [ ] **One way to set an NPC party:** `party`, `partyFromProvider` and `addPokemon` override each other silently in `NPCBuilder`.
+- [ ] **Read-only results:** `AbstractCommandManager.getRegisteredCommandNames`, `LeaderboardManager.getIds`, `CommandProcessor.subCommands` and `DiscordEmbed.toJson` hand out live or misleading mutable objects. Return copies.
+- [ ] **Two location types:** `ConfigLocation.worldName` and `Location.world` have no conversion. Add one.
+- [ ] **Economy contracts:** `EconomyService` mixes `LuxPlayer` and `UUID` and cannot withdraw from an offline player. Add `UUID` versions.
+- [ ] **Pass-through helpers:** `EntityGlowUtils`, `WorldStateUtils`, `PlayerCooldownUtils`, `PotionUtils.apply/clear/has`, `StarterManager` and `PokemonPropertyManager.setAlpha/isAlpha` only call one existing method. Add no more, and deprecate these unless they gain behaviour.
+
+### 27.4 KDoc
+- [ ] **Missing on public API:** `BattleBuilder` and `BattleManager` methods, `NPCInteractionListener`, `PartyValidator`, `PartyRule`, `PokemonPersistenceBridge` accessors, `NPCBuilder` (`party`, `addPokemon`, `enableBattle`, `onInteract`, `onBattleEnd`), `NbtBuilder`, `EntityGlowUtils`, `PlayerCooldownUtils`, `QueryBuilder` and `UpdateBuilder` (`bind`, `map`, `execute`), `MigrationRunner`, the config types in `commons`, and `all`/`get` in the registry wrappers.
+- [ ] **Wrong:** `LuxTask.isCancelled` describes the opposite. `InteractionRegistry` promises that handlers survive a restart, but `NPCBuilder.onInteract` uses a new random ID each time. `InitializationTask` is called a marker interface. `LuxGuiBuilder`, `LuxGui` and `FabricLuxGui` do not exist.
+- [ ] **Internal notes in public KDoc:** `CookingManager`, `PokeballManager`, `TagManager` and `CommandSender` mention `TODO.md`. `FishingInterceptor`, `NPCFxExtensions`, `ToastManager`, `Registry`, `ReflectionUtils` and `ConfigService` explain why the code was written. Keep only what a consumer needs.
+
+**Done when:** every 27.1 entry has a test that failed before the fix, `./gradlew build` passes, the README shows no deprecated name, and the changelog lists every deprecation with its replacement.
+
 ## ⚪ Phase 25: Backlog, Deferred by Decision (2026-11-03)
 *Deliberately not scheduled. Revisit only when a real consumer asks.*
 - [ ] **Proxy support (Velocity/Bungee):** deferred. Groundwork only: keep `commons` free of single-process assumptions, and introduce a `MessageBus` contract with an in-process default so a networked implementation can be added later without breaking consumers. Build the proxy module when a consumer needs cross-server data.
