@@ -33,7 +33,7 @@ object BattleManager {
     }
 
     /**
-     * Runs [turnAction] and keeps the server alive if it throws a [RuntimeException].
+     * Runs [turnAction] like [runTurnSafely], but also sends every participant a fixed English message when it fails.
      *
      * A failed turn is logged, every participant is told, and [battle] is stopped without a winner.
      * Players leave the battle screen and can start a new battle right away.
@@ -41,16 +41,35 @@ object BattleManager {
      * @param battle The battle the turn belongs to.
      * @param turnAction The turn logic to run.
      */
+    @Deprecated("Sends a fixed message to the players. Use runTurnSafely and send your own.", ReplaceWith("runTurnSafely(battle, turnAction)"))
     fun executeCrashSafeTurn(battle: PokemonBattle, turnAction: () -> Unit) {
         try {
             // Execution context bounded by safety shell
             turnAction.invoke()
         } catch (t: RuntimeException) {
-            handleTurnFailure(battle, t)
+            handleTurnFailure(battle, t) { sendFailureMessage(battle) }
         }
     }
 
-    private fun handleTurnFailure(battle: PokemonBattle, t: Throwable) {
+    /**
+     * Runs [turnAction] and keeps the server alive if it throws a [RuntimeException].
+     *
+     * A failed turn is logged and [battle] is stopped without a winner. Players leave the battle
+     * screen and can start a new battle right away. No message is sent to them.
+     *
+     * @param battle The battle the turn belongs to.
+     * @param turnAction The turn logic to run.
+     * @return Whether the turn completed, or the exception it threw.
+     */
+    fun runTurnSafely(battle: PokemonBattle, turnAction: () -> Unit): TurnResult = try {
+        turnAction()
+        TurnResult.Completed
+    } catch (e: RuntimeException) {
+        handleTurnFailure(battle, e)
+        TurnResult.Failed(e)
+    }
+
+    private fun handleTurnFailure(battle: PokemonBattle, t: Throwable, beforeStop: () -> Unit = {}) {
         val battleId = battle.battleId
 
         logger.error("Turn engine execution error intercepted! Battle ID: {}", battleId, t)
@@ -58,24 +77,27 @@ object BattleManager {
 
         // Recover and terminate the compromised battle state safely to prevent full server crashes
         try {
-            val alertMessage = Component.literal("§c[LuxAPI] Combat processing collapsed due to an underlying engine exception. Combat aborted safely.")
-
-            battle.actors.forEach { actor ->
-                try {
-                    actor.sendMessage(alertMessage)
-                } catch (msgEx: NullPointerException) {
-                    logger.warn("Failed to dispatch error message to actor {}: {}", actor.uuid, msgEx.message)
-                } catch (msgEx: IllegalStateException) {
-                    logger.warn("Failed to dispatch error message to actor {}: {}", actor.uuid, msgEx.message)
-                }
-            }
-
+            beforeStop()
             stopOrRelease(battle)
             logger.info("Compromised combat session closed out successfully.")
         } catch (inner: IllegalStateException) {
             logger.warn("Secondary recovery failure - battle already terminated or in invalid state: {}", inner.message)
         } catch (inner: NullPointerException) {
             logger.warn("Secondary recovery failure - missing actor or battle reference: {}", inner.message)
+        }
+    }
+
+    private fun sendFailureMessage(battle: PokemonBattle) {
+        val alertMessage = Component.literal("§c[LuxAPI] Combat processing collapsed due to an underlying engine exception. Combat aborted safely.")
+
+        battle.actors.forEach { actor ->
+            try {
+                actor.sendMessage(alertMessage)
+            } catch (msgEx: NullPointerException) {
+                logger.warn("Failed to dispatch error message to actor {}: {}", actor.uuid, msgEx.message)
+            } catch (msgEx: IllegalStateException) {
+                logger.warn("Failed to dispatch error message to actor {}: {}", actor.uuid, msgEx.message)
+            }
         }
     }
 

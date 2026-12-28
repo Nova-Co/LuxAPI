@@ -28,9 +28,15 @@ fun LuxPlayer.forceBattlePlayer(opponent: LuxPlayer) {
 
 /**
  * Instantly initiates a standard 1v1 battle against an NPC Trainer.
+ * Sends the player a fixed English message on most failures.
  *
  * @param npcEntity The targeted NPC Trainer.
  */
+@Deprecated(
+    "Sends fixed messages to the player. Use LuxBattleBuilder.tryStartAgainstNPC and send your own.",
+    ReplaceWith("LuxBattleBuilder(this).tryStartAgainstNPC(npcEntity)")
+)
+@Suppress("DEPRECATION")
 fun LuxPlayer.forceBattleNPC(npcEntity: NPCEntity) {
     LuxBattleBuilder(this).startAgainstNPC(npcEntity)
 }

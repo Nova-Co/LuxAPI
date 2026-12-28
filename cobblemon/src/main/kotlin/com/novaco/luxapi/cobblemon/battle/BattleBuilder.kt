@@ -5,6 +5,10 @@ import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.battles.BattleFormat
 import com.cobblemon.mod.common.battles.BattleRegistry
 import com.cobblemon.mod.common.battles.BattleSide
+import com.cobblemon.mod.common.battles.BattleStartError
+import com.cobblemon.mod.common.battles.BattleStartResult
+import com.cobblemon.mod.common.battles.ErroredBattleStart
+import com.cobblemon.mod.common.battles.SuccessfulBattleStart
 import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.cobblemon.mod.common.battles.actor.PokemonBattleActor
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
@@ -50,116 +54,139 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
     }
 
     /**
-     * Starts a battle between the player and a wild Pokemon.
-     * The entity may have been added to the world in the same tick.
+     * Starts a battle between the player and a wild Pokemon, like [tryStartAgainstWild], without the reason for a failure.
      *
      * @param wildEntity The wild Pokemon to battle. It must already be in the world.
      * @return The started battle, or null if the player has no healthy Pokemon or the battle was refused.
      */
-    fun startAgainstWild(wildEntity: PokemonEntity): PokemonBattle? {
+    fun startAgainstWild(wildEntity: PokemonEntity): PokemonBattle? = tryStartAgainstWild(wildEntity).battleOrNull()
+
+    /**
+     * Starts a battle between the player and a wild Pokemon.
+     * The entity may have been added to the world in the same tick. No message is sent to the player.
+     *
+     * @param wildEntity The wild Pokemon to battle. It must already be in the world.
+     * @return The started battle, or the errors that prevented it. An exception from Cobblemon is a [BattleStartException].
+     */
+    fun tryStartAgainstWild(wildEntity: PokemonEntity): BattleStartResult {
         val serverPlayer = initiator.parent as ServerPlayer
         val battleParty = getBattleReadyParty(serverPlayer)
-        if (battleParty.isEmpty()) return null
+        if (battleParty.isEmpty()) return errored(noHealthyPokemon(serverPlayer))
         if (wildEntity.isAlive) PokemonSpawner.linkToEntity(wildEntity)
 
-        val format = if (isDoubleBattle) BattleFormat.GEN_9_DOUBLES else BattleFormat.GEN_9_SINGLES
-        val p1Side = BattleSide(PlayerBattleActor(serverPlayer.uuid, battleParty))
-        val wildBattlePokemon = BattlePokemon(wildEntity.pokemon)
-        val p2Side = BattleSide(PokemonBattleActor(wildEntity.uuid, wildBattlePokemon, -1F))
-
-        var activeBattle: PokemonBattle? = null
-
-        try {
-            Cobblemon.battleRegistry.startBattle(format, p1Side, p2Side).ifSuccessful { battle ->
-                activeBattle = battle
-            }
-        } catch (e: IllegalStateException) {
-            logger.warn("Wild battle aborted - Entity or Player state invalid (already in battle/despawned): {}", e.message)
-        } catch (e: IllegalArgumentException) {
-            logger.warn("Wild battle aborted - Invalid battle format or actor configuration: {}", e.message)
-        } catch (e: NullPointerException) {
-            logger.warn("Wild battle aborted - Target entity/pokemon data missing or null: {}", e.message)
-        } catch (e: ConcurrentModificationException) {
-            logger.warn("Wild battle aborted - Concurrency conflict in BattleRegistry: {}", e.message)
+        return catchingBattleErrors("Wild") {
+            val playerSide = BattleSide(PlayerBattleActor(serverPlayer.uuid, battleParty))
+            val wildSide = BattleSide(PokemonBattleActor(wildEntity.uuid, BattlePokemon(wildEntity.pokemon), -1F))
+            Cobblemon.battleRegistry.startBattle(battleFormat(), playerSide, wildSide)
         }
-
-        return activeBattle
     }
 
-    fun startAgainstPlayer(opponent: LuxPlayer): PokemonBattle? {
-        val p1 = initiator.parent as ServerPlayer
-        val p2 = opponent.parent as ServerPlayer
+    /**
+     * Starts a battle between two players, like [tryStartAgainstPlayer], without the reason for a failure.
+     *
+     * @param opponent The player to battle.
+     * @return The started battle, or null if a player has no healthy Pokemon or the battle was refused.
+     */
+    fun startAgainstPlayer(opponent: LuxPlayer): PokemonBattle? = tryStartAgainstPlayer(opponent).battleOrNull()
 
-        val p1Party = getBattleReadyParty(p1)
-        val p2Party = getBattleReadyParty(p2)
-        if (p1Party.isEmpty() || p2Party.isEmpty()) return null
+    /**
+     * Starts a battle between two players. No message is sent to them.
+     *
+     * @param opponent The player to battle.
+     * @return The started battle, or the errors that prevented it. An exception from Cobblemon is a [BattleStartException].
+     */
+    fun tryStartAgainstPlayer(opponent: LuxPlayer): BattleStartResult {
+        val players = listOf(initiator.parent as ServerPlayer, opponent.parent as ServerPlayer)
+        val parties = players.map { getBattleReadyParty(it) }
+        val withoutPokemon = players.filterIndexed { index, _ -> parties[index].isEmpty() }
+        if (withoutPokemon.isNotEmpty()) return errored(*withoutPokemon.map { noHealthyPokemon(it) }.toTypedArray())
 
-        val format = if (isDoubleBattle) BattleFormat.GEN_9_DOUBLES else BattleFormat.GEN_9_SINGLES
-        val p1Side = BattleSide(PlayerBattleActor(p1.uuid, p1Party))
-        val p2Side = BattleSide(PlayerBattleActor(p2.uuid, p2Party))
-
-        var activeBattle: PokemonBattle? = null
-
-        try {
-            Cobblemon.battleRegistry.startBattle(format, p1Side, p2Side).ifSuccessful { battle ->
-                activeBattle = battle
-            }
-        } catch (e: IllegalStateException) {
-            logger.warn("PvP battle aborted - One of the players is in an invalid state or already battling: {}", e.message)
-        } catch (e: IllegalArgumentException) {
-            logger.warn("PvP battle aborted - Invalid battle configuration: {}", e.message)
-        } catch (e: NullPointerException) {
-            logger.warn("PvP battle aborted - Player session or party data was null: {}", e.message)
-        } catch (e: ConcurrentModificationException) {
-            logger.warn("PvP battle aborted - Registry conflict during battle registration: {}", e.message)
+        return catchingBattleErrors("PvP") {
+            val (side1, side2) = players.zip(parties) { player, party -> BattleSide(PlayerBattleActor(player.uuid, party)) }
+            Cobblemon.battleRegistry.startBattle(battleFormat(), side1, side2)
         }
-
-        return activeBattle
     }
 
+    /**
+     * Starts a battle between the player and an NPC, and sends the player a fixed English message on most failures.
+     *
+     * @param npcEntity The NPC to battle.
+     * @return The started battle, or null if it did not start.
+     */
+    @Deprecated("Sends fixed messages to the player. Use tryStartAgainstNPC and send your own.", ReplaceWith("tryStartAgainstNPC(npcEntity)"))
     fun startAgainstNPC(npcEntity: NPCEntity): PokemonBattle? {
         val serverPlayer = initiator.parent as ServerPlayer
-
-        if (npcEntity.isInBattle() || BattleRegistry.getBattleByParticipatingPlayer(serverPlayer) != null) {
-            return null
-        }
-
-        val p1Party = getBattleReadyParty(serverPlayer)
-        if (p1Party.isEmpty()) {
+        if (busyError(serverPlayer, npcEntity) != null) return null
+        if (getBattleReadyParty(serverPlayer).isEmpty()) {
             serverPlayer.sendSystemMessage(Component.literal("§cYou don't have any conscious Pokemon to battle with!"))
             return null
         }
 
-        val format = if (isDoubleBattle) BattleFormat.GEN_9_DOUBLES else BattleFormat.GEN_9_SINGLES
-        var activeBattle: PokemonBattle? = null
+        val result = tryStartAgainstNPC(npcEntity)
+        if (result is ErroredBattleStart) serverPlayer.sendSystemMessage(Component.literal(legacyMessage(result)))
+        return result.battleOrNull()
+    }
 
-        try {
+    /**
+     * Starts a battle between the player and an NPC. No message is sent to the player.
+     *
+     * @param npcEntity The NPC to battle.
+     * @return The started battle, or the errors that prevented it. An exception from Cobblemon is a [BattleStartException].
+     */
+    fun tryStartAgainstNPC(npcEntity: NPCEntity): BattleStartResult {
+        val serverPlayer = initiator.parent as ServerPlayer
+        busyError(serverPlayer, npcEntity)?.let { return errored(it) }
+        if (getBattleReadyParty(serverPlayer).isEmpty()) return errored(noHealthyPokemon(serverPlayer))
+
+        return catchingBattleErrors("NPC") {
             com.cobblemon.mod.common.battles.BattleBuilder.pvn(
                 player = serverPlayer,
                 npcEntity = npcEntity,
-                battleFormat = format,
+                battleFormat = battleFormat(),
                 cloneParties = false,
                 healFirst = false
-            ).ifSuccessful { battle ->
-                activeBattle = battle
-            }.ifErrored { error ->
-                val errorMsg = error.errors.joinToString(", ") { it.javaClass.simpleName }
-                serverPlayer.sendSystemMessage(Component.literal("§cFailed to start battle: $errorMsg"))
-            }
-        } catch (e: IllegalStateException) {
-            logger.warn("NPC battle aborted - NPC or Player in invalid state: {}", e.message)
-            serverPlayer.sendSystemMessage(Component.literal("§cThis NPC is currently unavailable for battle."))
-        } catch (e: IllegalArgumentException) {
-            logger.warn("NPC battle aborted - Format or configuration mismatch: {}", e.message)
-            serverPlayer.sendSystemMessage(Component.literal("§cBattle configuration error."))
-        } catch (e: NullPointerException) {
-            logger.warn("NPC battle aborted - NPC party/data was null: {}", e.message)
-            serverPlayer.sendSystemMessage(Component.literal("§cAn internal data error prevented this NPC battle."))
-        } catch (e: ConcurrentModificationException) {
-            logger.warn("NPC battle aborted - BattleRegistry concurrent modification: {}", e.message)
-            serverPlayer.sendSystemMessage(Component.literal("§cServer busy, please try again."))
+            )
         }
-
-        return activeBattle
     }
+
+    private fun battleFormat(): BattleFormat = if (isDoubleBattle) BattleFormat.GEN_9_DOUBLES else BattleFormat.GEN_9_SINGLES
+
+    private fun errored(vararg errors: BattleStartError) = ErroredBattleStart(mutableSetOf(*errors))
+
+    private fun noHealthyPokemon(player: ServerPlayer): BattleStartError =
+        BattleStartError.insufficientPokemon(player, battleFormat().battleType.slotsPerActor, 0)
+
+    private fun busyError(player: ServerPlayer, npcEntity: NPCEntity): BattleStartError? = when {
+        BattleRegistry.getBattleByParticipatingPlayer(player) != null -> BattleStartError.alreadyInBattle(player)
+        npcEntity.isInBattle() -> BattleStartError.targetIsBusy(npcEntity.name)
+        else -> null
+    }
+
+    private fun BattleStartResult.battleOrNull(): PokemonBattle? = (this as? SuccessfulBattleStart)?.battle
+
+    private inline fun catchingBattleErrors(kind: String, start: () -> BattleStartResult): BattleStartResult = try {
+        start()
+    } catch (e: IllegalStateException) {
+        failed(kind, e)
+    } catch (e: IllegalArgumentException) {
+        failed(kind, e)
+    } catch (e: NullPointerException) {
+        failed(kind, e)
+    } catch (e: ConcurrentModificationException) {
+        failed(kind, e)
+    }
+
+    private fun failed(kind: String, cause: RuntimeException): BattleStartResult {
+        logger.warn("{} battle aborted", kind, cause)
+        return errored(BattleStartException(cause))
+    }
+
+    private fun legacyMessage(result: ErroredBattleStart): String =
+        when (result.errors.filterIsInstance<BattleStartException>().firstOrNull()?.cause) {
+            null -> "§cFailed to start battle: " + result.errors.joinToString(", ") { it.javaClass.simpleName }
+            is IllegalStateException -> "§cThis NPC is currently unavailable for battle."
+            is IllegalArgumentException -> "§cBattle configuration error."
+            is NullPointerException -> "§cAn internal data error prevented this NPC battle."
+            else -> "§cServer busy, please try again."
+        }
 }

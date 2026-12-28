@@ -1,6 +1,7 @@
 package com.novaco.luxapi.cobblemon.battle
 
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
+import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
 import com.cobblemon.mod.common.battles.ActiveBattlePokemon
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.net.messages.client.battle.BattleEndPacket
@@ -11,10 +12,12 @@ import com.novaco.luxapi.commons.scheduler.LuxTask
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isA
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -22,6 +25,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
+@Suppress("DEPRECATION")
 class BattleManagerTest {
 
     companion object {
@@ -102,5 +106,45 @@ class BattleManagerTest {
 
         verify(task, never()).cancel()
         BattleInterceptor.unregister(battle)
+    }
+
+    @Test
+    fun `runTurnSafely reports the error, stops the battle and messages nobody`() {
+        val battle = battleWithHealthTrigger()
+        val actor = mock<BattleActor>()
+        whenever(battle.actors).thenReturn(listOf(actor))
+        val error = IllegalArgumentException("bad turn")
+
+        val result = BattleManager.runTurnSafely(battle) { throw error }
+
+        assertEquals(TurnResult.Failed(error), result)
+        verify(battle).stop()
+        verify(actor, never()).sendMessage(any())
+    }
+
+    @Test
+    fun `runTurnSafely reports a completed turn`() {
+        val battle = battleWithHealthTrigger()
+        var turns = 0
+
+        assertEquals(TurnResult.Completed, BattleManager.runTurnSafely(battle) { turns++ })
+
+        assertEquals(1, turns)
+        verify(battle, never()).stop()
+        BattleInterceptor.unregister(battle)
+    }
+
+    @Test
+    fun `executeCrashSafeTurn still tells the participants before it stops the battle`() {
+        val battle = battleWithHealthTrigger()
+        val actor = mock<BattleActor>()
+        whenever(battle.actors).thenReturn(listOf(actor))
+
+        BattleManager.executeCrashSafeTurn(battle) { throw IllegalArgumentException("bad turn") }
+
+        inOrder(actor, battle) {
+            verify(actor).sendMessage(any())
+            verify(battle).stop()
+        }
     }
 }
