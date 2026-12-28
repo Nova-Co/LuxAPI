@@ -5,11 +5,13 @@ import com.novaco.luxapi.database.service.DatabaseService
 import com.novaco.luxapi.database.service.impl.HikariDatabaseProvider
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.sql.Connection
 import java.sql.SQLException
 
 open class MigrationRunnerTest {
@@ -100,6 +102,54 @@ open class MigrationRunnerTest {
             }
         }
     }
+
+    @Test
+    fun `test migration that throws a non SQL exception is rolled back`() {
+        val failure = IllegalStateException("simulated failure")
+        registerFailingInsert(failure)
+
+        val thrown = assertThrows(IllegalStateException::class.java) { MigrationRunner.applyPending(service) }
+
+        assertSame(failure, thrown)
+        assertEquals(0, count("t"))
+        assertEquals(1, count("schema_migrations"))
+    }
+
+    @Test
+    fun `test failed rollback neither commits the migration nor hides its exception`() {
+        val failure = SQLException("simulated failure")
+        val rollbackFailure = SQLException("simulated rollback failure")
+        registerFailingInsert(failure)
+        val brokenRollback = object : DatabaseService by service {
+            override fun getConnection(): Connection {
+                val connection = service.getConnection()
+                return object : Connection by connection {
+                    override fun rollback() = throw rollbackFailure
+                }
+            }
+        }
+
+        val thrown = assertThrows(SQLException::class.java) { MigrationRunner.applyPending(brokenRollback) }
+
+        assertSame(failure, thrown)
+        assertEquals(listOf(rollbackFailure), thrown.suppressed.toList())
+        assertEquals(0, count("t"))
+    }
+
+    private fun registerFailingInsert(failure: Exception) {
+        MigrationRunner.register(
+            "economy",
+            Migration(1, "table") { conn -> conn.createStatement().use { it.execute("CREATE TABLE t (id INTEGER)") } },
+            Migration(2, "broken") { conn ->
+                conn.createStatement().use { it.execute("INSERT INTO t VALUES (1)") }
+                throw failure
+            }
+        )
+    }
+
+    protected fun count(table: String): Int = service.getConnection().use { connection ->
+        connection.createStatement().executeQuery("SELECT COUNT(*) FROM $table").use { it.next(); it.getInt(1) }
+    }
 }
 
 /**
@@ -126,9 +176,5 @@ class MigrationRunnerH2Test : MigrationRunnerTest() {
 
         assertEquals(0, count("t"))
         assertEquals(1, count("schema_migrations"))
-    }
-
-    private fun count(table: String): Int = service.getConnection().use { connection ->
-        connection.createStatement().executeQuery("SELECT COUNT(*) FROM $table").use { it.next(); it.getInt(1) }
     }
 }

@@ -2,6 +2,7 @@ package com.novaco.luxapi.database.migration
 
 import com.novaco.luxapi.database.service.DatabaseService
 import org.slf4j.LoggerFactory
+import java.sql.Connection
 import java.sql.SQLException
 
 /**
@@ -99,13 +100,24 @@ object MigrationRunner {
 
                 connection.commit()
                 logger.info("Applied migration {}:{} - {}", module, migration.version, migration.description)
-            } catch (e: SQLException) {
-                connection.rollback()
-                logger.error("Migration {}:{} failed - {}", module, migration.version, migration.description, e)
-                throw e
-            } finally {
                 connection.autoCommit = originalAutoCommit
+            } catch (e: Throwable) {
+                logger.error("Migration {}:{} failed - {}", module, migration.version, migration.description, e)
+                undo(connection, originalAutoCommit, e)
+                throw e
             }
+        }
+    }
+
+    /**
+     * Rolls back and only then restores auto-commit, because turning it on commits an open transaction.
+     */
+    private fun undo(connection: Connection, autoCommit: Boolean, failure: Throwable) {
+        try {
+            connection.rollback()
+            connection.autoCommit = autoCommit
+        } catch (e: SQLException) {
+            failure.addSuppressed(e)
         }
     }
 }
