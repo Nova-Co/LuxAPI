@@ -237,9 +237,15 @@ class GlobalTradeManagerTest {
         assertEquals(80.0, economy.balances[sellerUuid])  // received 100 - 20% tax
     }
 
-    private class Sale(others: List<TradeListing> = emptyList()) {
+    private val invalidPrices = listOf(-5.0, 0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
+
+    private class Sale(others: List<TradeListing> = emptyList(), price: Double = 100.0) {
         val buyerUuid: UUID = UUID.randomUUID()
-        val listing = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Merchant", "serialized_data", 100.0, createdAt = 1L)
+        val buyer = mock<LuxPlayer>().also {
+            whenever(it.uniqueId).thenReturn(buyerUuid)
+            whenever(it.name).thenReturn("Buyer")
+        }
+        val listing = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Merchant", "serialized_data", price, createdAt = 1L)
         val listings = (listOf(listing) + others).associateByTo(linkedMapOf()) { it.listingId }
         val economy = FakeEconomyService().also { it.balances[buyerUuid] = 200.0 }
         val pokemon = mock<Pokemon>()
@@ -249,8 +255,6 @@ class GlobalTradeManagerTest {
         }
 
         fun buy(): TradeResult {
-            val buyer = mock<LuxPlayer>()
-            whenever(buyer.uniqueId).thenReturn(buyerUuid)
             return purchaseListingCore(
                 buyer, party, mock<PCStore>(), listing.listingId, listings, economy, deserialize = { pokemon }
             )
@@ -471,5 +475,67 @@ class GlobalTradeManagerTest {
 
         assertFalse(result)
         assertEquals(1, listings.size)
+    }
+
+    @Test
+    fun `listPokemonCore rejects a price that is not a positive number`() {
+        val party = mock<PlayerPartyStore>()
+        val pokemon = mock<Pokemon>()
+        val pokemonUuid = UUID.randomUUID()
+        whenever(pokemon.uuid).thenReturn(pokemonUuid)
+        whenever(party.get(pokemonUuid)).thenReturn(pokemon)
+        whenever(party.occupied()).thenReturn(3)
+        val listings = mutableMapOf<UUID, TradeListing>()
+
+        invalidPrices.forEach { price ->
+            assertFalse(
+                listPokemonCore(party, pokemon, UUID.randomUUID(), "Merchant", price, listings, serialize = { "data" }),
+                "price $price"
+            )
+        }
+
+        verify(party, never()).remove(pokemon)
+        assertTrue(listings.isEmpty())
+    }
+
+    @Test
+    fun `purchaseListingCore refuses a stored listing with an invalid price`() {
+        invalidPrices.forEach { price ->
+            val sale = Sale(price = price)
+
+            assertTrue(sale.buy() is TradeResult.Failure, "price $price")
+            sale.assertUndone()
+        }
+    }
+
+    @Test
+    fun `purchaseListingCore changes nothing when a tax rule returns NaN`() {
+        TradeTaxManager.registerTaxCalculator { _, _, _ -> Double.NaN }
+        val sale = Sale()
+
+        assertThrows<IllegalStateException> { sale.buy() }
+        sale.assertUndone()
+    }
+
+    @Test
+    fun `purchaseListingCore keeps a paid pokemon as the buyer's listing when it cannot be handed over`() {
+        val newer = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Other", "other_data", 5.0, createdAt = 2L)
+        val sale = Sale(listOf(newer))
+        whenever(sale.party.add(sale.pokemon)).thenReturn(false)
+
+        assertTrue(sale.buy() is TradeResult.Failure)
+
+        assertEquals(100.0, sale.economy.balances[sale.buyerUuid])
+        assertEquals(100.0, sale.economy.balances[sale.listing.sellerUuid])
+        val held = sale.listing.copy(sellerUuid = sale.buyerUuid, sellerName = "Buyer")
+        assertEquals(listOf(held, newer), sale.listings.values.toList())
+
+        whenever(sale.party.add(sale.pokemon)).thenReturn(true)
+        val collected = cancelListingCore(
+            sale.buyer, sale.party, mock<PCStore>(), held.listingId, sale.listings, deserialize = { sale.pokemon }
+        )
+
+        assertTrue(collected)
+        assertEquals(listOf(newer), sale.listings.values.toList())
     }
 }

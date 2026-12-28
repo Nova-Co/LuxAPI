@@ -3,6 +3,7 @@ package com.novaco.luxapi.cobblemon.economy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 
 class TradeTaxManagerTest {
@@ -59,5 +60,19 @@ class TradeTaxManagerTest {
         val tax = TradeTaxManager.calculateTax(UUID.randomUUID(), 100.0)
 
         assertEquals(0.0, tax)
+    }
+
+    @Test
+    fun `a rule that returns NaN is an error`() {
+        TradeTaxManager.registerTaxCalculator { _, _, _ -> Double.NaN }
+
+        assertThrows<IllegalStateException> { TradeTaxManager.calculateTax(UUID.randomUUID(), 100.0) }
+    }
+
+    @Test
+    fun `a negative or NaN price is rejected`() {
+        listOf(-5.0, Double.NaN).forEach { price ->
+            assertThrows<IllegalArgumentException> { TradeTaxManager.calculateTax(UUID.randomUUID(), price) }
+        }
     }
 }

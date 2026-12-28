@@ -53,9 +53,9 @@ object GlobalTradeManager {
      * removed from [seller]'s party — it does not exist anywhere else until the listing is
      * purchased ([purchaseListing]) or cancelled ([cancelListing]).
      *
-     * Fails (returns `false`, nothing is changed) if [pokemon] isn't actually in [seller]'s
-     * party, or if removing it would leave the server's `preventCompletePartyDeposit` config
-     * guard violated (same rule Phase 6's PC deposit already enforces).
+     * Fails (returns `false`, nothing is changed) if [price] is not a finite number above zero, if
+     * [pokemon] isn't actually in [seller]'s party, or if removing it would leave the server's
+     * `preventCompletePartyDeposit` config guard violated.
      */
     fun listPokemon(seller: LuxPlayer, pokemon: Pokemon, price: Double): Boolean {
         return listPokemonCore(seller.getParty(), pokemon, seller.uniqueId, seller.name, price, editListings())
@@ -73,6 +73,11 @@ object GlobalTradeManager {
      * the refund fails as well, the buyer keeps the Pokémon they paid for, and the amount owed to
      * the seller is logged as an error. An economy service must therefore not throw after it has
      * already moved the money.
+     *
+     * If the Pokémon cannot be handed over after the payment, for example because the buyer's
+     * storage filled up during it, nobody is refunded and the result is a
+     * [TradeResult.Failure]. The listing then belongs to the buyer, who collects the Pokémon with
+     * [cancelListing]. Until then it stays for sale at the same price, paid to the buyer.
      */
     fun purchaseListing(buyer: LuxPlayer, listingId: UUID): TradeResult {
         return purchaseListingCore(
@@ -105,6 +110,7 @@ internal fun listPokemonCore(
     listings: MutableMap<UUID, TradeListing>,
     serialize: (Pokemon) -> String = PokemonSerializer::serializeToBase64
 ): Boolean {
+    if (!isValidPrice(price)) return false
     if (party.get(pokemon.uuid) == null) return false
     if (Cobblemon.config.preventCompletePartyDeposit && party.occupied() == 1) return false
 
@@ -121,6 +127,11 @@ internal fun listPokemonCore(
 
     return true
 }
+
+/**
+ * Returns whether a Pokémon can be sold for [price]: a finite number above zero.
+ */
+private fun isValidPrice(price: Double): Boolean = price.isFinite() && price > 0.0
 
 /**
  * Places [pokemon] into [party] if it has room, otherwise falls back to [pc]. Returns `false`
@@ -155,6 +166,10 @@ internal fun purchaseListingCore(
         return TradeResult.Failure("You cannot buy your own listing.")
     }
 
+    if (!isValidPrice(listing.price)) {
+        return TradeResult.Failure("This listing has an invalid price and cannot be purchased.")
+    }
+
     val pokemon = deserialize(listing.pokemonBase64)
         ?: return TradeResult.Failure("This listing's data is corrupted and cannot be purchased.")
 
@@ -185,7 +200,14 @@ internal fun purchaseListingCore(
         )
     }
 
-    grantPokemon(party, pc, pokemon)
+    if (!grantPokemon(party, pc, pokemon)) {
+        restoreListing(listings, listing.copy(sellerUuid = buyer.uniqueId, sellerName = buyer.name))
+        logger.error(
+            "Listing {} was paid for by {} ({}), but the Pokemon could not be handed over. It is now their listing",
+            listingId, buyer.name, buyer.uniqueId
+        )
+        return TradeResult.Failure("You paid for this Pokémon but have no room for it. Cancel the listing to collect it.")
+    }
 
     return TradeResult.Success(pokemon)
 }

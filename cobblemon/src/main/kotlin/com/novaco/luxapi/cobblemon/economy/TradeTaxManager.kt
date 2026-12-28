@@ -21,12 +21,17 @@ object TradeTaxManager {
      * Folds [price] through every registered [TradeTaxCalculator] and returns the final tax
      * amount, clamped to `[0.0, price]` so a misconfigured rule can never invert or exceed
      * the sale price.
+     *
+     * @throws IllegalArgumentException if [price] is negative or NaN.
+     * @throws IllegalStateException if the rules return NaN.
      */
     fun calculateTax(sellerUuid: UUID, price: Double): Double {
+        require(price >= 0.0) { "price must not be negative or NaN: $price" }
         var tax = 0.0
         for (calculator in calculators) {
             tax = calculator.calculateTax(sellerUuid, price, tax)
         }
+        check(!tax.isNaN()) { "A trade tax rule returned NaN for price $price" }
         return tax.coerceIn(0.0, price)
     }
 }
