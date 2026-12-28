@@ -11,6 +11,7 @@ import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhase
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.listener.UncatchableManager
+import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.bossbar.buildBossBar
@@ -146,8 +147,7 @@ class WildPokemonBuilder(private val speciesName: String) {
     fun setInvulnerable(value: Boolean = true) = apply { this.invulnerable = value }
 
     /**
-     * Attaches a display name for a Boss Bar.
-     * (Requires a Tick Manager to render and update the bar dynamically).
+     * Makes the Pokémon a boss and shows a boss bar with this name to players within 50 blocks.
      */
     fun setBossBar(name: String) = apply { this.bossBarName = name }
 
@@ -180,19 +180,31 @@ class WildPokemonBuilder(private val speciesName: String) {
      */
     fun setCustomMaxHealth(hp: Double) = apply { this.customMaxHealth = hp }
 
-    /** Links this Pokémon to a custom drop table ID for external event handling. */
+    /** Only adds the tag `lux_loot:<lootId>`. */
+    @Deprecated("LuxAPI does not act on this option. Give loot from BossHooks.onBossDefeated or DropInterceptor.", ReplaceWith("addTag(\"lux_loot:\$lootId\")"))
     fun setCustomLoot(lootId: String) = apply { this.customLootId = lootId }
 
-    /** Sets a trigger phrase. Useful for interrupting battles to play cutscenes or quests. */
+    /** Only adds the tag `lux_trigger:<trigger>`. */
+    @Deprecated("LuxAPI does not act on this option. Add a tag and read it in your own listener.", ReplaceWith("addTag(\"lux_trigger:\$trigger\")"))
     fun setInteractTrigger(trigger: String) = apply { this.interactTrigger = trigger }
 
-    /** Prevents this Pokémon from dropping vanilla EXP upon defeat. */
+    /**
+     * Stops this Pokémon from dropping experience orbs when it dies in the world.
+     * Experience that Pokémon earn in battle does not change.
+     */
     fun setDisableExp(value: Boolean = true) = apply { this.disableExp = value }
 
-    /** Marks this Pokémon as hostile. (Requires custom AI/Event listener to actively attack players). */
+    /** Only adds the tag `lux_hostile`. */
+    @Deprecated("LuxAPI does not act on this option. Add your own AI with CustomAIBuilder.", ReplaceWith("addTag(\"lux_hostile\")"))
     fun setHostile(value: Boolean = true) = apply { this.hostile = value }
 
-    /** Restricts interaction to players holding a specific permission node. */
+    /**
+     * Lets only players with this permission node battle or catch the Pokémon.
+     * It does not stop them from hitting it in the world.
+     *
+     * LuxAPI sends no message to a player it refuses. On NeoForge, announce the node with
+     * `LuxPermissions.declare` when your mod starts, otherwise only operators have it.
+     */
     fun setPermission(permission: String) = apply { this.requirePermission = permission }
 
     /**
@@ -207,7 +219,7 @@ class WildPokemonBuilder(private val speciesName: String) {
      *
      * @param serverLevel The world/dimension to spawn the Pokémon in.
      * @param spawnPos The exact XYZ coordinates for the spawn.
-     * @return The spawned [PokemonEntity], or null if the species is invalid.
+     * @return The spawned [PokemonEntity], or null if the species is invalid or the world refused the spawn.
      */
     fun spawn(serverLevel: ServerLevel, spawnPos: Vec3): PokemonEntity? {
         // Resolve Species
@@ -224,6 +236,16 @@ class WildPokemonBuilder(private val speciesName: String) {
         val pokemonEntity = CobblemonEntities.POKEMON.create(serverLevel) ?: return null
         pokemonEntity.pokemon = pokemon
         pokemonEntity.setPos(spawnPos.x, spawnPos.y, spawnPos.z)
+
+        return configureAndAdd(serverLevel, pokemonEntity)
+    }
+
+    /**
+     * Applies this configuration to [pokemonEntity] and adds it to [serverLevel].
+     * Returns null, without starting a boss, if the world refused it.
+     */
+    internal fun configureAndAdd(serverLevel: ServerLevel, pokemonEntity: PokemonEntity): PokemonEntity? {
+        val pokemon = pokemonEntity.pokemon
 
         // Apply Visuals and Base Tags
         if (customName != null) {
@@ -263,19 +285,8 @@ class WildPokemonBuilder(private val speciesName: String) {
             pokemonEntity.getAttribute(Attributes.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
         }
 
-        // Handle Boss Bar setup via Tag
         if (bossBarName != null) {
             pokemonEntity.addTag("lux_is_boss")
-
-            val bossBar = buildBossBar(bossBarName!!) {
-                color(BossEvent.BossBarColor.RED)
-                overlay(BossEvent.BossBarOverlay.NOTCHED_10)
-                darkenScreen(true)
-                playBossMusic(true)
-            }
-
-            BossBarManager.register(pokemonEntity, bossBar, radius = 50.0)
-            BossHpSynchronizer.bindToBossBar(pokemonEntity)
         }
 
         // Apply World Boss Modifiers
@@ -303,12 +314,26 @@ class WildPokemonBuilder(private val speciesName: String) {
         // Apply Advanced Hooks
         if (customLootId != null) pokemonEntity.addTag("lux_loot:$customLootId")
         if (interactTrigger != null) pokemonEntity.addTag("lux_trigger:$interactTrigger")
-        if (disableExp) pokemonEntity.addTag("lux_no_exp")
+        if (disableExp) {
+            pokemonEntity.addTag(WildPokemonRules.NO_EXPERIENCE_TAG)
+            pokemonEntity.skipDropExperience()
+        }
         if (hostile) pokemonEntity.addTag("lux_hostile")
-        if (requirePermission != null) pokemonEntity.addTag("lux_permission:$requirePermission")
+        if (requirePermission != null) pokemonEntity.addTag(WildPokemonRules.PERMISSION_TAG_PREFIX + requirePermission)
 
         // Spawn into the World
-        PokemonSpawner.addToWorld(serverLevel, pokemonEntity)
+        if (!PokemonSpawner.addToWorld(serverLevel, pokemonEntity)) return null
+
+        bossBarName?.let { name ->
+            val bossBar = buildBossBar(name) {
+                color(BossEvent.BossBarColor.RED)
+                overlay(BossEvent.BossBarOverlay.NOTCHED_10)
+                darkenScreen(true)
+                playBossMusic(true)
+            }
+            BossBarManager.register(pokemonEntity, bossBar, radius = 50.0)
+            BossHpSynchronizer.bindToBossBar(pokemonEntity)
+        }
 
         if (phases.isNotEmpty()) {
             BossPhaseManager.registerPhases(pokemonEntity.uuid, phases)

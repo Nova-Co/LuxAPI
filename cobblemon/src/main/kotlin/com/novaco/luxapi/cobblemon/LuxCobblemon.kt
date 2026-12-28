@@ -4,6 +4,7 @@ import com.novaco.luxapi.cobblemon.boss.BossDefeatListener
 import com.novaco.luxapi.cobblemon.boss.BossHpSynchronizer
 import com.novaco.luxapi.cobblemon.listener.CobblemonEventHandler
 import com.novaco.luxapi.cobblemon.listener.UncatchableManager
+import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.NPCInteractionManager
 import com.novaco.luxapi.cobblemon.npc.battle.BattleEventListener
 import com.novaco.luxapi.cobblemon.npc.tracker.NPCTracker
@@ -46,6 +47,7 @@ object LuxCobblemon {
         // Boss Framework Registrations
         BossDefeatListener.register()
         UncatchableManager.register()
+        WildPokemonRules.register()
 
         // Dynamic check for optional ecosystems (e.g., Database)
         checkOptionalModules()
