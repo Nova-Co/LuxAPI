@@ -40,6 +40,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Spawning an NPC turned battles on or off for every NPC of the same class.
 - Boss bars were never shown, and one failing listener could cancel the rewards and leave a defeated boss in the world.
 - `WildPokemonBuilder.setPermission` and `setDisableExp` had no effect, and `spawn` reported success when the world refused it.
+- `BattleRuleManager` species bans and level caps were never applied.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 

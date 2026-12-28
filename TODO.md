@@ -249,7 +249,7 @@
 
 ### 27.1 Wrong behaviour
 **cobblemon**
-- [ ] **`battle/BattleRuleManager.kt:59-73`: species bans and level caps never apply** (confirmed in the Cobblemon 1.8.4 sources). `BATTLE_STARTED_PRE` fires before Cobblemon fills `activePokemon`, so `getPokemonOnSide` is empty. Read `event.battle.actors.flatMap { it.pokemonList }`, as `WildPokemonRules` does, and replace the mocked test with a real battle.
+- [x] ~~**`battle/BattleRuleManager.kt`: species bans and level caps never applied**~~ **Fixed 2026-12-28:** `BATTLE_STARTED_PRE` fires before Cobblemon fills `activePokemon`, so `getPokemonOnSide` was empty. The rules now read `event.battle.actors` and their `pokemonList`, which covers the whole team, and the tests use a real `PokemonBattle` instead of a mocked one.
 - [ ] **`pokemon/WildPokemonBuilder.kt:120-128`:** `setFlawless` and `randomizeIVs` loop over `Stats.values()`, which includes accuracy and evasion. Cobblemon stores them, but its save format accepts permanent stats only. Use `Stats.PERMANENT`. Confirm whether saving such a Pokemon fails today.
 - [ ] **`pokemon/WildPokemonBuilder.kt:342`:** fires `BossSpawnEvent` for every Pokemon it spawns, also ones that are not bosses.
 - [ ] **`boss/aggro/BossAggroManager.kt`:** `addAggro` loses parallel updates (`:26-28`, use `merge`). `getTopTarget` returns null when the top player is offline instead of trying the next one (`:57`). `getTopDamagers` returns threat, so `reduceAggro` also lowers a player's reward rank: track damage and threat separately.
