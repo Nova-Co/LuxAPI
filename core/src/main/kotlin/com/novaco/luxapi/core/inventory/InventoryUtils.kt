@@ -67,18 +67,13 @@ object InventoryUtils {
      *
      * @param player The player to check.
      * @param item The specific item type to look for.
-     * @param amount The minimum amount required.
+     * @param amount The minimum amount required. Zero is always met.
      * @return True if the player has the required amount, false otherwise.
+     * @throws IllegalArgumentException if [amount] is negative.
      */
     fun hasItemAmount(player: Player, item: Item, amount: Int): Boolean {
-        var count = 0
-        for (itemStack in player.inventory.items) {
-            if (itemStack.`is`(item)) {
-                count += itemStack.count
-                if (count >= amount) return true
-            }
-        }
-        return false
+        require(amount >= 0) { "amount must not be negative: $amount" }
+        return player.inventory.items.sumOf { if (it.`is`(item)) it.count else 0 } >= amount
     }
 
     /**
@@ -88,8 +83,9 @@ object InventoryUtils {
      *
      * @param player The player whose items will be consumed.
      * @param item The specific item type to consume.
-     * @param amount The total amount to remove.
+     * @param amount The total amount to remove. Zero removes nothing and succeeds.
      * @return True if the exact amount was successfully consumed, false otherwise.
+     * @throws IllegalArgumentException if [amount] is negative.
      */
     fun consumeItem(player: Player, item: Item, amount: Int): Boolean {
         if (!hasItemAmount(player, item, amount)) return false

@@ -129,4 +129,28 @@ class InventoryUtilsTest {
         // Slot 1 had 5. We needed 2 more, so it should shrink by 2, leaving 3.
         assertEquals(3, inventory.getItem(1).count, "The second stack should be shrunk by the remaining required amount.")
     }
+
+    @Test
+    fun `a negative amount is rejected and gives no items`() {
+        val (player, inventory) = createMockPlayerWithInventory()
+        inventory.setItem(0, ItemStack(Items.DIAMOND, 5))
+
+        assertThrows(IllegalArgumentException::class.java) { InventoryUtils.consumeItem(player, Items.DIAMOND, -10) }
+        assertThrows(IllegalArgumentException::class.java) { InventoryUtils.hasItemAmount(player, Items.DIAMOND, -1) }
+
+        assertEquals(5, inventory.getItem(0).count)
+    }
+
+    @Test
+    fun `an amount of zero always succeeds and takes nothing`() {
+        val (player, inventory) = createMockPlayerWithInventory()
+        inventory.setItem(0, ItemStack(Items.DIAMOND, 5))
+
+        listOf(Items.DIAMOND, Items.APPLE).forEach {
+            assertTrue(InventoryUtils.hasItemAmount(player, it, 0))
+            assertTrue(InventoryUtils.consumeItem(player, it, 0))
+        }
+
+        assertEquals(5, inventory.getItem(0).count)
+    }
 }
