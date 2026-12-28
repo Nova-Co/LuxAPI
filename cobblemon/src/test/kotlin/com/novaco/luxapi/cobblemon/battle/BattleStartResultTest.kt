@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.mockito.MockedConstruction
+import org.mockito.Mockito.CALLS_REAL_METHODS
 import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
@@ -63,6 +64,7 @@ class BattleStartResultTest {
     private val wild = mock<PokemonEntity>().also {
         val pokemon = mock<Pokemon>()
         whenever(it.uuid).thenReturn(UUID.randomUUID())
+        whenever(it.name).thenReturn(Component.literal("Snorlax"))
         whenever(it.pokemon).thenReturn(pokemon)
     }
 
@@ -112,6 +114,16 @@ class BattleStartResultTest {
         }
     }
 
+    private fun <R> inBattle(vararg players: ServerPlayer, block: () -> R): R {
+        val battle = mock<PokemonBattle>()
+        return mockStatic(BattleRegistry::class.java, CALLS_REAL_METHODS).use { registry ->
+            players.forEach { player ->
+                registry.`when`<PokemonBattle?> { BattleRegistry.getBattleByParticipatingPlayer(player) }.thenReturn(battle)
+            }
+            refusingBattles { withParties(block) }
+        }
+    }
+
     private fun errorsOf(result: BattleStartResult): List<BattleStartError> {
         val errored = result as ErroredBattleStart
         return errored.generalErrors.toList() + errored.participantErrors.values.flatten()
@@ -153,6 +165,35 @@ class BattleStartResultTest {
         }
 
         assertSame(cause, (errors.single() as BattleStartException).cause)
+    }
+
+    @Test
+    fun `a wild battle reports a player who is already in battle`() {
+        val errors = errorsOf(inBattle(fighter) { builder(fighter).tryStartAgainstWild(wild) })
+
+        assertEquals(listOf(AlreadyInBattleError::class), errors.map { it::class })
+        assertEquals(fighter.uuid, (errors.single() as AlreadyInBattleError).actorUUID)
+    }
+
+    @Test
+    fun `a wild battle reports a Pokemon that is already in battle`() {
+        whenever(wild.isBattling).thenReturn(true)
+
+        val errors = errorsOf(refusingBattles { withParties { builder(fighter).tryStartAgainstWild(wild) } })
+
+        assertEquals(listOf(BusyError::class), errors.map { it::class })
+    }
+
+    @Test
+    fun `a player battle reports every player who is already in battle`() {
+        val opponent = serverPlayer(healthyPokemon = 1)
+        val third = serverPlayer(healthyPokemon = 1)
+
+        val both = errorsOf(inBattle(fighter, opponent) { builder(fighter).tryStartAgainstPlayer(luxPlayer(opponent)) })
+        val onlyOpponent = errorsOf(inBattle(opponent) { builder(third).tryStartAgainstPlayer(luxPlayer(opponent)) })
+
+        assertEquals(setOf(fighter.uuid, opponent.uuid), both.map { (it as? AlreadyInBattleError)?.actorUUID }.toSet())
+        assertEquals(listOf(opponent.uuid), onlyOpponent.map { (it as? AlreadyInBattleError)?.actorUUID })
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.Entity
 import org.slf4j.LoggerFactory
 
 /**
@@ -57,19 +58,21 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
      * Starts a battle between the player and a wild Pokemon, like [tryStartAgainstWild], without the reason for a failure.
      *
      * @param wildEntity The wild Pokemon to battle. It must already be in the world.
-     * @return The started battle, or null if the player has no healthy Pokemon or the battle was refused.
+     * @return The started battle, or null if the player has no healthy Pokemon, a side is already in a battle or the battle was refused.
      */
     fun startAgainstWild(wildEntity: PokemonEntity): PokemonBattle? = tryStartAgainstWild(wildEntity).battleOrNull()
 
     /**
      * Starts a battle between the player and a wild Pokemon.
      * The entity may have been added to the world in the same tick. No message is sent to the player.
+     * It does not start while the player or the Pokemon is already in a battle.
      *
      * @param wildEntity The wild Pokemon to battle. It must already be in the world.
      * @return The started battle, or the errors that prevented it. An exception from Cobblemon is a [BattleStartException].
      */
     fun tryStartAgainstWild(wildEntity: PokemonEntity): BattleStartResult {
         val serverPlayer = initiator.parent as ServerPlayer
+        busyError(serverPlayer, wildEntity, wildEntity.isBattling)?.let { return errored(it) }
         val battleParty = getBattleReadyParty(serverPlayer)
         if (battleParty.isEmpty()) return errored(noHealthyPokemon(serverPlayer))
         if (wildEntity.isAlive) PokemonSpawner.linkToEntity(wildEntity)
@@ -85,18 +88,22 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
      * Starts a battle between two players, like [tryStartAgainstPlayer], without the reason for a failure.
      *
      * @param opponent The player to battle.
-     * @return The started battle, or null if a player has no healthy Pokemon or the battle was refused.
+     * @return The started battle, or null if a player has no healthy Pokemon, a player is already in a battle or the battle was refused.
      */
     fun startAgainstPlayer(opponent: LuxPlayer): PokemonBattle? = tryStartAgainstPlayer(opponent).battleOrNull()
 
     /**
      * Starts a battle between two players. No message is sent to them.
+     * It does not start while one of them is already in a battle.
      *
      * @param opponent The player to battle.
      * @return The started battle, or the errors that prevented it. An exception from Cobblemon is a [BattleStartException].
      */
     fun tryStartAgainstPlayer(opponent: LuxPlayer): BattleStartResult {
         val players = listOf(initiator.parent as ServerPlayer, opponent.parent as ServerPlayer)
+        val alreadyInBattle = players.filter { it.isInBattle() }
+        if (alreadyInBattle.isNotEmpty()) return errored(*alreadyInBattle.map { BattleStartError.alreadyInBattle(it) }.toTypedArray())
+
         val parties = players.map { getBattleReadyParty(it) }
         val withoutPokemon = players.filterIndexed { index, _ -> parties[index].isEmpty() }
         if (withoutPokemon.isNotEmpty()) return errored(*withoutPokemon.map { noHealthyPokemon(it) }.toTypedArray())
@@ -116,7 +123,7 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
     @Deprecated("Sends fixed messages to the player. Use tryStartAgainstNPC and send your own.", ReplaceWith("tryStartAgainstNPC(npcEntity)"))
     fun startAgainstNPC(npcEntity: NPCEntity): PokemonBattle? {
         val serverPlayer = initiator.parent as ServerPlayer
-        if (busyError(serverPlayer, npcEntity) != null) return null
+        if (busyError(serverPlayer, npcEntity, npcEntity.isInBattle()) != null) return null
         if (getBattleReadyParty(serverPlayer).isEmpty()) {
             serverPlayer.sendSystemMessage(Component.literal("§cYou don't have any conscious Pokemon to battle with!"))
             return null
@@ -135,7 +142,7 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
      */
     fun tryStartAgainstNPC(npcEntity: NPCEntity): BattleStartResult {
         val serverPlayer = initiator.parent as ServerPlayer
-        busyError(serverPlayer, npcEntity)?.let { return errored(it) }
+        busyError(serverPlayer, npcEntity, npcEntity.isInBattle())?.let { return errored(it) }
         if (getBattleReadyParty(serverPlayer).isEmpty()) return errored(noHealthyPokemon(serverPlayer))
 
         return catchingBattleErrors("NPC") {
@@ -156,9 +163,11 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
     private fun noHealthyPokemon(player: ServerPlayer): BattleStartError =
         BattleStartError.insufficientPokemon(player, battleFormat().battleType.slotsPerActor, 0)
 
-    private fun busyError(player: ServerPlayer, npcEntity: NPCEntity): BattleStartError? = when {
-        BattleRegistry.getBattleByParticipatingPlayer(player) != null -> BattleStartError.alreadyInBattle(player)
-        npcEntity.isInBattle() -> BattleStartError.targetIsBusy(npcEntity.name)
+    private fun ServerPlayer.isInBattle(): Boolean = BattleRegistry.getBattleByParticipatingPlayer(this) != null
+
+    private fun busyError(player: ServerPlayer, target: Entity, targetInBattle: Boolean): BattleStartError? = when {
+        player.isInBattle() -> BattleStartError.alreadyInBattle(player)
+        targetInBattle -> BattleStartError.targetIsBusy(target.name)
         else -> null
     }
 
