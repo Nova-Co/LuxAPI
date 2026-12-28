@@ -265,12 +265,12 @@
 - [x] ~~**`progression/CatchStreakManager.kt`: plain map that kept players forever**~~ **Fixed 2026-12-28:** it is concurrent, `removeInactive` drops idle streaks, and the KDoc says the consumer must call `registerCatch`. LuxAPI does not clear on quit, because that would end a streak on every reconnect.
 
 **core**
-- [ ] **`scoreboard/ScoreboardManager.kt:77-95`:** the line text is also the score owner, so two equal lines replace each other. Use a fixed owner per line and send the text as the display.
-- [ ] **`region/RegionUtils.kt:35`:** `findSafeSpot` accepts any non-empty block as ground, including lava. Check for a solid top face and no fluid.
-- [ ] **`effect/ExplosionUtils.kt:13-18`:** promises an effect without damage, but `ExplosionInteraction.NONE` only protects blocks. Correct the KDoc and add a `damagesEntities` option.
-- [ ] **`effect/FireworkBuilder.kt:35`:** `flightDuration(ticks)` takes the vanilla flight level, not ticks.
-- [ ] **`text/TextUtils.kt:65`:** `gradient` splits emoji because it walks UTF-16 characters. Walk code points.
-- [ ] **`server/LuxServerManager.kt:11`:** `activeServer` is read from other threads and must be `@Volatile`.
+- [x] ~~**`scoreboard/ScoreboardManager.kt`: two equal lines replaced each other**~~ **Fixed 2026-12-28:** each line has a fixed score owner, and the text is sent as its display.
+- [x] ~~**`region/RegionUtils.kt`: `findSafeSpot` accepted any non-empty block as ground, including lava**~~ **Fixed 2026-12-28:** ground needs no fluid and a collision shape that covers the full width and is at most one block high. A strict check for a solid top face would have refused slabs, farmland, dirt paths and leaves, which were accepted before.
+- [x] ~~**`effect/ExplosionUtils.kt`: promised an effect without damage, but only protected blocks**~~ **Fixed 2026-12-28:** the KDoc is correct and a new overload takes `damagesEntities`. Entities are still damaged by default.
+- [x] ~~**`effect/FireworkBuilder.kt`: `flightDuration(ticks)` takes the vanilla flight level, not ticks**~~ **Fixed 2026-12-28:** new `flightLevel(level)`, and `flightDuration` is deprecated without a change in behavior.
+- [x] ~~**`text/TextUtils.kt`: `gradient` split emoji**~~ **Fixed 2026-12-28:** it walks code points. An emoji made of several code points still gets one color for each.
+- [x] ~~**`server/LuxServerManager.kt`: `activeServer` was read from other threads without `@Volatile`**~~ **Fixed 2026-12-28:** it is `@Volatile`.
 
 **commons**
 - [x] ~~**`command/tab/TabRegistry.kt`: primitive handlers never found**~~ **Fixed 2026-12-28:** both `register` and `getHandler` use the boxed class.
@@ -290,7 +290,7 @@
 - [x] ~~**`command/annotation/Command.kt:11`: `@Command` allowed on functions**~~ **Fixed 2026-12-28:** classes only.
 
 **neoforge**
-- [ ] **`init/NeoForgeInitScanner.kt:29`:** finds only classes that implement `InitializationTask` directly, not through a base class. Support it or document it.
+- [x] ~~**`init/NeoForgeInitScanner.kt`: found only classes that implement `InitializationTask` directly**~~ **Fixed 2026-12-28:** it follows base classes and interfaces through the scan data of every loaded mod, and skips abstract classes instead of logging an error.
 
 ### 27.2 Internal clean-up, no API change
 - [ ] **Shared constants (`cobblemon`):** `lux_is_boss`, `lux_is_world_boss`, `lux_boss_id:`, `lux_interact:`, `lux_look_at_interactor` and the `raid_<uuid>` scoreboard ID are typed out in up to six files. Move them to one internal `LuxTags` object with `Entity.isLuxBoss()`.

@@ -46,6 +46,8 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - `LuxConfig.reload()` could read the wrong file and replace the live values with defaults.
 - `ChatPaginator` showed raw MiniMessage tags, and one invalid command class stopped `CommandScanner`.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
+- Equal scoreboard lines replaced each other, and `RegionUtils.findSafeSpot` accepted lava as ground.
+- NeoForge did not find `InitializationTask` classes that inherit the interface from a base class.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 
 ### Known issues
