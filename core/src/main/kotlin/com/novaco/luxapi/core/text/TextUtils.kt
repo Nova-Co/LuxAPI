@@ -56,16 +56,17 @@ object TextUtils {
     fun formatHex(text: String): Component = format(text)
 
     /**
-     * Renders [text] as a smooth per-character color gradient from [from] to [to].
+     * Renders [text] as a smooth per-character color gradient from [from] to [to]. Emoji made of one code point stay whole.
      */
     fun gradient(text: String, from: TextColor, to: TextColor): Component {
         val root: MutableComponent = Component.empty()
-        val lastIndex = (text.length - 1).coerceAtLeast(1)
+        val codePoints = text.codePoints().toArray()
+        val lastIndex = (codePoints.size - 1).coerceAtLeast(1)
 
-        text.forEachIndexed { index, char ->
+        codePoints.forEachIndexed { index, codePoint ->
             val ratio = index.toDouble() / lastIndex
             val color = TextColor.fromRgb(lerpColor(from.value, to.value, ratio))
-            root.append(Component.literal(char.toString()).withStyle(Style.EMPTY.withColor(color)))
+            root.append(Component.literal(Character.toString(codePoint)).withStyle(Style.EMPTY.withColor(color)))
         }
         return root
     }

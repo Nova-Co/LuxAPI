@@ -8,6 +8,7 @@ import net.minecraft.server.MinecraftServer
  */
 object LuxServerManager {
 
+    @Volatile
     private var activeServer: MinecraftServer? = null
 
     /**

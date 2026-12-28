@@ -2,6 +2,7 @@ package com.novaco.luxapi.core.text
 
 import com.novaco.luxapi.commons.extensions.colorize
 import net.minecraft.SharedConstants
+import net.minecraft.network.chat.TextColor
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeAll
@@ -61,5 +62,13 @@ class TextUtilsTest {
         val component = TextUtils.format(raw)
 
         assertEquals(raw, component.string, "Strings without ampersands should render exactly as input.")
+    }
+
+    @Test
+    fun `a gradient keeps emoji in one piece`() {
+        val parts = TextUtils.gradient("a\uD83D\uDE00b", TextColor.fromRgb(0x000000), TextColor.fromRgb(0x0000C8)).siblings
+
+        assertEquals(listOf("a", "\uD83D\uDE00", "b"), parts.map { it.string })
+        assertEquals(listOf(0, 100, 200), parts.map { it.style.color?.value })
     }
 }
