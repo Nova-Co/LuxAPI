@@ -4,9 +4,9 @@ All notable changes to LuxAPI are tracked here, in-repo, so version history is d
 
 Per-release detail (when a release warrants more than a summary line) lives in `changelogs/<version>.md`. Day-to-day development history and in-progress work is tracked in [`TODO.md`](TODO.md) — this file is the release-facing summary, not a duplicate of it.
 
-## [1.10.1] - Unreleased
+## [1.11.0] - Unreleased
 
-Some changes need action when you upgrade. See the upgrade notes in [`changelogs/1.10.1.md`](changelogs/1.10.1.md), which also has the full list of changes.
+Some changes need action when you upgrade. See the upgrade notes in [`changelogs/1.11.0.md`](changelogs/1.11.0.md), which also has the full list of changes.
 
 ### Changed
 

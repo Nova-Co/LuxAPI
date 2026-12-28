@@ -232,13 +232,13 @@
 - [x] **Cobblemon live check, Fabric:** the same 20 tests pass on a dedicated Fabric 1.21.1 server with Cobblemon 1.8.4 and two simulated players (2026-12-27), but not in one run. The full run passed 19. The test for leaving in the middle of a battle failed because it removed the player without closing the connection, so Fabric sent no disconnect event. It passed in a second run with a real disconnect. The corrected test has not been run again on NeoForge.
 - [ ] **Cobblemon live check, remaining:** trade listings across a restart on Fabric; an NPC battle the player loses; boss and patrol AI; a swarm; the shiny, experience, EV, send out and held item hooks; double battles; and real clients.
 - [x] **Boss lifecycle fixes (2026-12-28):** boss bars update by themselves and are shown to nearby players; a failing boss listener, reward or `HookManager` hook no longer stops the others or the cleanup; a refused spawn returns null and starts no boss; `setPermission` and `setDisableExp` are enforced; `setCustomLoot`, `setInteractTrigger` and `setHostile` are deprecated because they only add a tag. Covered by unit tests, not yet run on a live server.
-- [ ] **Boss gaps found before 1.10.1:** none of these blocks the release.
+- [ ] **Boss gaps found before 1.11.0:** none of these blocks the release.
   - Bosses without a boss bar get no phase checks from the server tick, and their phases stay in memory if they despawn. A boss without a boss tag also keeps them after it dies.
   - A boss that unloads with its chunk is not bound to `BossHpSynchronizer` again when the chunk loads. If the chunk never loads again, its phases stay in memory until a restart.
   - Spawning twice from one `WildPokemonBuilder` shares the `BossPhase` objects, so the second boss skips phases the first one already ran.
   - A boss with a boss bar loses overworld chip damage every tick, because its health is synced from the Pokemon.
   - `WorldBossBattleAPI.register()` can be registered twice.
-- [ ] **Battle gaps found before 1.10.1:** Cobblemon's own `BattleBuilder.pve` can freeze when called in the tick a Pokemon spawns (documented in the README).
+- [ ] **Battle gaps found before 1.11.0:** Cobblemon's own `BattleBuilder.pve` can freeze when called in the tick a Pokemon spawns (documented in the README).
 - [x] ~~**`battle/BattleBuilder.kt`: a second battle for a player who was already in one**~~ **Fixed 2026-12-29:** confirmed on live Fabric and NeoForge servers, where the player stayed stuck in the other battle. `tryStartAgainstWild` and `tryStartAgainstPlayer` skipped the checks of Cobblemon's own `BattleBuilder`. They now return `AlreadyInBattleError` or `BusyError`, like `tryStartAgainstNPC`.
 - [x] **`boss/BossDefeatListener.kt`: `BossDefeatEvent` could fire twice:** stopping a battle after the boss fainted, but before the victory, heals the boss. Cobblemon's delayed faint then empties its health again 2.5 seconds after the first faint, and that second faint was handled as a new defeat with no damagers. A boss is now defeated once.
 

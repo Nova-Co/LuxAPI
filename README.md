@@ -83,7 +83,7 @@ Everything is optional except `commons`.
 
 **Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4.
 
-LuxAPI is on Maven Central under `io.github.nova-co`. This page describes `1.10.1`, which is not released yet. Until it is, use one of these:
+LuxAPI is on Maven Central under `io.github.nova-co`. This page describes `1.11.0`, which is not released yet. Until it is, use one of these:
 
 - **Released version:** depend on `1.10.0`. Some features on this page are not in it.
 - **This version:** run `./gradlew publishToMavenLocal` in this repository and add `mavenLocal()` to your repositories.
@@ -94,20 +94,20 @@ LuxAPI is on Maven Central under `io.github.nova-co`. This page describes `1.10.
 
 ```groovy
 dependencies {
-    implementation "io.github.nova-co:commons:1.10.1"
-    implementation "io.github.nova-co:core:1.10.1:official"
-    implementation "io.github.nova-co:cobblemon:1.10.1:official"
+    implementation "io.github.nova-co:commons:1.11.0"
+    implementation "io.github.nova-co:core:1.11.0:official"
+    implementation "io.github.nova-co:cobblemon:1.11.0:official"
 
-    modImplementation("io.github.nova-co:fabric:1.10.1") {
+    modImplementation("io.github.nova-co:fabric:1.11.0") {
         exclude group: "io.github.nova-co", module: "core"
         exclude group: "io.github.nova-co", module: "cobblemon"
         exclude group: "io.github.nova-co", module: "commons"
     }
 
-    shadowBundle "io.github.nova-co:fabric:1.10.1"
-    shadowBundle "io.github.nova-co:cobblemon:1.10.1:official"
-    shadowBundle "io.github.nova-co:core:1.10.1:official"
-    shadowBundle "io.github.nova-co:commons:1.10.1"
+    shadowBundle "io.github.nova-co:fabric:1.11.0"
+    shadowBundle "io.github.nova-co:cobblemon:1.11.0:official"
+    shadowBundle "io.github.nova-co:core:1.11.0:official"
+    shadowBundle "io.github.nova-co:commons:1.11.0"
 }
 ```
 
@@ -117,8 +117,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation "io.github.nova-co:commons:1.10.1"
-    implementation "io.github.nova-co:bukkit:1.10.1"
+    implementation "io.github.nova-co:commons:1.11.0"
+    implementation "io.github.nova-co:bukkit:1.11.0"
 }
 ```
 
@@ -648,7 +648,7 @@ LuxDatabase.useRedis(ConfigService.load(RedisConfig::class.java, dataFolder))
 
 ### Discord
 
-Add `io.github.nova-co:discord:1.10.1` and `net.dv8tion:JDA:6.0.0-rc.5`.
+Add `io.github.nova-co:discord:1.11.0` and `net.dv8tion:JDA:6.0.0-rc.5`.
 
 ```kotlin
 @DiscordCommand(name = "ping", description = "Check the bot")
@@ -674,7 +674,7 @@ bot.start()
 
 ```groovy
 dependencies {
-    compileOnly "io.github.nova-co:economy:1.10.1"
+    compileOnly "io.github.nova-co:economy:1.11.0"
 }
 ```
 
