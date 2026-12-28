@@ -238,7 +238,9 @@
   - Spawning twice from one `WildPokemonBuilder` shares the `BossPhase` objects, so the second boss skips phases the first one already ran.
   - A boss with a boss bar loses overworld chip damage every tick, because its health is synced from the Pokemon.
   - `WorldBossBattleAPI.register()` can be registered twice.
-- [ ] **Battle gaps found before 1.10.1:** Cobblemon's own `BattleBuilder.pve` can freeze when called in the tick a Pokemon spawns (documented in the README). `startAgainstWild` does not check whether the player or the Pokemon is already in a battle (found by reading the code, not tested).
+- [ ] **Battle gaps found before 1.10.1:** Cobblemon's own `BattleBuilder.pve` can freeze when called in the tick a Pokemon spawns (documented in the README).
+- [x] ~~**`battle/BattleBuilder.kt`: a second battle for a player who was already in one**~~ **Fixed 2026-12-29:** confirmed on live Fabric and NeoForge servers, where the player stayed stuck in the other battle. `tryStartAgainstWild` and `tryStartAgainstPlayer` skipped the checks of Cobblemon's own `BattleBuilder`. They now return `AlreadyInBattleError` or `BusyError`, like `tryStartAgainstNPC`.
+- [ ] **`boss/BossDefeatListener.kt`: `BossDefeatEvent` can fire twice:** seen once on a live Fabric server, when a battle was stopped after the boss fainted but before the victory. The second event had no damagers, so rewards were paid once. Likely cause, from reading the code: the boss faints again after `tick()` has already handled its defeat.
 
 ## 🟡 Phase 27: Naming & Code Quality (planned 2026-12-28)
 *Goal: names that say what a thing is, one way to do each job, and no option that silently does nothing. Based on reading all 400 main source files. Findings come from reading the code, not from running it, unless an entry says "confirmed". Files not listed need no change of their own.*

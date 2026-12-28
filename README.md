@@ -455,7 +455,7 @@ BossMinionManager.summonMinions(boss, "species=zubat level=15", amount = 4, scal
 
 #### Battle results
 
-`tryStartAgainstWild`, `tryStartAgainstPlayer` and `tryStartAgainstNPC` return Cobblemon's `BattleStartResult`, which holds the battle or the errors. They send nothing to the player, so you decide what to say:
+`tryStartAgainstWild`, `tryStartAgainstPlayer` and `tryStartAgainstNPC` return Cobblemon's `BattleStartResult`, which holds the battle or the errors. No battle starts while a player or the target is already in one. They send nothing to the player, so you decide what to say:
 
 ```kotlin
 val result = LuxBattleBuilder(luxPlayer).tryStartAgainstNPC(npc)
