@@ -7,21 +7,18 @@ import com.novaco.luxapi.cobblemon.hooks.HookManager
 import com.novaco.luxapi.cobblemon.listener.CobblemonEventHandler.register
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.player.PlayerManager
-import net.minecraft.network.chat.Component
 
 /**
- * The central event handler for intercepting Cobblemon-specific actions.
- * This object listens to the native Cobblemon Event Bus and provides hooks
- * for custom server mechanics (e.g., Quest tracking, NoxLeague rankings).
+ * Forwards Cobblemon events to the hooks registered in [HookManager].
  *
- * It must be initialized during the mod/plugin's startup phase by calling [register].
- *
+ * It sends no messages to players. To announce a catch or a victory, register a hook and send
+ * your own message. LuxAPI calls [register] during startup.
  */
 object CobblemonEventHandler {
 
     /**
-     * Registers all custom event listeners to the Cobblemon Event Bus.
-     * Call this method once inside your main mod initializer.
+     * Subscribes to the Cobblemon events. LuxAPI calls it once at startup, and calling it again
+     * makes every hook fire twice.
      */
     fun register() {
         registerCapturePipeline()
@@ -30,20 +27,13 @@ object CobblemonEventHandler {
     }
 
     /**
-     * Handles everything related to Pokémon capture events.
+     * Forwards caught Pokémon to the catch hooks.
      */
     private fun registerCapturePipeline() {
         CobblemonEvents.POKEMON_CAPTURED.subscribe { event: PokemonCapturedEvent ->
             val player = event.player
             val pokemon = event.pokemon
 
-            // 1. Core Native Logic (Shiny broadcasts)
-            if (pokemon.shiny) {
-                val message = Component.literal("§6★ §e${player.name.string} just caught a Shiny ${pokemon.species.name.replaceFirstChar { it.uppercase() }}! §6★")
-                player.server?.playerList?.broadcastSystemMessage(message, false)
-            }
-
-            // 2. Dispatch to the Cross-Platform Hook system
             val playerManager = LuxAPI.getService<PlayerManager>()
             val luxPlayer = playerManager?.getPlayer(player.uuid)
             if (luxPlayer != null) {
@@ -53,7 +43,7 @@ object CobblemonEventHandler {
     }
 
     /**
-     * Handles everything related to battle end and ranking calculations.
+     * Forwards battle victories to the defeat hooks, once for each winning player.
      */
     private fun registerBattleVictoryPipeline() {
         CobblemonEvents.BATTLE_VICTORY.subscribe { event ->
@@ -64,10 +54,6 @@ object CobblemonEventHandler {
             val playerManager = LuxAPI.getService<PlayerManager>()
 
             for (serverPlayer in winners) {
-                // 1. Core Native Messaging
-                serverPlayer.sendSystemMessage(Component.literal("§aBattle Won! +10 League Points."))
-
-                // 2. Dispatch to the Cross-Platform Hook system
                 val luxPlayer = playerManager?.getPlayer(serverPlayer.uuid)
                 if (luxPlayer != null) {
                     HookManager.broadcastDefeat(luxPlayer, event)
