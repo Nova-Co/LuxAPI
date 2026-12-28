@@ -13,7 +13,8 @@ interface BossEvent {
 }
 
 /**
- * Fired when a wild Pokemon is successfully converted into a Lux Boss.
+ * Fired when `WildPokemonBuilder` spawns a boss: a Pokemon with a boss bar, or with the tag
+ * `lux_is_boss` or `lux_is_world_boss`.
  * This event marks the beginning of a boss encounter.
  *
  * @property bossEntity The newly created boss Pokemon entity.

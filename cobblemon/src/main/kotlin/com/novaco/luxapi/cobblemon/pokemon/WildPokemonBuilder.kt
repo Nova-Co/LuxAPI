@@ -3,8 +3,10 @@ package com.novaco.luxapi.cobblemon.pokemon
 import com.cobblemon.mod.common.CobblemonEntities
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
+import com.cobblemon.mod.common.api.pokemon.stats.Stat
 import com.cobblemon.mod.common.api.pokemon.stats.Stats
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.boss.BossHpSynchronizer
 import com.novaco.luxapi.cobblemon.boss.event.BossSpawnEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
@@ -54,8 +56,8 @@ class WildPokemonBuilder(private val speciesName: String) {
     private var hostile: Boolean = false
     private var requirePermission: String? = null
 
-    private val customIvs = mutableMapOf<Stats, Int>()
-    private val customEvs = mutableMapOf<Stats, Int>()
+    private val customIvs = mutableMapOf<Stat, Int>()
+    private val customEvs = mutableMapOf<Stat, Int>()
 
     private val phases = mutableListOf<BossPhase>()
 
@@ -118,19 +120,20 @@ class WildPokemonBuilder(private val speciesName: String) {
      * Sets all IVs to their absolute maximum (31).
      */
     fun setFlawless() = apply {
-        Stats.values().forEach { customIvs[it] = 31 }
+        Stats.PERMANENT.forEach { customIvs[it] = 31 }
     }
 
     /**
      * Randomizes all IVs within a specific range. Perfect for unpredictable encounters.
      */
     fun randomizeIVs(min: Int = 0, max: Int = 31) = apply {
-        Stats.values().forEach { customIvs[it] = (min..max).random() }
+        Stats.PERMANENT.forEach { customIvs[it] = (min..max).random() }
     }
 
     /**
      * Adds a specific Minecraft Entity Tag.
      * Highly recommended for tracking Boss deaths or applying custom drops.
+     * The tags `lux_is_boss` and `lux_is_world_boss` make the Pokémon a boss.
      */
     fun addTag(tag: String) = apply { this.tags.add(tag) }
 
@@ -229,8 +232,7 @@ class WildPokemonBuilder(private val speciesName: String) {
 
         shiny?.let { pokemon.shiny = it }
 
-        customIvs.forEach { (stat, value) -> pokemon.setIV(stat, value) }
-        customEvs.forEach { (stat, value) -> pokemon.setEV(stat, value) }
+        applyStats(pokemon)
 
         // Create the Physical Entity
         val pokemonEntity = CobblemonEntities.POKEMON.create(serverLevel) ?: return null
@@ -241,8 +243,17 @@ class WildPokemonBuilder(private val speciesName: String) {
     }
 
     /**
+     * Writes the configured IVs and EVs to [pokemon].
+     */
+    internal fun applyStats(pokemon: Pokemon) {
+        customIvs.forEach { (stat, value) -> pokemon.setIV(stat, value) }
+        customEvs.forEach { (stat, value) -> pokemon.setEV(stat, value) }
+    }
+
+    /**
      * Applies this configuration to [pokemonEntity] and adds it to [serverLevel].
      * Returns null, without starting a boss, if the world refused it.
+     * Only a boss fires [BossSpawnEvent].
      */
     internal fun configureAndAdd(serverLevel: ServerLevel, pokemonEntity: PokemonEntity): PokemonEntity? {
         val pokemon = pokemonEntity.pokemon
@@ -339,7 +350,9 @@ class WildPokemonBuilder(private val speciesName: String) {
             BossPhaseManager.registerPhases(pokemonEntity.uuid, phases)
         }
 
-        BossHooks.triggerSpawn(BossSpawnEvent(pokemonEntity))
+        if (bossBarName != null || tags.any { it == "lux_is_boss" || it == "lux_is_world_boss" }) {
+            BossHooks.triggerSpawn(BossSpawnEvent(pokemonEntity))
+        }
 
         return pokemonEntity
     }

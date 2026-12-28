@@ -1,5 +1,9 @@
 package com.novaco.luxapi.cobblemon.pokemon
 
+import com.cobblemon.mod.common.api.pokemon.stats.Stat
+import com.cobblemon.mod.common.api.pokemon.stats.Stats
+import com.cobblemon.mod.common.pokemon.IVs
+import net.minecraft.nbt.NbtOps
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
@@ -116,5 +120,48 @@ class WildPokemonBuilderTest {
         WildPokemonBuilder("pikachu").setDisableExp().configureAndAdd(level, entity)
 
         verify(entity).skipDropExperience()
+    }
+
+    private fun ivsFrom(builder: WildPokemonBuilder): IVs {
+        val ivs = IVs()
+        val target = mock<Pokemon>()
+        whenever(target.setIV(any(), any())).thenAnswer { ivs[it.getArgument<Stat>(0)] = it.getArgument<Int>(1) }
+        builder.applyStats(target)
+        return ivs
+    }
+
+    @Test
+    fun `flawless IVs can be saved`() {
+        val ivs = ivsFrom(WildPokemonBuilder("pikachu").setFlawless())
+
+        assertEquals(Stats.PERMANENT.associateWith { 31 }, ivs.associate { it.key to it.value })
+        assertTrue(IVs.CODEC.encodeStart(NbtOps.INSTANCE, ivs).isSuccess)
+    }
+
+    @Test
+    fun `random IVs can be saved`() {
+        val ivs = ivsFrom(WildPokemonBuilder("pikachu").randomizeIVs(5, 10))
+
+        assertEquals(Stats.PERMANENT, ivs.map { it.key }.toSet())
+        assertTrue(ivs.all { it.value in 5..10 })
+        assertTrue(IVs.CODEC.encodeStart(NbtOps.INSTANCE, ivs).isSuccess)
+    }
+
+    @Test
+    fun `a Pokemon that is not a boss fires no boss spawn event`() {
+        worldAccepts(true)
+
+        WildPokemonBuilder("pikachu").setGlowing().configureAndAdd(level, entity)
+
+        assertTrue(spawned.isEmpty())
+    }
+
+    @Test
+    fun `a Pokemon tagged as a boss fires the boss spawn event`() {
+        worldAccepts(true)
+
+        WildPokemonBuilder("pikachu").addTag("lux_is_world_boss").configureAndAdd(level, entity)
+
+        assertEquals(listOf(entity), spawned)
     }
 }
