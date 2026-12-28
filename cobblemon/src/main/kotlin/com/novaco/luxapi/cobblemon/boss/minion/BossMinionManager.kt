@@ -20,14 +20,28 @@ object BossMinionManager {
     private val activeMinions = ConcurrentHashMap<UUID, MutableList<PokemonEntity>>()
 
     /**
-     * Summons a specified number of minions in a circular pattern around a boss.
+     * Summons a specified number of minions in a circular pattern around a boss, at 0.8 times their normal size.
      *
      * @param bossEntity The central boss entity.
      * @param propertyString A string defining the properties of the minions to be summoned (e.g., "species=zubat level=15").
      * @param amount The number of minions to summon.
      * @param radius The distance from the boss at which to spawn the minions.
      */
-    fun summonMinions(bossEntity: PokemonEntity, propertyString: String, amount: Int, radius: Double = 3.0) {
+    fun summonMinions(bossEntity: PokemonEntity, propertyString: String, amount: Int, radius: Double = 3.0) =
+        summonMinions(bossEntity, propertyString, amount, radius, 0.8f)
+
+    /**
+     * Summons a specified number of minions in a circular pattern around a boss.
+     *
+     * @param bossEntity The central boss entity.
+     * @param propertyString A string defining the properties of the minions to be summoned (e.g., "species=zubat level=15").
+     * @param amount The number of minions to summon.
+     * @param radius The distance from the boss at which to spawn the minions.
+     * @param scale The size of the minions. 1 is their normal size.
+     * @throws IllegalArgumentException if [scale] is not a finite number above zero.
+     */
+    fun summonMinions(bossEntity: PokemonEntity, propertyString: String, amount: Int, radius: Double = 3.0, scale: Float) {
+        require(scale.isFinite() && scale > 0f) { "scale must be a finite number above zero, but was $scale" }
         val level = bossEntity.level() as? ServerLevel ?: return
         val bossUuid = bossEntity.uuid
 
@@ -51,8 +65,7 @@ object BossMinionManager {
             minionEntity.addTag("lux_is_minion")
             minionEntity.addTag("lux_boss_owner:$bossUuid")
 
-            // Make them slightly smaller to distinguish them from the boss
-            minionEntity.pokemon.scaleModifier = 0.8f
+            minionEntity.pokemon.scaleModifier = scale
 
             if (PokemonSpawner.addToWorld(level, minionEntity)) {
                 minionList.add(minionEntity)

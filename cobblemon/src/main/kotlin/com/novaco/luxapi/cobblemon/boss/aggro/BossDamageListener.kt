@@ -2,6 +2,7 @@ package com.novaco.luxapi.cobblemon.boss.aggro
 
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
+import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
@@ -15,6 +16,32 @@ import net.minecraft.world.entity.projectile.Projectile
  * must call the [processDamage] method when a LivingDamage event occurs.
  */
 object BossDamageListener {
+
+    private const val MAX_SIDEBAR_LINES = 15
+
+    /**
+     * How many players the damage scoreboard of a boss shows, from 0 to 15. The default is 5.
+     * Set it when your mod starts: lines that are already on a scoreboard are not removed.
+     *
+     * The scoreboard is one you create with `ScoreboardManager.createScoreboard("raid_<boss UUID>", title)`.
+     *
+     * @throws IllegalArgumentException if the value is not from 0 to 15.
+     */
+    @Volatile
+    var scoreboardLines: Int = 5
+        set(value) {
+            require(value in 0..MAX_SIDEBAR_LINES) { "scoreboardLines must be from 0 to $MAX_SIDEBAR_LINES, but was $value" }
+            field = value
+        }
+
+    /**
+     * Builds the text of each line on the damage scoreboard of a boss, for every boss and every mod on the server.
+     * If it throws, the error is logged and the scoreboard keeps its old lines.
+     */
+    @Volatile
+    var scoreboardLineFormat: BossScoreboardLineFormat = BossScoreboardLineFormat { _, rank, playerName, damage ->
+        "§e$rank. ${playerName ?: "Unknown"} - ${damage.toInt()} DMG"
+    }
 
     /**
      * Processes incoming damage events. This is the main entry point for platform-specific listeners.
@@ -54,7 +81,7 @@ object BossDamageListener {
 
     /**
      * Updates the dynamic scoreboard to reflect the current top damagers.
-     * It fetches the latest aggro data and displays the top 5 players.
+     * It fetches the latest damage data and shows [scoreboardLines] players, using [scoreboardLineFormat].
      *
      * @param bossEntity The boss Pokemon entity associated with the scoreboard.
      */
@@ -64,14 +91,14 @@ object BossDamageListener {
 
         val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
 
-        // Display top 5 DPS on the sidebar (Index 5 is highest, 1 is lowest in typical ranking)
-        topDamagers.take(5).forEachIndexed { index, pair ->
-            val player = server.playerList.getPlayer(pair.first)
-            val playerName = player?.name?.string ?: "Unknown"
-            val damage = pair.second.toInt()
-
-            raidBoard.setLine(5 - index, "§e${index + 1}. $playerName - $damage DMG") { uuid ->
-                server.playerList.getPlayer(uuid)
+        // Display top DPS on the sidebar (the highest index is at the top)
+        val lineCount = scoreboardLines
+        runIsolated("boss scoreboard line format") {
+            val lines = topDamagers.take(lineCount).mapIndexed { index, (playerId, damage) ->
+                scoreboardLineFormat.format(bossEntity, index + 1, server.playerList.getPlayer(playerId)?.name?.string, damage)
+            }
+            lines.forEachIndexed { index, text ->
+                raidBoard.setLine(lineCount - index, text) { uuid -> server.playerList.getPlayer(uuid) }
             }
         }
     }
