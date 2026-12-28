@@ -273,21 +273,21 @@
 - [ ] **`server/LuxServerManager.kt:11`:** `activeServer` is read from other threads and must be `@Volatile`.
 
 **commons**
-- [ ] **`command/tab/TabRegistry.kt`:** a handler registered for `Int::class.java` is never found, because the lookup uses the boxed class. Normalise both, as `InjectorRegistry` does.
-- [ ] **`command/scanning/CommandScanner.kt:35-46`:** one invalid command aborts the scan, and constructor failures are skipped without a log. Log each failure and continue. `ClasspathScanner.kt:50,65` also hides failures.
-- [ ] **`event/EventBus.kt:51-59`:** a `@Subscribe` method with a wrong signature is ignored silently, registering twice delivers twice, and the log shows `InvocationTargetException` instead of its cause. Document that only the exact event class matches.
-- [ ] **`math/RandomWeightedSet.kt:81`:** the rounding fallback returns the first entry instead of the last.
-- [ ] **`text/NumberFormatUtils.kt:40-46`:** 999,999 becomes `1000K`. This class and `TimeFormatUtils.kt:76-78` also follow the machine's locale: use `Locale.ROOT`.
-- [ ] **`text/ChatPaginator.kt:13,37,69`:** sends MiniMessage tags through `sendMessage`, which reads `&` codes, so players see raw tags. Confirm on each platform, then switch to `&` codes.
-- [ ] **`json/JsonUtils.kt:28-30,82`:** `fromJson<List<Foo>>` loses `Foo`, because it uses `T::class.java`: use a `TypeToken`. An invalid boolean gives `false` instead of the default.
-- [ ] **`gui/PaginatedGuiBuilder.kt`:** does not override `setAnimatedItem`, so the call chain falls back to `GuiBuilder`.
-- [ ] **`gui/GuiBuilder.kt:56,123`:** ignores a slot outside the GUI, while `GuiPane.setItem` throws. Throw in both.
-- [ ] **`config/gui/MenuNavigator.kt:28-46`:** an unknown menu ID does nothing, the history grows without limit, and `back` can open a menu that was closed long ago.
-- [ ] **`leaderboard/LeaderboardManager.kt:16`:** `getOrCreate` ignores `ascending` when the board exists.
-- [ ] **`data/CooldownManager.kt`, `config/gui/MenuItemCooldowns.kt`:** expired entries stay until the same key is checked again. Add the clean-up `TimeGateManager` has.
+- [x] ~~**`command/tab/TabRegistry.kt`: primitive handlers never found**~~ **Fixed 2026-12-28:** both `register` and `getHandler` use the boxed class.
+- [x] ~~**`command/scanning/CommandScanner.kt:35-46`: one bad command aborted the scan, failures were hidden**~~ **Fixed 2026-12-28:** each failure is logged with its cause and the scan continues. `ClasspathScanner` logs damaged jars and classes that do not load.
+- [x] ~~**`event/EventBus.kt:51-59`: wrong signatures ignored, double delivery, unhelpful log**~~ **Fixed 2026-12-28:** a wrong signature is logged, registering the same object again changes nothing, the log shows the listener's own exception, and the KDoc states the exact class rule.
+- [x] ~~**`math/RandomWeightedSet.kt:81`: rounding fallback returned the first entry**~~ **Fixed 2026-12-28:** it returns the last one.
+- [x] ~~**`text/NumberFormatUtils.kt:40-46`: 999,999 became `1000K`, output followed the machine's locale**~~ **Fixed 2026-12-28:** the unit is chosen after rounding, and this class and `TimeFormatUtils.formatDigital` use `Locale.ROOT`.
+- [x] ~~**`text/ChatPaginator.kt:13,37,69`: MiniMessage tags shown as raw text**~~ **Fixed 2026-12-28:** every platform's `sendMessage` reads only `&` codes (checked in the code), so the header, empty line and footer use them. The footer names the page commands instead of buttons, which never worked.
+- [x] ~~**`json/JsonUtils.kt:28-30,82`: `fromJson<List<Foo>>` lost `Foo`, invalid values ignored the default**~~ **Fixed 2026-12-28:** it uses a `TypeToken`. An invalid boolean gives the default, and so does an invalid number, which used to throw.
+- [x] ~~**`gui/PaginatedGuiBuilder.kt`: `setAnimatedItem` returned a `GuiBuilder`**~~ **Fixed 2026-12-28:** it is overridden.
+- [x] ~~**`gui/GuiBuilder.kt:56,123`: a slot outside the GUI was ignored**~~ **Fixed 2026-12-28:** `setItem` and `setAnimatedItem` throw. Menus from config files log and skip such a slot, so a typo does not break the menu.
+- [x] ~~**`config/gui/MenuNavigator.kt:28-46`: silent unknown menu, unlimited history, stale back-stack**~~ **Fixed 2026-12-28:** an unknown ID is logged, the back-stack holds 32 menus, and it starts empty after the player left the menu.
+- [x] ~~**`leaderboard/LeaderboardManager.kt:16`: `getOrCreate` ignored `ascending`**~~ **Fixed 2026-12-28:** asking for an ascending board throws when the existing one is descending. The other way round returns the existing board, because `false` is also the default.
+- [x] ~~**`data/CooldownManager.kt`, `config/gui/MenuItemCooldowns.kt`: expired entries stayed in memory**~~ **Fixed 2026-12-28:** `CooldownManager.cleanUp()` removes them, and `MenuItemCooldowns` calls it when a player leaves.
 - [x] ~~**`config/LuxConfig.kt`: `reload()` read the wrong file for nested paths and `loadAll` instances (H-11)**~~ **Fixed 2026-12-28:** it passed the parent folder to `ConfigService.load`, which added the `@Config` path again. It now loads the exact file of the instance.
-- [ ] **`config/LuxConfig.kt:26-51`:** `save` and `reload` do nothing without a file, and `init` is public. Throw, and hide `init`.
-- [ ] **`command/annotation/Command.kt:11`:** `@Command` is allowed on functions but only read from classes. Remove the target.
+- [x] ~~**`config/LuxConfig.kt:26-51`: `save` and `reload` did nothing without a file**~~ **Fixed 2026-12-28:** both throw, and `init` is deprecated. Hide it in 2.0.
+- [x] ~~**`command/annotation/Command.kt:11`: `@Command` allowed on functions**~~ **Fixed 2026-12-28:** classes only.
 
 **neoforge**
 - [ ] **`init/NeoForgeInitScanner.kt:29`:** finds only classes that implement `InitializationTask` directly, not through a base class. Support it or document it.

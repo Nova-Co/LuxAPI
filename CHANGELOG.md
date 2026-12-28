@@ -16,6 +16,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Commands reject extra arguments, and `&` color codes are translated in every text.
 - Chat stays with the server unless a `PlayerChatEvent` listener changes or cancels the message.
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
+- `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
 
 ### Added
 
@@ -42,6 +43,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - `WildPokemonBuilder.setPermission` and `setDisableExp` had no effect, and `spawn` reported success when the world refused it.
 - `BattleRuleManager` species bans and level caps were never applied.
 - `LuxConfig.reload()` could read the wrong file and replace the live values with defaults.
+- `ChatPaginator` showed raw MiniMessage tags, and one invalid command class stopped `CommandScanner`.
 - LuxAPI did not start by itself on NeoForge, and both loaders crashed without Cobblemon.
 - Many smaller fixes to GUIs, commands, players, swarms, NPC battles and Bukkit.
 
