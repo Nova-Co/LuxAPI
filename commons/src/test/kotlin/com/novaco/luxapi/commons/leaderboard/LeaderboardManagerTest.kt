@@ -43,4 +43,19 @@ class LeaderboardManagerTest {
 
         assertTrue(ids.containsAll(listOf("balance", "kills")))
     }
+
+    @Test
+    fun `asking for an ascending board fails when the existing one is descending`() {
+        LeaderboardManager.getOrCreate("time")
+
+        assertThrows(IllegalArgumentException::class.java) { LeaderboardManager.getOrCreate("time", ascending = true) }
+    }
+
+    @Test
+    fun `an ascending board can be fetched without repeating the order`() {
+        val board = LeaderboardManager.getOrCreate("time", ascending = true)
+
+        assertSame(board, LeaderboardManager.getOrCreate("time"))
+        assertSame(board, LeaderboardManager.getOrCreate("time", ascending = true))
+    }
 }

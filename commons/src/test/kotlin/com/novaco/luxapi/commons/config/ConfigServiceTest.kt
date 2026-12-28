@@ -52,7 +52,7 @@ class ConfigServiceTest {
         config.save()
 
         val reloadedConfig = TestDatabaseConfig()
-        reloadedConfig.init(expectedFile)
+        reloadedConfig.attach(expectedFile)
         reloadedConfig.reload()
 
         assertEquals("192.168.1.100", reloadedConfig.host, "Reloaded config should retain saved modifications.")
@@ -66,5 +66,11 @@ class ConfigServiceTest {
         assertThrows(IllegalArgumentException::class.java) {
             ConfigService.load(InvalidConfig::class.java, tempDir)
         }
+    }
+
+    @Test
+    fun `save and reload fail without a file`() {
+        assertThrows(IllegalStateException::class.java) { TestDatabaseConfig().save() }
+        assertThrows(IllegalStateException::class.java) { TestDatabaseConfig().reload() }
     }
 }

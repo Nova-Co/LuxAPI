@@ -12,9 +12,14 @@ object LeaderboardManager {
 
     /**
      * Retrieves an existing leaderboard by id, or creates one if it doesn't exist yet.
+     * Without [ascending], the existing leaderboard is returned whatever its order is.
+     *
+     * @throws IllegalArgumentException If [ascending] is true and the existing one is descending.
      */
     fun getOrCreate(id: String, ascending: Boolean = false): Leaderboard {
-        return leaderboards.computeIfAbsent(id) { Leaderboard(id, ascending) }
+        val leaderboard = leaderboards.computeIfAbsent(id) { Leaderboard(id, ascending) }
+        require(!ascending || leaderboard.ascending) { "Leaderboard '$id' already exists and is descending" }
+        return leaderboard
     }
 
     /**

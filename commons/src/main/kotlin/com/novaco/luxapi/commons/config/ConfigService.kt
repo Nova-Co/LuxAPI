@@ -141,7 +141,7 @@ object ConfigService {
             val node = loader.load()
             val instance = node.get(clazz) ?: clazz.getDeclaredConstructor().newInstance()
 
-            instance.init(file)
+            instance.attach(file)
             save(instance, file)
             return instance
         } catch (e: ConfigurateException) {

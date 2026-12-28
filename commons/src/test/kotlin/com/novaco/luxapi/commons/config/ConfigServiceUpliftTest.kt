@@ -81,7 +81,7 @@ class ConfigServiceUpliftTest {
         config.save()
 
         val reloaded = LeafTestConfig()
-        reloaded.init(File(tempDir, "leaf.yml"))
+        reloaded.attach(File(tempDir, "leaf.yml"))
         reloaded.reload()
 
         assertEquals("base-changed", reloaded.baseField, "Field from the intermediate superclass must be synced on reload.")

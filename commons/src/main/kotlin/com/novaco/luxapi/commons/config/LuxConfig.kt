@@ -23,16 +23,24 @@ abstract class LuxConfig {
      *
      * @param file The file location where this configuration is stored.
      */
-    fun init(file: File) {
+    @Deprecated("Load the config with ConfigService.load instead, which sets the file")
+    fun init(file: File) = attach(file)
+
+    /**
+     * Makes [file] the one [save] and [reload] use.
+     */
+    internal fun attach(file: File) {
         this.configFile = file
     }
 
     /**
      * Commits the current state of the object variables to the physical file.
      * This method triggers the ConfigService to perform a write operation.
+     *
+     * @throws IllegalStateException If this instance was not loaded through [ConfigService].
      */
     fun save() {
-        configFile?.let { ConfigService.save(this, it) }
+        ConfigService.save(this, requireFile())
     }
 
     /**
@@ -49,10 +57,11 @@ abstract class LuxConfig {
      * Walks the full class hierarchy up to (not including) LuxConfig, so fields
      * declared on an intermediate abstract superclass are synced too, not just
      * the leaf subclass's own fields.
+     *
+     * @throws IllegalStateException If this instance was not loaded through [ConfigService].
      */
     fun reload() {
-        val file = configFile ?: return
-        val freshInstance = ConfigService.loadFile(this::class.java, file)
+        val freshInstance = ConfigService.loadFile(this::class.java, requireFile())
 
         fieldsUpTo(this::class.java, LuxConfig::class.java).forEach { field ->
             val isTransient = Modifier.isTransient(field.modifiers) ||
@@ -63,6 +72,10 @@ abstract class LuxConfig {
                 field.set(this, freshValue)
             }
         }
+    }
+
+    private fun requireFile(): File = checkNotNull(configFile) {
+        "${this::class.java.simpleName} has no file. Load it with ConfigService.load"
     }
 
     private fun fieldsUpTo(start: Class<*>, stop: Class<*>): List<Field> {

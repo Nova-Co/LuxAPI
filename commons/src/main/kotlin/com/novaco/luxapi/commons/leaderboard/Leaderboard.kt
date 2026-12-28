@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
  * @param id The unique identifier of this leaderboard (e.g. "balance", "kills").
  * @param ascending When true, lower scores rank higher (e.g. fastest-time leaderboards).
  */
-class Leaderboard(val id: String, private val ascending: Boolean = false) {
+class Leaderboard(val id: String, internal val ascending: Boolean = false) {
 
     private val scores = ConcurrentHashMap<UUID, LeaderboardEntry>()
 
