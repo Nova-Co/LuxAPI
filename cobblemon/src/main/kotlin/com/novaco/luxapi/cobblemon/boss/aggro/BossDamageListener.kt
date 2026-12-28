@@ -43,7 +43,7 @@ object BossDamageListener {
      */
     internal fun recordDamage(bossEntity: PokemonEntity, attacker: ServerPlayer, damageAmount: Double) {
         // Update internal aggro database
-        BossAggroManager.addAggro(bossEntity, attacker, damageAmount)
+        BossAggroManager.addDamage(bossEntity, attacker, damageAmount)
 
         // Trigger real-time scoreboard update
         updateScoreboard(bossEntity)

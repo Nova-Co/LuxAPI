@@ -3,8 +3,10 @@ package com.novaco.luxapi.cobblemon.boss.reward
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
+import com.novaco.luxapi.cobblemon.hooks.runIsolated
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages the registration and execution of boss reward pools.
@@ -13,6 +15,7 @@ object BossRewardManager {
 
     private val rewardPools = mutableMapOf<String, BossRewardPool>()
     private val interceptors = CopyOnWriteArrayList<(RewardDistributionEvent) -> Unit>()
+    private val registered = AtomicBoolean()
 
     /**
      * Fired before a reward pool's grants are resolved, whether triggered automatically
@@ -46,6 +49,7 @@ object BossRewardManager {
     /**
      * Registers a listener invoked before rewards are granted for any pool, on both the
      * automatic defeat path and manual distribution calls.
+     * A listener that throws is logged and does not stop the reward.
      *
      * @param action The code block to execute with the [RewardDistributionEvent].
      */
@@ -65,7 +69,7 @@ object BossRewardManager {
         val pool = rewardPools[poolId] ?: return
 
         val event = RewardDistributionEvent(poolId, null, listOf(player))
-        interceptors.forEach { it.invoke(event) }
+        interceptors.forEach { runIsolated("boss reward interceptor") { it(event) } }
         if (event.cancelled) return
 
         pool.participationReward?.invoke(player)
@@ -92,7 +96,7 @@ object BossRewardManager {
         }
 
         val event = RewardDistributionEvent(poolId, bossEntity, players)
-        interceptors.forEach { it.invoke(event) }
+        interceptors.forEach { runIsolated("boss reward interceptor") { it(event) } }
         if (event.cancelled) return
 
         pool.distribute(bossEntity, topDamagers)
@@ -100,9 +104,11 @@ object BossRewardManager {
 
     /**
      * Initializes the manager by subscribing to the Boss Defeat Hook.
-     * This should be called during the plugin/mod initialization phase.
+     * This should be called during the plugin/mod initialization phase. Calling it again does nothing.
      */
     fun register() {
+        if (!registered.compareAndSet(false, true)) return
+
         BossHooks.onBossDefeated { event ->
             val bossEntity = event.bossEntity
 

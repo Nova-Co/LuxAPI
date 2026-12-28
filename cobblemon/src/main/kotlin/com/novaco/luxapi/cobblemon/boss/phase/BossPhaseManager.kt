@@ -57,7 +57,7 @@ object BossPhaseManager {
      * Evaluates the current health of a boss and triggers any corresponding phase changes.
      * It checks against all untriggered phases for the boss, so a hit that crosses several thresholds runs each of them.
      * A knocked out boss is evaluated at 0, before its defeat is reported.
-     * A phase that throws is logged and does not stop the others.
+     * A phase that throws is logged, still fires its [BossPhaseChangeEvent] and does not stop the others.
      *
      * @param bossEntity The boss entity whose health is being evaluated.
      * @param currentHpRatio The current health of the boss as a ratio (currentHP / maxHP).
@@ -70,10 +70,10 @@ object BossPhaseManager {
                 phase.isTriggered = true
                 try {
                     phase.action(bossEntity)
-                    BossHooks.triggerPhaseChange(BossPhaseChangeEvent(bossEntity, phase.healthThreshold))
-                } catch (e: RuntimeException) {
+                } catch (e: Exception) {
                     logger.error("Boss phase at {} failed for boss {}", phase.healthThreshold, bossEntity.uuid, e)
                 }
+                BossHooks.triggerPhaseChange(BossPhaseChangeEvent(bossEntity, phase.healthThreshold))
             }
         }
     }
