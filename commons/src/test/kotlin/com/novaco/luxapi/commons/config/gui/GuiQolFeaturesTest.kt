@@ -397,4 +397,52 @@ class GuiQolFeaturesTest {
         assertFalse((other.uniqueId to "expired") in keys)
         assertTrue((leaving.uniqueId to "running") in keys)
     }
+
+    @Test
+    fun `populate places shown items and lets the filler take the slots of hidden ones`() {
+        fun item(material: String, slot: Int) = ConfigMenuItem().apply { type = material; positions.add(slot) }
+        fun animated(material: String, slot: Int) = item(material, slot).apply {
+            refreshTicks = 20
+            frames.add(MenuItemFrame().apply { type = "minecraft:clock" })
+        }
+        val menu = ConfigGuiInterface().apply {
+            rows = 1
+            fillType = ConfigGuiInterface.FillType.ALTERNATING
+            filler = ConfigMenuItem().apply { type = "minecraft:glass" }
+            items.add(item("minecraft:stone", 0))
+            items.add(item("minecraft:dirt", 2).apply { enabled = false })
+            items.add(animated("minecraft:sand", 4))
+            items.add(animated("minecraft:sand", 6).apply { enabled = false })
+        }
+        val builder = RecordingPaginatedGuiBuilder(openLog)
+
+        menu.populate(builder, QolFakePlayer())
+
+        assertEquals(
+            mapOf(
+                0 to "minecraft:stone", 2 to "minecraft:glass", 4 to "minecraft:clock",
+                6 to "minecraft:air", 8 to "minecraft:glass"
+            ),
+            builder.setSlots.mapValues { it.value.material }.toSortedMap()
+        )
+    }
+
+    @Test
+    fun `placeInto places static and animated items and skips hidden ones`() {
+        val builder = RecordingPaginatedGuiBuilder(openLog)
+        val shown = ConfigMenuItem().apply { positions.addAll(listOf(1, 2)) }
+        val hidden = ConfigMenuItem().apply { enabled = false; positions.add(3) }
+        val animated = ConfigMenuItem().apply {
+            positions.add(4)
+            refreshTicks = 20
+            frames.add(MenuItemFrame().apply { type = "minecraft:clock" })
+        }
+
+        listOf(shown, hidden, animated).forEach { it.placeInto(builder, QolFakePlayer()) }
+
+        assertEquals(
+            mapOf(1 to "minecraft:stone", 2 to "minecraft:stone", 4 to "minecraft:clock"),
+            builder.setSlots.mapValues { it.value.material }
+        )
+    }
 }

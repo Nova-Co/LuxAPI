@@ -45,4 +45,33 @@ class TimeFormatUtilsTest {
             Locale.setDefault(original)
         }
     }
+
+    @Test
+    fun `short time skips empty units and shows zero seconds only alone`() {
+        assertEquals("0s", TimeFormatUtils.formatShort(-1L))
+        assertEquals("0s", TimeFormatUtils.formatShort(999L))
+        assertEquals("1m", TimeFormatUtils.formatShort(60_000L))
+        assertEquals("1d 2h 30m 15s", TimeFormatUtils.formatShort(95_415_000L))
+        assertEquals("2d 5s", TimeFormatUtils.formatShort(172_805_000L))
+    }
+
+    @Test
+    fun `long time uses singular and plural units`() {
+        assertEquals("0 seconds", TimeFormatUtils.formatLong(0L))
+        assertEquals("0 second", TimeFormatUtils.formatLong(999L))
+        assertEquals("1 day, 1 hour, 1 minute, 1 second", TimeFormatUtils.formatLong(90_061_000L))
+        assertEquals("2 days, 2 hours, 2 minutes, 2 seconds", TimeFormatUtils.formatLong(180_122_000L))
+    }
+
+    @Test
+    fun `digital time counts days as hours`() {
+        assertEquals("00:00", TimeFormatUtils.formatDigital(0L))
+        assertEquals("26:30:15", TimeFormatUtils.formatDigital(95_415_000L))
+    }
+
+    @Test
+    fun `duration under a second shows zero seconds`() {
+        assertEquals("0s", TimeFormatUtils.formatDuration(999L))
+        assertEquals("1d 2h 30m 15s", TimeFormatUtils.formatDuration(95_415_000L))
+    }
 }

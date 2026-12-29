@@ -20,6 +20,13 @@ class CommentedTestConfig : LuxConfig() {
     var maxPlayers: Int = 100
 }
 
+@Config("two-lines.yml")
+class TwoLineCommentTestConfig : LuxConfig() {
+
+    @Comment("First line.\nSecond line.")
+    var size: Int = 3
+}
+
 class ConfigCommentEmissionTest {
 
     @Test
@@ -44,5 +51,14 @@ class ConfigCommentEmissionTest {
 
         // No stray camelCase duplicate keys from the earlier naming-scheme bug.
         assertTrue(lines.none { it.startsWith("displayName:") || it.startsWith("maxPlayers:") })
+    }
+
+    @Test
+    fun `saving again repeats no comment and a comment of two lines stays above its key`(@TempDir tempDir: File) {
+        val config = ConfigService.load(TwoLineCommentTestConfig::class.java, tempDir)
+        config.save()
+        config.save()
+
+        assertEquals(listOf("# First line.", "# Second line.", "size: 3"), File(tempDir, "two-lines.yml").readLines())
     }
 }

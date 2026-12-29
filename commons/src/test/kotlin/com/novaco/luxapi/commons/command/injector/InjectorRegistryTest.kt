@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.command.injector
 
+import com.novaco.luxapi.commons.command.exception.CommandParseException
+import com.novaco.luxapi.commons.command.injector.impl.DummyCommandSender
 import com.novaco.luxapi.commons.command.injector.impl.IntegerInjector
 import com.novaco.luxapi.commons.command.injector.impl.StringInjector
 import org.junit.jupiter.api.Assertions.*
@@ -35,5 +37,19 @@ class InjectorRegistryTest {
         val retrieved = InjectorRegistry.getInjector(CustomItem::class.java)
         assertNotNull(retrieved, "Should be able to retrieve a custom registered injector.")
         assertEquals(CustomItem::class.java, retrieved?.convertedClass, "The retrieved injector should match the registered class type.")
+    }
+
+    @Test
+    fun `whole and decimal numbers report the same errors`() {
+        val sender = DummyCommandSender()
+        fun errors(type: Class<out Any>) = listOf(emptyArray(), arrayOf("abc")).map { args ->
+            assertThrows(CommandParseException::class.java) {
+                InjectorRegistry.getInjector(type)!!.instantiate(sender, args, 0)
+            }.errorMessage
+        }
+
+        val expected = listOf("§cError: Please specify a number.", "§cError: 'abc' is not a valid number!")
+        assertEquals(expected, errors(Int::class.javaObjectType))
+        assertEquals(expected, errors(Double::class.javaObjectType))
     }
 }

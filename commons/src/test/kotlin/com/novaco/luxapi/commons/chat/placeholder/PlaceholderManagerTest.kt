@@ -105,4 +105,19 @@ class PlaceholderManagerTest {
 
         assertEquals(listOf("%unregistered_test%"), result)
     }
+
+    @Test
+    fun `the identifier ignores case and the parameters keep their case and underscores`() {
+        PlaceholderManager.register(object : MultiLinePlaceholderProvider {
+            override fun identifier(): String = "Echo"
+            override fun onPlaceholderRequest(player: LuxPlayer?, params: String): String = "<$params>"
+            override fun onMultiLinePlaceholderRequest(player: LuxPlayer?, params: String): List<String> = listOf("[", params, "]")
+        })
+
+        assertEquals("a <Top_Kills> <>", PlaceholderManager.replace(null, "a %ECHO_Top_Kills% %echo%"))
+        assertEquals(
+            listOf("[", "Top_Kills", "]", "[", "", "]"),
+            PlaceholderManager.replaceLines(null, listOf(" %ECHO_Top_Kills% ", "%echo%"))
+        )
+    }
 }
