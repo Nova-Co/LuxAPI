@@ -8,6 +8,7 @@ import net.minecraft.nbt.NbtIo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Base64
+import org.slf4j.LoggerFactory
 
 /**
  * The ultimate backbone engine for converting complex Cobblemon Pokémon objects
@@ -15,13 +16,15 @@ import java.util.Base64
  */
 object PokemonSerializer {
 
+    private val logger = LoggerFactory.getLogger(PokemonSerializer::class.java)
+
     /**
      * Serializes a [Pokemon] object into a highly compressed Base64 string.
      * Throws explicit errors if server registry state is detached.
      */
     fun serializeToBase64(pokemon: Pokemon): String {
         val registryAccess = server()?.registryAccess()
-            ?: throw java.lang.IllegalStateException("[LuxAPI] Server RegistryAccess is missing during serialization flow!")
+            ?: throw IllegalStateException("[LuxAPI] Server RegistryAccess is missing during serialization flow!")
 
         val tag = pokemon.saveToNBT(registryAccess, CompoundTag())
 
@@ -40,7 +43,7 @@ object PokemonSerializer {
     fun deserializeFromBase64(base64: String): Pokemon? {
         return try {
             val registryAccess = server()?.registryAccess()
-                ?: throw java.lang.IllegalStateException("[LuxAPI] Server RegistryAccess is missing during deserialization flow!")
+                ?: throw IllegalStateException("[LuxAPI] Server RegistryAccess is missing during deserialization flow!")
 
             val bytes = Base64.getDecoder().decode(base64)
             val inputStream = ByteArrayInputStream(bytes)
@@ -48,21 +51,8 @@ object PokemonSerializer {
             val tag = NbtIo.readCompressed(inputStream, NbtAccounter.unlimitedHeap())
 
             Pokemon.loadFromNBT(registryAccess, tag)
-        } catch (e: IllegalArgumentException) {
-            System.err.println("[LuxAPI | Core Engine Error] Failed to reconstruct Pokemon from payload array.")
-            e.printStackTrace()
-            null
-        } catch (e: java.io.IOException) {
-            System.err.println("[LuxAPI | Core Engine Error] Failed to reconstruct Pokemon from payload array.")
-            e.printStackTrace()
-            null
-        } catch (e: IllegalStateException) {
-            System.err.println("[LuxAPI | Core Engine Error] Failed to reconstruct Pokemon from payload array.")
-            e.printStackTrace()
-            null
-        } catch (e: NullPointerException) {
-            System.err.println("[LuxAPI | Core Engine Error] Failed to reconstruct Pokemon from payload array.")
-            e.printStackTrace()
+        } catch (e: Exception) {
+            logger.error("Failed to read a Pokemon from its saved data.", e)
             null
         }
     }
