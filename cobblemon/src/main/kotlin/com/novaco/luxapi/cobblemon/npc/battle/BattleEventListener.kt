@@ -12,7 +12,7 @@ import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Listens for Cobblemon battle termination events and routes them to the LuxBattleRegistry.
+ * Listens for Cobblemon battle termination events and routes them to [NpcBattleCallbacks].
  */
 object BattleEventListener {
 
@@ -47,7 +47,7 @@ object BattleEventListener {
             else -> BattleResult.DRAW
         }
 
-        val callback = BattleRegistry.get(npc.uuid) ?: return
+        val callback = NpcBattleCallbacks.get(npc.uuid) ?: return
         LuxAPI.getScheduler().run {
             try {
                 callback(player, npc, result)

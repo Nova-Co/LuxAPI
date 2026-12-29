@@ -36,20 +36,20 @@ class PokemonPersistenceBridgeTest {
 
     @Test
     fun `reports failure when nothing can store data`() {
-        assertFalse(PokemonPersistenceBridge.saveToDatabaseAsync(owner, id, mock()).join())
-        assertNull(PokemonPersistenceBridge.loadFromDatabaseAsync(owner, id).join())
+        assertFalse(PokemonPersistenceBridge.save(owner, id, mock()).join())
+        assertNull(PokemonPersistenceBridge.load(owner, id).join())
     }
 
     @Test
     fun `missing, broken and unreadable data load as null`() {
         val store = MemoryStore()
         ServiceManager.register(DataStore::class.java, store)
-        assertNull(PokemonPersistenceBridge.loadFromDatabaseAsync(owner, id).join())
+        assertNull(PokemonPersistenceBridge.load(owner, id).join())
 
         store.save("luxapi:pokemon", "$owner/$id", "not base64!")
-        assertNull(PokemonPersistenceBridge.loadFromDatabaseAsync(owner, id).join())
+        assertNull(PokemonPersistenceBridge.load(owner, id).join())
 
         ServiceManager.register(DataStore::class.java, MemoryStore(IllegalStateException("offline")))
-        assertNull(PokemonPersistenceBridge.loadFromDatabaseAsync(owner, id).join())
+        assertNull(PokemonPersistenceBridge.load(owner, id).join())
     }
 }

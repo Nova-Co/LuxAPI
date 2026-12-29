@@ -22,10 +22,10 @@ import java.util.concurrent.CompletableFuture
 /**
  * Generic wrapper around Cobblemon's real [ActionEffectTimeline]/MoLang cinematic engine — the
  * same system that drives move animations in battle — usable against arbitrary entities outside
- * of a battle context (bosses, NPCs, world events). Complements [BossFxWrapper]'s pre-defined
+ * of a battle context (bosses, NPCs, world events). Complements [PokemonEffects]'s pre-defined
  * enum effects with the underlying scriptable timeline/MoLang system itself.
  */
-object MoLangCinematicAPI {
+object MoLangTimelines {
 
     /** True if a datapack-registered `action_effects` JSON timeline exists under [id]. */
     fun hasTimeline(id: ResourceLocation): Boolean = ActionEffects.actionEffects.containsKey(id)
@@ -119,3 +119,9 @@ object MoLangCinematicAPI {
         return providers
     }
 }
+
+/**
+ * Old name of [MoLangTimelines].
+ */
+@Deprecated("Renamed to MoLangTimelines.", ReplaceWith("MoLangTimelines", "com.novaco.luxapi.cobblemon.fx.MoLangTimelines"))
+typealias MoLangCinematicAPI = MoLangTimelines

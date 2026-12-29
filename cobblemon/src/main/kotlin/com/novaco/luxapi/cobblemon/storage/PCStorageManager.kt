@@ -150,7 +150,7 @@ object PCStorageManager {
      * @param player The target player.
      * @return The average IV percentage (0.0 to 100.0). Returns 0.0 if the PC is empty.
      */
-    fun getStats(player: LuxPlayer): Double {
+    fun getAverageIvPercentage(player: LuxPlayer): Double {
         var totalPercentage = 0.0
         var count = 0
 
@@ -162,6 +162,12 @@ object PCStorageManager {
 
         return if (count == 0) 0.0 else totalPercentage / count
     }
+
+    /**
+     * Old name of [getAverageIvPercentage].
+     */
+    @Deprecated("Renamed to getAverageIvPercentage.", ReplaceWith("getAverageIvPercentage(player)"))
+    fun getStats(player: LuxPlayer): Double = getAverageIvPercentage(player)
 
     /**
      * Moves (or swaps) a Pokémon between specific coordinates within the PC.

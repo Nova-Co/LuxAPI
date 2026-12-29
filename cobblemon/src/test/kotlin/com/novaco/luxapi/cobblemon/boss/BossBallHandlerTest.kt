@@ -32,7 +32,7 @@ import org.mockito.kotlin.whenever
 import java.util.UUID
 
 @Suppress("DEPRECATION")
-class WorldBossBattleAPITest {
+class BossBallHandlerTest {
 
     companion object {
         @JvmStatic
@@ -80,7 +80,7 @@ class WorldBossBattleAPITest {
             registry.`when`<PokemonBattle?> { BattleRegistry.getBattle(battle.battleId) }.thenReturn(battle)
             mockConstruction(PlayerBattleActor::class.java).use {
                 mockStatic(CobblemonNetwork::class.java).use { network ->
-                    WorldBossBattleAPI.joinOngoingBattle(player, battle) { _, status -> statuses.add(status) }
+                    BossBallHandler.joinOngoingBattle(player, battle) { _, status -> statuses.add(status) }
 
                     assertEquals(listOf(BossJoinStatus.ERROR), statuses)
                     network.verifyNoInteractions()
@@ -95,7 +95,7 @@ class WorldBossBattleAPITest {
         whenever(actor.isForPlayer(player)).thenReturn(true)
         whenever(battle.actors).thenReturn(listOf(actor))
 
-        WorldBossBattleAPI.joinOngoingBattle(player, battle) { _, status -> statuses.add(status) }
+        BossBallHandler.joinOngoingBattle(player, battle) { _, status -> statuses.add(status) }
 
         assertEquals(listOf(BossJoinStatus.ALREADY_IN_BATTLE), statuses)
     }
@@ -103,7 +103,7 @@ class WorldBossBattleAPITest {
     @Test
     fun `the battle hook still runs when catching is blocked by default`() {
         UncatchableManager.register()
-        WorldBossBattleAPI.register()
+        BossBallHandler.register()
         val ball = mock<EmptyPokeBallEntity>()
         whenever(ball.owner).thenReturn(player)
         val boss = mock<PokemonEntity>()
@@ -116,11 +116,11 @@ class WorldBossBattleAPITest {
 
         mockStatic(BattleRegistry::class.java).use { registry ->
             registry.`when`<PokemonBattle?> { BattleRegistry.getBattle(battleId) }.thenReturn(battle)
-            WorldBossBattleAPI.onPlayerJoinBossBattle = { _, _, target -> hooked.add(target); false }
+            BossBallHandler.onPlayerJoinBossBattle = { _, _, target -> hooked.add(target); false }
             try {
                 CobblemonEvents.THROWN_POKEBALL_HIT.post(event)
             } finally {
-                WorldBossBattleAPI.onPlayerJoinBossBattle = null
+                BossBallHandler.onPlayerJoinBossBattle = null
             }
         }
 

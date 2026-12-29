@@ -31,41 +31,54 @@ object PokemonPersistenceBridge {
      * Saves a Pokemon through the registered [DataStore], e.g. the one from the `database` module.
      * Call this on the main thread: the Pokemon is copied right away, only the storage runs in the background.
      *
-     * @param playerUuid The owner of the Pokemon.
-     * @param pokemon The UUID to store the Pokemon under.
-     * @param pokemonInstance The Pokemon to save.
+     * @param ownerUuid The owner of the Pokemon.
+     * @param pokemonId The UUID to store the Pokemon under.
+     * @param pokemon The Pokemon to save.
      * @return Completes with true once saved, or false if there is no storage or saving failed.
      */
-    fun saveToDatabaseAsync(playerUuid: UUID, pokemon: UUID, pokemonInstance: Pokemon): CompletableFuture<Boolean> {
+    fun save(ownerUuid: UUID, pokemonId: UUID, pokemon: Pokemon): CompletableFuture<Boolean> {
         val store = findStore() ?: return CompletableFuture.completedFuture(false)
         val payload = try {
-            pokemonInstance.toBase64String()
+            pokemon.toBase64String()
         } catch (e: IllegalStateException) {
-            logger.error("Could not serialize Pokemon {}", pokemon, e)
+            logger.error("Could not serialize Pokemon {}", pokemonId, e)
             return CompletableFuture.completedFuture(false)
         }
-        return store.save(NAMESPACE, "$playerUuid/$pokemon", payload).handle { _, error ->
-            if (error != null) logger.error("Could not save Pokemon {}", pokemon, error)
+        return store.save(NAMESPACE, "$ownerUuid/$pokemonId", payload).handle { _, error ->
+            if (error != null) logger.error("Could not save Pokemon {}", pokemonId, error)
             error == null
         }
     }
 
     /**
-     * Loads a Pokemon saved with [saveToDatabaseAsync].
+     * Loads a Pokemon saved with [save].
      *
-     * @param playerUuid The owner of the Pokemon.
-     * @param pokemon The UUID the Pokemon was stored under.
+     * @param ownerUuid The owner of the Pokemon.
+     * @param pokemonId The UUID the Pokemon was stored under.
      * @return Completes on a background thread with the Pokemon, or null if there is none or loading failed.
      */
-    fun loadFromDatabaseAsync(playerUuid: UUID, pokemon: UUID): CompletableFuture<Pokemon?> {
+    fun load(ownerUuid: UUID, pokemonId: UUID): CompletableFuture<Pokemon?> {
         val store = findStore() ?: return CompletableFuture.completedFuture(null)
-        return store.load(NAMESPACE, "$playerUuid/$pokemon")
+        return store.load(NAMESPACE, "$ownerUuid/$pokemonId")
             .thenApplyAsync { it?.toPokemon() }
             .exceptionally { error ->
-                logger.error("Could not load Pokemon {}", pokemon, error)
+                logger.error("Could not load Pokemon {}", pokemonId, error)
                 null
             }
     }
+
+    /**
+     * Old name of [save].
+     */
+    @Deprecated("Renamed to save.", ReplaceWith("save(playerUuid, pokemon, pokemonInstance)"))
+    fun saveToDatabaseAsync(playerUuid: UUID, pokemon: UUID, pokemonInstance: Pokemon): CompletableFuture<Boolean> =
+        save(playerUuid, pokemon, pokemonInstance)
+
+    /**
+     * Old name of [load].
+     */
+    @Deprecated("Renamed to load.", ReplaceWith("load(playerUuid, pokemon)"))
+    fun loadFromDatabaseAsync(playerUuid: UUID, pokemon: UUID): CompletableFuture<Pokemon?> = load(playerUuid, pokemon)
 
     private fun findStore(): DataStore? {
         val store = ServiceManager.get(DataStore::class.java)

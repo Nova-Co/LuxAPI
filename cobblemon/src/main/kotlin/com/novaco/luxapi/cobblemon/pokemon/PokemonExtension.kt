@@ -74,14 +74,20 @@ fun Pokemon.getIVPercentage(): Double {
 }
 
 /**
- * Determines if a Pokémon is "Battle Ready" by checking its level and IV perfection.
+ * Checks for a level 100 Pokémon with perfect IVs.
  *
  * @return True if Level 100 and all IVs are 31.
  */
-fun Pokemon.isPerfect(): Boolean {
+fun Pokemon.isMaxLevelAndFlawless(): Boolean {
     val hasMaxIvs = Stats.PERMANENT.all { stat -> (this.ivs.get(stat) ?: 0) >= IVs.MAX_VALUE }
     return this.level >= 100 && hasMaxIvs
 }
+
+/**
+ * Old name of [isMaxLevelAndFlawless].
+ */
+@Deprecated("Renamed to isMaxLevelAndFlawless.", ReplaceWith("isMaxLevelAndFlawless()", "com.novaco.luxapi.cobblemon.pokemon.isMaxLevelAndFlawless"))
+fun Pokemon.isPerfect(): Boolean = isMaxLevelAndFlawless()
 
 /**
  * Quickly fetches the integer value of a specific stat.

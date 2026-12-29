@@ -10,7 +10,7 @@ import com.cobblemon.mod.common.api.npc.configuration.interaction.DialogueNPCInt
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
 import com.cobblemon.mod.common.entity.npc.NPCEntity
-import com.novaco.luxapi.cobblemon.npc.battle.BattleRegistry
+import com.novaco.luxapi.cobblemon.npc.battle.NpcBattleCallbacks
 import com.novaco.luxapi.cobblemon.npc.battle.BattleResult
 import com.novaco.luxapi.cobblemon.pokemon.MAX_PARTY_SIZE
 import com.novaco.luxapi.cobblemon.util.LuxTags
@@ -195,7 +195,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
                 NPCTracker.register(npcEntity.uuid)
             }
             customId?.let { NPCManager.registerNPC(it, npcEntity.uuid) }
-            battleEndAction?.let { action -> BattleRegistry.register(npcEntity.uuid, action) }
+            battleEndAction?.let { action -> NpcBattleCallbacks.register(npcEntity.uuid, action) }
 
             skinUsername?.let { username ->
                 CompletableFuture.runAsync {

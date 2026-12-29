@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * A global registry for managing post-battle interaction logic.
  */
-object BattleRegistry {
+object NpcBattleCallbacks {
 
     private val battleCallbacks = ConcurrentHashMap<UUID, (ServerPlayer, NPCEntity, BattleResult) -> Unit>()
 
@@ -50,3 +50,9 @@ object BattleRegistry {
         battleCallbacks.clear()
     }
 }
+
+/**
+ * Old name of [NpcBattleCallbacks].
+ */
+@Deprecated("Renamed to NpcBattleCallbacks.", ReplaceWith("NpcBattleCallbacks", "com.novaco.luxapi.cobblemon.npc.battle.NpcBattleCallbacks"))
+typealias BattleRegistry = NpcBattleCallbacks

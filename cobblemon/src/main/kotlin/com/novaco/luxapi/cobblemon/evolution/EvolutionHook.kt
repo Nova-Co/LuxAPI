@@ -7,9 +7,16 @@ import net.minecraft.server.level.ServerPlayer
  * An abstract blueprint for defining custom, code-based evolution requirements.
  * Allows developers to enforce dynamic conditions that cannot be expressed in standard JSON.
  *
- * @property targetSpecies The name of the species this hook applies to (e.g., "pikachu").
+ * @property sourceSpecies The name of the species before it evolves (e.g., "pikachu").
  */
-abstract class EvolutionHook(val targetSpecies: String) {
+abstract class EvolutionHook(val sourceSpecies: String) {
+
+    /**
+     * Old name of [sourceSpecies].
+     */
+    @Deprecated("Renamed to sourceSpecies.", ReplaceWith("sourceSpecies"))
+    val targetSpecies: String
+        get() = sourceSpecies
 
     /**
      * Evaluates the custom conditions required for the evolution to proceed.

@@ -15,9 +15,9 @@ import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 
 /**
- * A centralized wrapper for triggering cinematic visual, auditory, and animation effects.
+ * Plays animations, sounds and particles on any Pokemon entity for nearby players.
  */
-object BossFxWrapper {
+object PokemonEffects {
 
     /**
      * Pre-defined generic combat and interaction animations natively supported by Cobblemon.
@@ -196,3 +196,9 @@ internal const val EFFECT_RADIUS = 64.0
 internal fun NetworkPacket<*>.sendNear(entity: Entity, level: ServerLevel) {
     sendToPlayersAround(entity.x, entity.y, entity.z, EFFECT_RADIUS, level.dimension())
 }
+
+/**
+ * Old name of [PokemonEffects].
+ */
+@Deprecated("Renamed to PokemonEffects.", ReplaceWith("PokemonEffects", "com.novaco.luxapi.cobblemon.fx.PokemonEffects"))
+typealias BossFxWrapper = PokemonEffects

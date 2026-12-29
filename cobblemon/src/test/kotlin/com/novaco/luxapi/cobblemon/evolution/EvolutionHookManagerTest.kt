@@ -81,7 +81,7 @@ class EvolutionHookManagerTest {
 
         // 3. Initialize the bus hook
         assertDoesNotThrow {
-            EvolutionHookManager.initialize()
+            EvolutionHookManager.register()
         }
 
         // NOTE: In a true integration environment, firing the native Cobblemon event here
@@ -109,8 +109,8 @@ class EvolutionHookManagerTest {
         whenever(pokemon.getOwnerPlayer()).thenReturn(mock())
         whenever(event.pokemon).thenReturn(pokemon)
 
-        EvolutionHookManager.initialize()
-        EvolutionHookManager.initialize()
+        EvolutionHookManager.register()
+        EvolutionHookManager.register()
         CobblemonEvents.EVOLUTION_ACCEPTED.post(event)
 
         assertEquals(1, checks)

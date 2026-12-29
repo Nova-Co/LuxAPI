@@ -58,7 +58,7 @@ class BattleEventListenerTest {
 
     @AfterEach
     fun cleanUp() {
-        BattleRegistry.clear()
+        NpcBattleCallbacks.clear()
         LuxAPI.schedulerProvider = {
             throw IllegalStateException("LuxAPI Scheduler Provider has not been initialized!")
         }
@@ -81,7 +81,7 @@ class BattleEventListenerTest {
         whenever(battle.winners).thenReturn(winners)
         whenever(battle.losers).thenReturn(losers)
 
-        BattleRegistry.register(npc.uuid) { _, _, outcome -> results.add(outcome) }
+        NpcBattleCallbacks.register(npc.uuid) { _, _, outcome -> results.add(outcome) }
 
         val event = mock<BattleEndedEvent>()
         whenever(event.battle).thenReturn(battle)
@@ -143,7 +143,7 @@ class BattleEventListenerTest {
     fun `failing callback does not throw`() {
         val event = endedBattle(BattleEndResult.STOPPED)
         val npcUuid = npcActor.entity!!.uuid
-        BattleRegistry.register(npcUuid) { _, _, _ -> throw IllegalStateException("consumer bug") }
+        NpcBattleCallbacks.register(npcUuid) { _, _, _ -> throw IllegalStateException("consumer bug") }
         BattleEventListener.register()
         CobblemonEvents.BATTLE_ENDED.post(event)
 

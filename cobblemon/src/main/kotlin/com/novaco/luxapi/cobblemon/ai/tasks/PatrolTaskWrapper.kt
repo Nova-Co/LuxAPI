@@ -10,7 +10,7 @@ import com.cobblemon.mod.common.util.asExpression
 import com.cobblemon.mod.common.util.mainThreadRuntime
 import com.cobblemon.mod.common.util.resolveBoolean
 import com.cobblemon.mod.common.util.withQueryValue
-import com.novaco.luxapi.cobblemon.ai.event.LuxAIEventListener
+import com.novaco.luxapi.cobblemon.ai.event.LuxAIEvents
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.ai.behavior.BehaviorControl
@@ -77,7 +77,7 @@ class PatrolTaskWrapper(
                         )
 
                         attackTarget.set(threat)
-                        LuxAIEventListener.postTargetAcquired(mob, threat)
+                        LuxAIEvents.postTargetAcquired(mob, threat)
                         return@Trigger true
                     }
 

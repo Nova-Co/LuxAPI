@@ -22,7 +22,7 @@ internal object NeoForgeCobblemonSupport {
      */
     fun register() {
         LuxCobblemon.init()
-        EvolutionHookManager.initialize()
+        EvolutionHookManager.register()
         NeoForge.EVENT_BUS.register(this)
     }
 

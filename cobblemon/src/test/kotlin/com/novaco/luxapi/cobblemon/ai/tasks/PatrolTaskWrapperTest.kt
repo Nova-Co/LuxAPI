@@ -5,7 +5,7 @@ import com.cobblemon.mod.common.api.molang.ObjectValue
 import com.bedrockk.molang.runtime.value.DoubleValue
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.mojang.serialization.Dynamic
-import com.novaco.luxapi.cobblemon.ai.event.LuxAIEventListener
+import com.novaco.luxapi.cobblemon.ai.event.LuxAIEvents
 import net.minecraft.nbt.NbtOps
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.LivingEntity
@@ -83,7 +83,7 @@ class PatrolTaskWrapperTest {
         }
         whenever(mob.brain).thenReturn(brain as Brain<PokemonEntity>)
         brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES, nearest)
-        LuxAIEventListener.subscribeToTarget { if (it.entity === mob) acquired.add(it.target) }
+        LuxAIEvents.onTargetAcquired { if (it.entity === mob) acquired.add(it.target) }
         val task = PatrolTaskWrapper(emptyList(), condition).createTask(mob, mock()) as BehaviorControl<LivingEntity>
         val level = mock<ServerLevel>()
         return { task.tryStart(level, mob, 0L) }

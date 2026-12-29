@@ -22,10 +22,10 @@ object EvolutionHookManager {
     }
 
     /**
-     * Initializes the evolution event listener.
+     * Registers the evolution event listener.
      * LuxAPI calls it at startup, and calling it again does nothing.
      */
-    fun initialize() {
+    fun register() {
         if (!initialized.compareAndSet(false, true)) return
 
         CobblemonEvents.EVOLUTION_ACCEPTED.subscribe { event ->
@@ -34,7 +34,7 @@ object EvolutionHookManager {
 
             if (player != null) {
                 for (hook in hooks) {
-                    if (hook.targetSpecies.equals(pokemon.species.name, ignoreCase = true)) {
+                    if (hook.sourceSpecies.equals(pokemon.species.name, ignoreCase = true)) {
                         val canEvolve = hook.checkConditions(pokemon, player)
 
                         if (!canEvolve) {
@@ -46,4 +46,10 @@ object EvolutionHookManager {
             }
         }
     }
+
+    /**
+     * Old name of [register].
+     */
+    @Deprecated("Renamed to register.", ReplaceWith("register()"))
+    fun initialize() = register()
 }

@@ -15,7 +15,7 @@ import com.cobblemon.mod.common.pokemon.Species
  * already checks exactly this against the Pokémon's current form. This object covers
  * registry-level species queries only.
  */
-object TagManager {
+object SpeciesLabelManager {
 
     /**
      * The labels declared on [species] (its base labels — an individual form can
@@ -32,3 +32,9 @@ object TagManager {
     fun speciesWithLabel(label: String): List<Species> =
         PokemonSpecies.implemented.filter { hasLabel(it, label) }
 }
+
+/**
+ * Old name of [SpeciesLabelManager].
+ */
+@Deprecated("Renamed to SpeciesLabelManager.", ReplaceWith("SpeciesLabelManager", "com.novaco.luxapi.cobblemon.tag.SpeciesLabelManager"))
+typealias TagManager = SpeciesLabelManager

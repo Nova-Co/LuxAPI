@@ -27,7 +27,7 @@ class TagManagerTest {
         val species = mock<Species>()
         whenever(species.labels).thenReturn(hashSetOf("legendary", "gen1"))
 
-        assertEquals(setOf("legendary", "gen1"), TagManager.labelsOf(species))
+        assertEquals(setOf("legendary", "gen1"), SpeciesLabelManager.labelsOf(species))
     }
 
     @Test
@@ -35,7 +35,7 @@ class TagManagerTest {
         val species = mock<Species>()
         whenever(species.labels).thenReturn(hashSetOf("Legendary"))
 
-        assertTrue(TagManager.hasLabel(species, "legendary"))
+        assertTrue(SpeciesLabelManager.hasLabel(species, "legendary"))
     }
 
     @Test
@@ -43,12 +43,12 @@ class TagManagerTest {
         val species = mock<Species>()
         whenever(species.labels).thenReturn(hashSetOf("gen1"))
 
-        assertFalse(TagManager.hasLabel(species, "legendary"))
+        assertFalse(SpeciesLabelManager.hasLabel(species, "legendary"))
     }
 
     @Test
     fun `speciesWithLabel finds nothing when PokemonSpecies has no implemented species loaded`() {
         // PokemonSpecies is a JSON-loaded registry, empty in a unit test.
-        assertTrue(TagManager.speciesWithLabel("legendary").isEmpty())
+        assertTrue(SpeciesLabelManager.speciesWithLabel("legendary").isEmpty())
     }
 }

@@ -21,7 +21,7 @@ internal object FabricCobblemonSupport {
      */
     fun register() {
         LuxCobblemon.init()
-        EvolutionHookManager.initialize()
+        EvolutionHookManager.register()
 
         UseEntityCallback.EVENT.register { player, world, _, target, _ ->
             if (!world.isClientSide && player is ServerPlayer && NPCInteractionListener.onInteract(player, target)) {

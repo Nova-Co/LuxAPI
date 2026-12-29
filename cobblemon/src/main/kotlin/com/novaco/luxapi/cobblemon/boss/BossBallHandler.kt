@@ -26,7 +26,7 @@ enum class BossJoinStatus {
  * Players cannot join a battle that has already started. When a player outside the battle throws a Poke Ball
  * at the boss, Cobblemon rejects it and sends its own message, so nothing in this object is called.
  */
-object WorldBossBattleAPI {
+object BossBallHandler {
 
     /**
      * Called when a player throws a Poke Ball at the boss they are fighting. The ball is always blocked.
@@ -95,3 +95,9 @@ object WorldBossBattleAPI {
         onFeedback(player, if (alreadyInBattle) BossJoinStatus.ALREADY_IN_BATTLE else BossJoinStatus.ERROR)
     }
 }
+
+/**
+ * Old name of [BossBallHandler].
+ */
+@Deprecated("Renamed to BossBallHandler.", ReplaceWith("BossBallHandler", "com.novaco.luxapi.cobblemon.boss.BossBallHandler"))
+typealias WorldBossBattleAPI = BossBallHandler

@@ -27,9 +27,15 @@ fun LuxPlayer.getShinyPokemonInPC(): List<Pokemon> {
 /**
  * Retrieves all Legendary, Mythical, and Ultra Beasts from the player's PC.
  */
-fun LuxPlayer.getLegendariesInPC(): List<Pokemon> {
+fun LuxPlayer.getSpecialRarityInPC(): List<Pokemon> {
     return PCStorageManager.getSpecialRarity(this)
 }
+
+/**
+ * Old name of [getSpecialRarityInPC].
+ */
+@Deprecated("Renamed to getSpecialRarityInPC.", ReplaceWith("getSpecialRarityInPC()", "com.novaco.luxapi.cobblemon.storage.getSpecialRarityInPC"))
+fun LuxPlayer.getLegendariesInPC(): List<Pokemon> = getSpecialRarityInPC()
 
 /**
  * Permanently releases all Pokémon from the PC that match the condition.
@@ -51,9 +57,15 @@ fun LuxPlayer.getPCSummary(): PCSummary {
 /**
  * Calculates and retrieves the average IV percentage of all Pokémon in the player's PC.
  */
-fun LuxPlayer.getPCAverageIVs(): Double {
-    return PCStorageManager.getStats(this)
+fun LuxPlayer.getAverageIvPercentageInPC(): Double {
+    return PCStorageManager.getAverageIvPercentage(this)
 }
+
+/**
+ * Old name of [getAverageIvPercentageInPC].
+ */
+@Deprecated("Renamed to getAverageIvPercentageInPC.", ReplaceWith("getAverageIvPercentageInPC()", "com.novaco.luxapi.cobblemon.storage.getAverageIvPercentageInPC"))
+fun LuxPlayer.getPCAverageIVs(): Double = getAverageIvPercentageInPC()
 
 /**
  * Organizes the player's PC by moving or swapping a Pokémon between specific slots.
