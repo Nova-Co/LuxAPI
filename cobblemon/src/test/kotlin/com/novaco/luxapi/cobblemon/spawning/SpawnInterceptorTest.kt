@@ -86,4 +86,18 @@ class SpawnInterceptorTest {
 
         assertTrue(event.isCanceled)
     }
+
+    @Test
+    fun `a listener after a broken one still runs and sees the cancel`() {
+        val seen = mutableListOf<Boolean>()
+        val subscriptions = listOf(
+            SpawnInterceptor.onPokemonSpawn { throw IllegalStateException("broken") },
+            SpawnInterceptor.onPokemonSpawn { seen.add(it.isCanceled) }
+        )
+
+        CobblemonEvents.ENTITY_SPAWN.post(spawnEvent("Mewtwo", 0, 0, 0))
+        subscriptions.forEach { it.unsubscribe() }
+
+        assertEquals(listOf(true), seen)
+    }
 }

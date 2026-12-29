@@ -20,6 +20,10 @@ data class TradeInterceptEvent(
     val participant2Pokemon: Pokemon,
     private val source: TradeEvent.Pre
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents this trade from completing. */
     fun cancel() {
         source.cancel()

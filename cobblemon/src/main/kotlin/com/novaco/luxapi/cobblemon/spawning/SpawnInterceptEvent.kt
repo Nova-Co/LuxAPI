@@ -21,6 +21,10 @@ data class SpawnInterceptEvent(
     val species: String,
     private val source: SpawnEvent<PokemonEntity>
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents this Pokémon from spawning. */
     fun cancel() {
         source.cancel()

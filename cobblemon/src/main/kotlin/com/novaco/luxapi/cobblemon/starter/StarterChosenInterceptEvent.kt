@@ -32,6 +32,10 @@ class StarterChosenInterceptEvent internal constructor(
     /** Returns [pokemon], for destructuring. */
     operator fun component3(): Pokemon = pokemon
 
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents this starter from being given to [player] at all. */
     fun cancel() {
         source.cancel()

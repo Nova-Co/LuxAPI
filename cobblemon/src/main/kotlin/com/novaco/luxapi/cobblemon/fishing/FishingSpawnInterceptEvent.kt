@@ -24,6 +24,10 @@ data class FishingSpawnInterceptEvent(
     val spawnAction: SpawnAction<*>,
     private val source: BobberSpawnPokemonEvent.Pre
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents this bobber spawn attempt from producing a Pokémon. */
     fun cancel() {
         source.cancel()

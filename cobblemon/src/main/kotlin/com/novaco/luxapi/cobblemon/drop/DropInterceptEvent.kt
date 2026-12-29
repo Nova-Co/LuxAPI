@@ -24,6 +24,10 @@ data class DropInterceptEvent(
     val drops: MutableList<DropEntry>,
     private val source: LootDroppedEvent
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents anything in [drops] from being dropped. */
     fun cancel() {
         source.cancel()

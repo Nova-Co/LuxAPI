@@ -18,6 +18,10 @@ data class FishingCastInterceptEvent(
     val bobber: PokeRodFishingBobberEntity,
     private val source: PokerodCastEvent.Pre
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents the rod from being cast at all. */
     fun cancel() {
         source.cancel()

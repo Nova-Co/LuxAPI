@@ -16,6 +16,10 @@ data class RideAttemptEvent(
     val pokemon: PokemonEntity,
     private val source: RidePokemonEvent.Pre
 ) {
+    /** Whether this event has been canceled, by this listener or an earlier one. */
+    val isCanceled: Boolean
+        get() = source.isCanceled
+
     /** Prevents this ride attempt from succeeding. */
     fun cancel() {
         source.cancel()
