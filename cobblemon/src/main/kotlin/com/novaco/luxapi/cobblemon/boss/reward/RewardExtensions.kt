@@ -5,6 +5,9 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import org.slf4j.LoggerFactory
+
+private val logger = LoggerFactory.getLogger("LuxAPI Rewards")
 
 /**
  * Safely gives an item to a player. If their inventory is full, drops it on the ground.
@@ -15,14 +18,14 @@ import net.minecraft.world.item.Items
 fun ServerPlayer.giveItem(itemId: String, amount: Int = 1) {
     val location = ResourceLocation.tryParse(itemId)
     if (location == null) {
-        println("[LuxAPI] Warning: '$itemId' is not a validly-formatted item id, cannot give to ${this.name.string}")
+        logger.warn("'{}' is not a validly-formatted item id, cannot give to {}", itemId, this.name.string)
         return
     }
 
     val itemType = BuiltInRegistries.ITEM.get(location)
 
     if (itemType == Items.AIR && itemId != "minecraft:air") {
-        println("[LuxAPI] Warning: Could not find item '$itemId' to give to ${this.name.string}")
+        logger.warn("Could not find item '{}' to give to {}", itemId, this.name.string)
         return
     }
 
