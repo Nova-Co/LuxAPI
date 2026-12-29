@@ -61,6 +61,7 @@ This command class runs unchanged on all three platforms.
 | GUIs | Chest menus with panes, pages and ready-made confirm, select and number screens |
 | Players | Teleport, titles, action bar, sounds, inventory snapshots, `&` and hex colors |
 | Data | Save plain Kotlin classes to SQLite, H2, MySQL, MariaDB or Redis |
+| Config | YAML files as Kotlin classes, with rules, migrations and safe reload |
 | Discord | Webhooks and slash commands |
 
 ## Modules
@@ -537,6 +538,59 @@ NPC `onBattleEnd` callbacks receive `VICTORY`, `DEFEAT`, `FLED` (the player forf
 
 </details>
 
+### Config files
+
+```kotlin
+@Config("shop.yml")
+class ShopConfig : LuxConfig() {
+    @Comment("How many items a player can buy at once")
+    @Range(min = 1.0, max = 64.0)
+    var stackLimit: Int = 16
+
+    @NotBlank
+    var title: String = "Shop"
+
+    @Pattern("[a-z_]+")
+    var currency: String = "coins"
+}
+
+val config = ConfigService.load(ShopConfig::class.java, dataFolder)
+
+config.onReload { rebuildMenu() }
+if (!config.tryReload()) sender.sendMessage("The config has a mistake, see the log")
+```
+
+- The first load creates the file with the defaults. Field names become keys such as `stack-limit`.
+- A file that breaks a rule is refused and stays as it was. The error names the file, the key and the value.
+- `tryReload` keeps the old values if the file is refused. `reload` does too, but throws.
+- A nested class needs `@ConfigSerializable`. Rules work in it as well.
+
+<details>
+<summary><b>Rules across fields, and files from older versions</b></summary>
+
+Both are functions of your config class:
+
+```kotlin
+override fun validate() {
+    require(minPrice <= maxPrice) { "min-price is above max-price" }
+}
+
+override fun migrations() = listOf(
+    ConfigMigration(1, "rename name to title") { root ->
+        root.node("title").set(root.node("name").raw())
+        root.removeChild("name")
+    }
+)
+```
+
+- Each step runs once per file, from the lowest version up. The file keeps its version in the key `config-version`, and a file without it has version 0.
+- The old file is kept beside the new one, for example as `shop.yml.v0.bak`.
+- If a step throws, the config does not load and the file stays as it was.
+- If you ship a default file with `@Config(resource = ...)`, write the current `config-version` in it.
+- `root` is a node from Configurate. To write a step, add `compileOnly("org.spongepowered:configurate-yaml:4.1.2")` to your build. `@ConfigSerializable` comes from there too.
+
+</details>
+
 ### Database
 
 SQLite is the default and needs no setup.
@@ -727,9 +781,9 @@ The build needs JDK 21. Point `JAVA_HOME` at it if your default is older.
 
 | Area | State |
 |---|---|
-| Core, commands, GUIs, players, data, Cobblemon coverage | Done |
+| Core, commands, GUIs, players, data, config, Cobblemon coverage | Done |
 | Live server checks for the newest GUI, data, command, player and Cobblemon work | In progress |
-| Config system, database completion, testing support, more events, diagnostics | Planned |
+| Database completion, testing support, more events, diagnostics | Planned |
 | API reference, example mod, starter template | Planned |
 
 [`TODO.md`](TODO.md) has the full roadmap and known gaps. [`CHANGELOG.md`](CHANGELOG.md) lists changes.

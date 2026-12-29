@@ -158,13 +158,13 @@
 - [ ] **Open — verify on a real server:** NeoForge gather timing (that nodes declared by `@Command` classes registered at mod startup or in `RegisterCommandsEvent` are present when `PermissionGatherEvent.Nodes` fires), and Fabric behavior with LuckPerms installed. Done on Fabric (2026-12-27): with `fabric-permissions-api` absent from the mod list, checks fall back to operator levels.
 - [ ] **Open — optional:** a LuckPerms-aware provider behind `PermissionChecker` for Bukkit-less setups; not needed while `fabric-permissions-api` and NeoForge's handler already route to LuckPerms.
 
-## 🟡 Phase 19: Config System Uplift
+## 🟢 Phase 19: Config System Uplift (Completed 2026-12-30)
 *Audit 2026-11-03. Existing: `ConfigService` (YAML via Configurate), `@Config`/`@Comment`, typed serializers, polymorphic entries, comment write-back, `LuxConfig.reload()` and `save()`. Missing: validation, versioning, change notification, safe reload.*
-- [ ] **Validation annotations** (`@Range`, `@NotBlank`, `@Pattern`, plus a custom-validator hook). Failures raise `ConfigException` naming file, key path, and offending value, and never leave a half-loaded object.
-- [ ] **Schema versioning:** a `configVersion` field plus ordered migration steps applied on load, then the file is rewritten at the current version. Reuse the ordering/failure semantics of `database/migration/MigrationRunner` (a failed step aborts, original file untouched; back up the old file before rewriting).
-- [ ] **Safe reload:** `reload()` keeps the last good state when the new file fails validation, logs the error, and reports failure to the caller instead of throwing mid-mutation.
-- [ ] **Reload callbacks:** `LuxConfig.onReload { }` registration so consumers can react to changes.
-- [ ] **Optional file watcher:** deferred until a consumer asks. Explicit `reload()` plus a command covers the common case.
+- [x] ~~**Validation annotations** (`@Range`, `@NotBlank`, `@Pattern`, plus a custom-validator hook).~~ **Done 2026-12-30:** the three annotations work on nested classes too, and `LuxConfig.validate()` is the hook. A failure raises `ConfigException` with file, key path and value, and leaves the file as it was. Only values read from a file are checked, not values set by code.
+- [x] ~~**Schema versioning:** ordered migration steps applied on load, then the file is rewritten at the current version.~~ **Done 2026-12-30:** `LuxConfig.migrations()` returns `ConfigMigration` steps, and the file keeps its version in `config-version`. A failed step leaves the file as it was. The old file is copied to a backup such as `config.yml.v0.bak`.
+- [x] ~~**Safe reload:** keep the last good state when the new file fails, log the error, and report failure to the caller.~~ **Done 2026-12-30:** `tryReload()` returns `false`. `reload()` still throws, because its signature is published, and it also keeps the old values.
+- [x] ~~**Reload callbacks:** `LuxConfig.onReload { }` registration so consumers can react to changes.~~ **Done 2026-12-30:** they run after the new values are in place. A callback that throws is logged and does not stop the others.
+- **Optional file watcher:** deferred until a consumer asks, see Phase 25. Explicit `tryReload()` plus a command covers the common case.
 
 ## 🟡 Phase 20: Database Layer Completion
 *Audit 2026-11-03. Existing: `LuxDatabase`, `DatabaseService` with `QueryBuilder`/`UpdateBuilder`/`SqlBinder`, HikariCP pooling, SQLite/MySQL/MariaDB drivers bundled, ordered transactional `MigrationRunner` (per-module versions, rollback on failure), `AttributeManager`/`PersistentAttribute`. Migrations are therefore NOT a gap.*
