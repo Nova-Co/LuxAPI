@@ -50,27 +50,7 @@ open class ConfigGuiInterface {
         builder.title(PlaceholderManager.replace(player, title))
         builder.rows(rows)
 
-        val usedSlots = mutableSetOf<Int>()
-        items.forEach { item ->
-            val slots = item.slotsIn(builder)
-            if (slots.isEmpty()) return@forEach
-
-            if (item.isAnimated()) {
-                slots.forEach { slot ->
-                    builder.setAnimatedItem(slot, item.refreshTicks) { item.nextFrameGuiItem(player) ?: GuiItem(material = "minecraft:air") }
-                    usedSlots += slot
-                }
-            } else {
-                val guiItem = item.toGuiItem(player)
-                if (guiItem != null) {
-                    slots.forEach { slot ->
-                        builder.setItem(slot, guiItem)
-                        usedSlots += slot
-                    }
-                }
-            }
-        }
-
+        val usedSlots = items.flatMapTo(mutableSetOf()) { it.place(builder, player) }
         applyFiller(builder, usedSlots, player)
         return builder
     }

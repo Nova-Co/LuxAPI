@@ -67,7 +67,7 @@ class ConfigMenuItem {
     }
 
     /** [effectivePositions] inside [builder]. The first time others are found, they are logged. */
-    internal fun slotsIn(builder: GuiBuilder): List<Int> {
+    private fun slotsIn(builder: GuiBuilder): List<Int> {
         val (inside, outside) = effectivePositions().partition(builder::hasSlot)
         if (outside.isNotEmpty() && !warnedAboutSlots) {
             warnedAboutSlots = true
@@ -104,16 +104,22 @@ class ConfigMenuItem {
 
     /** Resolves for [player] and places the result into every position from [effectivePositions] on [builder]. Slots outside it are logged and skipped. */
     fun placeInto(builder: GuiBuilder, player: LuxPlayer) {
+        place(builder, player)
+    }
+
+    /** Does the same as [placeInto] and returns the slots that were filled. */
+    internal fun place(builder: GuiBuilder, player: LuxPlayer): List<Int> {
         val slots = slotsIn(builder)
-        if (slots.isEmpty()) return
+        if (slots.isEmpty()) return slots
 
         if (isAnimated()) {
             slots.forEach { slot -> builder.setAnimatedItem(slot, refreshTicks) { nextFrameGuiItem(player) ?: GuiItem(material = "minecraft:air") } }
-            return
+            return slots
         }
 
-        val guiItem = toGuiItem(player) ?: return
+        val guiItem = toGuiItem(player) ?: return emptyList()
         slots.forEach { slot -> builder.setItem(slot, guiItem) }
+        return slots
     }
 
     private fun buildGuiItem(player: LuxPlayer, frame: MenuItemFrame? = null): GuiItem {

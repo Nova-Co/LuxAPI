@@ -21,18 +21,7 @@ object TimeFormatUtils {
     fun formatShort(millis: Long): String {
         if (millis <= 0) return "0s"
 
-        val days = TimeUnit.MILLISECONDS.toDays(millis)
-        val hours = TimeUnit.MILLISECONDS.toHours(millis) % 24
-        val minutes = TimeUnit.MILLISECONDS.toMinutes(millis) % 60
-        val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60
-
-        val builder = java.lang.StringBuilder()
-        if (days > 0) builder.append("${days}d ")
-        if (hours > 0) builder.append("${hours}h ")
-        if (minutes > 0) builder.append("${minutes}m ")
-        if (seconds > 0 || builder.isEmpty()) builder.append("${seconds}s")
-
-        return builder.toString().trim()
+        return joinUnits(millis, "d", "h", "m", "s")
     }
 
     /**
@@ -45,10 +34,7 @@ object TimeFormatUtils {
     fun formatLong(millis: Long): String {
         if (millis <= 0) return "0 seconds"
 
-        val days = TimeUnit.MILLISECONDS.toDays(millis)
-        val hours = TimeUnit.MILLISECONDS.toHours(millis) % 24
-        val minutes = TimeUnit.MILLISECONDS.toMinutes(millis) % 60
-        val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60
+        val (days, hours, minutes, seconds) = TimeParts.of(millis)
 
         val parts = mutableListOf<String>()
         if (days > 0) parts.add("$days day${if (days > 1) "s" else ""}")
@@ -69,12 +55,11 @@ object TimeFormatUtils {
     fun formatDigital(millis: Long): String {
         if (millis <= 0) return "00:00"
 
-        val hours = TimeUnit.MILLISECONDS.toHours(millis)
-        val minutes = TimeUnit.MILLISECONDS.toMinutes(millis) % 60
-        val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60
+        val (days, hours, minutes, seconds) = TimeParts.of(millis)
+        val totalHours = days * 24 + hours
 
-        return if (hours > 0) {
-            String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
+        return if (totalHours > 0) {
+            String.format(Locale.ROOT, "%02d:%02d:%02d", totalHours, minutes, seconds)
         } else {
             String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
         }
@@ -92,23 +77,39 @@ object TimeFormatUtils {
             return LanguageManager.getTranslation(player, "time.format.ready", "Ready")
         }
 
-        val seconds = (millis / 1000) % 60
-        val minutes = (millis / (1000 * 60)) % 60
-        val hours = (millis / (1000 * 60 * 60)) % 24
-        val days = millis / (1000 * 60 * 60 * 24)
+        return joinUnits(
+            millis,
+            LanguageManager.getTranslation(player, "time.format.day", "d"),
+            LanguageManager.getTranslation(player, "time.format.hour", "h"),
+            LanguageManager.getTranslation(player, "time.format.minute", "m"),
+            LanguageManager.getTranslation(player, "time.format.second", "s")
+        )
+    }
 
-        val strDay = LanguageManager.getTranslation(player, "time.format.day", "d")
-        val strHour = LanguageManager.getTranslation(player, "time.format.hour", "h")
-        val strMinute = LanguageManager.getTranslation(player, "time.format.minute", "m")
-        val strSecond = LanguageManager.getTranslation(player, "time.format.second", "s")
+    private fun joinUnits(millis: Long, day: String, hour: String, minute: String, second: String): String {
+        val (days, hours, minutes, seconds) = TimeParts.of(millis)
 
         val builder = StringBuilder()
-        if (days > 0) builder.append("$days$strDay ")
-        if (hours > 0) builder.append("$hours$strHour ")
-        if (minutes > 0) builder.append("$minutes$strMinute ")
-        if (seconds > 0 || builder.isEmpty()) builder.append("$seconds$strSecond")
+        if (days > 0) builder.append("$days$day ")
+        if (hours > 0) builder.append("$hours$hour ")
+        if (minutes > 0) builder.append("$minutes$minute ")
+        if (seconds > 0 || builder.isEmpty()) builder.append("$seconds$second")
 
         return builder.toString().trim()
+    }
+
+    /**
+     * A duration split into whole days and the hours, minutes and seconds left over.
+     */
+    private data class TimeParts(val days: Long, val hours: Long, val minutes: Long, val seconds: Long) {
+        companion object {
+            fun of(millis: Long) = TimeParts(
+                days = TimeUnit.MILLISECONDS.toDays(millis),
+                hours = TimeUnit.MILLISECONDS.toHours(millis) % 24,
+                minutes = TimeUnit.MILLISECONDS.toMinutes(millis) % 60,
+                seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60
+            )
+        }
     }
 }
 

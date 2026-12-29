@@ -53,10 +53,6 @@ class PlayerInjector(
     /**
      * Suggests online player names starting with the partial token being typed.
      */
-    override fun getSuggestions(sender: CommandSender, args: Array<String>, index: Int): List<String> {
-        val partial = args.getOrNull(index)?.lowercase() ?: ""
-        return playerManager.getOnlinePlayers()
-            .map { it.name }
-            .filter { it.lowercase().startsWith(partial) }
-    }
+    override fun getSuggestions(sender: CommandSender, args: Array<String>, index: Int): List<String> =
+        playerManager.onlineNamesMatching(args.getOrNull(index))
 }

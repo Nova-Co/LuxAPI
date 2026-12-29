@@ -37,14 +37,8 @@ object PlaceholderManager {
 
         while (matcher.find()) {
             sb.append(text, lastEnd, matcher.start())
-            val content = matcher.group(1)
-
-            val parts = content.split("_", limit = 2)
-            val identifier = parts[0].lowercase()
-            val params = parts.getOrNull(1) ?: ""
-            val replacement = providers[identifier]?.onPlaceholderRequest(player, params)
-
-            sb.append(replacement ?: matcher.group(0))
+            val (provider, params) = resolve(matcher.group(1))
+            sb.append(provider?.onPlaceholderRequest(player, params) ?: matcher.group(0))
             lastEnd = matcher.end()
         }
         sb.append(text.substring(lastEnd))
@@ -67,20 +61,21 @@ object PlaceholderManager {
      */
     fun replaceLines(player: LuxPlayer?, lines: List<String>): List<String> {
         return lines.flatMap { line ->
-            val matcher = FULL_LINE_PATTERN.matcher(line.trim())
-            if (matcher.matches()) {
-                val content = matcher.group(1)
-                val parts = content.split("_", limit = 2)
-                val identifier = parts[0].lowercase()
-                val params = parts.getOrNull(1) ?: ""
-
-                val multiLine = (providers[identifier] as? MultiLinePlaceholderProvider)
-                    ?.onMultiLinePlaceholderRequest(player, params)
-
-                multiLine ?: listOf(replace(player, line))
-            } else {
-                listOf(replace(player, line))
-            }
+            expandFullLine(player, line) ?: listOf(replace(player, line))
         }
     }
+
+    private fun expandFullLine(player: LuxPlayer?, line: String): List<String>? {
+        val matcher = FULL_LINE_PATTERN.matcher(line.trim())
+        if (!matcher.matches()) return null
+
+        val (provider, params) = resolve(matcher.group(1))
+        return (provider as? MultiLinePlaceholderProvider)?.onMultiLinePlaceholderRequest(player, params)
+    }
+
+    /**
+     * Splits the text between two percent signs into its provider, if one is registered, and its parameters.
+     */
+    private fun resolve(content: String): Pair<PlaceholderProvider?, String> =
+        providers[content.substringBefore('_').lowercase()] to content.substringAfter('_', "")
 }
