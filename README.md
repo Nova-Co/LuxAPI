@@ -408,7 +408,17 @@ SpawnInterceptor.onPokemonSpawn { event ->
 PokeballManager.onCatchRate { event -> event.catchRate *= 1.5F }
 ```
 
-`onPokemonSpawn` and every hook under [Control hooks](#control-hooks) return their subscription. Call `unsubscribe()` on it to stop listening.
+Every event hook, such as these two, `BossHooks` and the ones under [Control hooks](#control-hooks), returns a subscription and takes an optional `Priority`. For a Cobblemon event without a hook, `subscribeSafely` gives you the same:
+
+```kotlin
+val subscription = CobblemonEvents.POKEMON_HEALED.subscribeSafely(Priority.HIGH) { event ->
+    logger.info("Healed ${event.pokemon.species.name}")
+}
+
+subscription.unsubscribe()
+```
+
+If your listener throws, the exception is logged and does not reach Cobblemon. An event that can be canceled is then canceled, so a broken check blocks the action instead of allowing it. A boss reward goes ahead anyway, and so do the few Cobblemon events where a cancel does harm, such as a send out or a held item change. The KDoc of `subscribeSafely` lists them.
 
 #### Bosses
 
@@ -516,12 +526,14 @@ GlobalTradeManager.purchaseListing(buyer, listing.listingId)
 | `PokemonInterceptor.onEvGain` | change the amount or cancel |
 | `PokemonInterceptor.onRelease` | cancel |
 | `PokemonInterceptor.onSendOut` | cancel |
-| `PokemonInterceptor.onHeldItemChange` | change the items or cancel |
+| `PokemonInterceptor.onHeldItemChange` | change the items |
 
 NPC `onBattleEnd` callbacks receive `VICTORY`, `DEFEAT`, `FLED` (the player forfeited) or `DRAW` (the battle was stopped, for example by a disconnect). They run on the server thread one tick after the battle closes.
 
 > [!WARNING]
 > Do not cancel `onSendOut` for a switch during a battle. Cobblemon waits for the send out, so the battle hangs until it is stopped.
+>
+> Do not cancel `onHeldItemChange` at all. Cobblemon gives the player's own stack back to them, which loses or duplicates items.
 
 </details>
 

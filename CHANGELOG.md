@@ -19,6 +19,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
 - API with fixed messages, prices or rule sets is deprecated: `startAgainstNPC`, `forceBattleNPC`, `executeCrashSafeTurn`, `PokemonPriceCalculator`, `SMOGON_OU_RULES` and `DRAFT_LEAGUE_RULES`. The trade system only gets fixes and becomes an optional module in 2.0.
 - Names in `core`, `commons`, `cobblemon`, `discord` and `database` have changed, such as `LuxPlayer.parent` to `handle`, `ConfigGuiInterface` to `ConfigMenu` and `BossFxWrapper` to `PokemonEffects`. The old ones are deprecated. Menu files are saved with new keys when they load.
+- A listener that throws cancels its Cobblemon event if the event can be canceled without harm, and the boss and AI hooks return a subscription.
 - Boss reward ranks use the damage dealt instead of aggro, and `BossHooks.onBossSpawned` only fires for bosses.
 
 ### Added
@@ -28,6 +29,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Nested sub-commands, `@Arg`, `@Async`, more argument types and translatable messages.
 - Teleports, titles, sounds, inventory snapshots and more on `LuxPlayer`, on every platform.
 - Cobblemon hooks for battle end, catch rate, shiny chance, experience, EVs, release, send out and held items.
+- `subscribeSafely` for any Cobblemon event, a priority on every event hook, and `isCanceled` on the events that can be canceled.
 - `GlobalTradeManager.getActiveListings()`.
 - Battle starts and turns that return what went wrong, and a configurable boss damage scoreboard and minion size.
 
