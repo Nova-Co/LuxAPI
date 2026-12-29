@@ -3,7 +3,6 @@ package com.novaco.luxapi.database.service
 import com.novaco.luxapi.database.DatabaseTasks
 import org.slf4j.LoggerFactory
 import java.sql.ResultSet
-import java.sql.SQLException
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -30,26 +29,16 @@ class QueryBuilder<T> internal constructor(
         val currentMapper = mapper
             ?: throw IllegalStateException("QueryBuilder requires map() to be called before execute()")
 
-        return try {
-            service.getConnection().use { connection ->
-                connection.prepareStatement(sql).use { statement ->
-                    SqlBinder.bindAll(statement, params)
+        return service.runStatement(sql, params, strict, logger, "query", emptyList()) { statement ->
+            statement.executeQuery().use { resultSet ->
+                val results = mutableListOf<T>()
 
-                    statement.executeQuery().use { resultSet ->
-                        val results = mutableListOf<T>()
-
-                        while (resultSet.next()) {
-                            results.add(currentMapper(resultSet))
-                        }
-
-                        results
-                    }
+                while (resultSet.next()) {
+                    results.add(currentMapper(resultSet))
                 }
+
+                results
             }
-        } catch (e: SQLException) {
-            if (strict) throw e
-            logger.error("Error executing SQL query ({})", sql, e)
-            emptyList()
         }
     }
 
