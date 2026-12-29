@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.sql.SQLException
 import java.util.concurrent.TimeUnit
 
 class QueryBuilderTest {
@@ -89,6 +90,29 @@ class QueryBuilderTest {
             .execute()
 
         assertTrue(results.isEmpty())
+    }
+
+    @Test
+    fun `a strict service throws for a failed query`() {
+        val query = StrictDatabaseService(service).query("SELECT * FROM nonexistent_table").map { rs -> rs.getString(1) }
+
+        assertThrows(SQLException::class.java) { query.execute() }
+    }
+
+    @Test
+    fun `an SQL exception from the mapper gives an empty list`() {
+        val results = service.query("SELECT balance FROM wallets")
+            .map { rs -> rs.getString("nonexistent_column") }
+            .execute()
+
+        assertTrue(results.isEmpty())
+    }
+
+    @Test
+    fun `failed queries give their connection back`() {
+        repeat(5) { service.query("SELECT * FROM nonexistent_table").map { rs -> rs.getString(1) }.execute() }
+
+        assertEquals(2, service.query("SELECT balance FROM wallets").map { rs -> rs.getDouble(1) }.execute().size)
     }
 
     @Test

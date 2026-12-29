@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.sql.Connection
+import java.sql.SQLException
 import java.util.concurrent.TimeUnit
 
 class UpdateBuilderTest {
@@ -90,6 +92,32 @@ class UpdateBuilderTest {
             .executeInsert()
 
         assertNull(key)
+    }
+
+    @Test
+    fun `a strict service throws for a failed update or insert`() {
+        val update = StrictDatabaseService(service).update("INSERT INTO nonexistent_table (uuid) VALUES (?)").bind("a-uuid")
+
+        assertThrows(SQLException::class.java) { update.execute() }
+        assertThrows(SQLException::class.java) { update.executeInsert() }
+    }
+
+    @Test
+    fun `a bad parameter throws even when the service is not strict`() {
+        val update = service.update("INSERT INTO wallets (uuid, balance) VALUES (?, ?)").bind(null, 1.0)
+
+        assertThrows(IllegalArgumentException::class.java) { update.execute() }
+        assertThrows(IllegalArgumentException::class.java) { update.executeInsert() }
+    }
+
+    @Test
+    fun `failed statements give their connection back`() {
+        repeat(5) {
+            service.update("DELETE FROM nonexistent_table").execute()
+            service.update("INSERT INTO nonexistent_table (uuid) VALUES (?)").bind("a-uuid").executeInsert()
+        }
+
+        assertEquals(0, service.update("DELETE FROM wallets").execute())
     }
 
     @Test
