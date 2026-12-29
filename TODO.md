@@ -335,7 +335,7 @@
 | ~~discord~~ | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | **Done 2026-12-29:** the old names are type aliases |
 | ~~database~~ | `AttributeManager` beside `Attributes` | `PersistentAttributes` | **Done 2026-12-29:** the old name is a type alias |
 
-- [ ] **`BossPhaseTaskWrapper.safeCreate*`:** public methods that return `Any?`. Deprecate them or give them a real return type.
+- [x] ~~**`BossPhaseTaskWrapper.safeCreate*`:** public methods that return `Any?`.~~ **Done 2026-12-29:** both are deprecated and point to `MoveToAttackTargetTask.create` and `MeleeAttackTask.create`. A new return type would break compiled mods.
 - [ ] **One builder style:** `core`, `NPCBuilder` and `BossBarBuilder` use `name(...)`, but `WildPokemonBuilder`, `PokemonItemBuilder`, `BattleBuilder` and `GuiBuilder` use `setName(...)`. Use the short form.
 - [x] ~~**One event style:** `*InterceptEvent`, `*AttemptEvent`, `*CompletedEvent` and raw Cobblemon events are mixed, and only some can be unsubscribed.~~ **Done 2026-12-29:** every `onX` event hook returns Cobblemon's subscription, takes a priority and isolates its listener through the new `subscribeSafely`. A listener that throws cancels an event that can be canceled, except a boss reward and seven Cobblemon events where a cancel hangs a battle, or loses or duplicates items or Pokemon. The seven intercept events and `RewardDistributionEvent` have `isCanceled`, spelled as in Cobblemon, because about half of the hooks hand out Cobblemon's own events; `commons` keeps `isCancelled`. The class names stay. The rules for new events are in Phase 22.
 - [ ] **One way to return "not set":** `PokemonPersistenceBridge.getBoolean` gives `false`, while `getInt` and `getString` give null.
