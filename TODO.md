@@ -321,17 +321,17 @@
 | ~~core~~ | `ScoreboardManager.createScoreboard` | `getOrCreateScoreboard` | **Done 2026-12-29** |
 | ~~core~~ | `TextUtils.formatHex` | `format` | **Done 2026-12-29** |
 | ~~core~~ | `LootTable` | `WeightedLootTable` | **Done 2026-12-29:** the old name is a type alias |
-| cobblemon | `PCStorageManager.getStats`, `getPCAverageIVs` | `getAverageIvPercentage` | Returns one average, not stats |
-| cobblemon | `getLegendariesInPC` | `getSpecialRarityInPC` | Also returns Mythical and Ultra Beast |
-| cobblemon | `Pokemon.isPerfect` | `isMaxLevelAndFlawless` | Also needs level 100 |
-| cobblemon | `EvolutionHook.targetSpecies` | `sourceSpecies` | It is the species before evolving |
-| cobblemon | `saveToDatabaseAsync(playerUuid, pokemon, pokemonInstance)` | `save(ownerUuid, pokemonId, pokemon)` | `pokemon` is a UUID today, and any `DataStore` works |
-| cobblemon | `TagManager` | `SpeciesLabelManager` | Cobblemon calls them labels; tags are something else |
-| cobblemon | `npc.battle.BattleRegistry` | `NpcBattleCallbacks` | Same name as Cobblemon's class |
-| cobblemon | `LuxAIEventListener.subscribeToX` | `LuxAIEvents.onX` | It sends events; every other hook is `onX` |
-| cobblemon | `BossFxWrapper` | `PokemonEffects` | Works for any Pokemon |
-| cobblemon | `EvolutionHookManager.initialize` | `register` | Same as the other managers |
-| cobblemon | `WorldBossBattleAPI`, `MoLangCinematicAPI` | `BossBallHandler`, `MoLangTimelines` | "API" says nothing in an API |
+| ~~cobblemon~~ | `PCStorageManager.getStats`, `getPCAverageIVs` | `getAverageIvPercentage`, `getAverageIvPercentageInPC` | **Done 2026-12-29:** the extension ends in `InPC` like the ones beside it |
+| ~~cobblemon~~ | `getLegendariesInPC` | `getSpecialRarityInPC` | **Done 2026-12-29** |
+| ~~cobblemon~~ | `Pokemon.isPerfect` | `isMaxLevelAndFlawless` | **Done 2026-12-29** |
+| ~~cobblemon~~ | `EvolutionHook.targetSpecies` | `sourceSpecies` | **Done 2026-12-29:** a named constructor argument must change now |
+| ~~cobblemon~~ | `saveToDatabaseAsync(playerUuid, pokemon, pokemonInstance)` | `save(ownerUuid, pokemonId, pokemon)` | **Done 2026-12-29:** `loadFromDatabaseAsync` is now `load(ownerUuid, pokemonId)` too |
+| ~~cobblemon~~ | `TagManager` | `SpeciesLabelManager` | **Done 2026-12-29:** the old name is a type alias |
+| ~~cobblemon~~ | `npc.battle.BattleRegistry` | `NpcBattleCallbacks` | **Done 2026-12-29:** the old name is a type alias |
+| ~~cobblemon~~ | `LuxAIEventListener.subscribeToX` | `LuxAIEvents.onX` | **Done 2026-12-29:** `onActivityChanged` and `onTargetAcquired`; the old class name is a type alias |
+| ~~cobblemon~~ | `BossFxWrapper` | `PokemonEffects` | **Done 2026-12-29:** the old name is a type alias, so `BossFxWrapper.GenericAnimation` and the other enums must be written as `PokemonEffects.GenericAnimation` |
+| ~~cobblemon~~ | `EvolutionHookManager.initialize` | `register` | **Done 2026-12-29** |
+| ~~cobblemon~~ | `WorldBossBattleAPI`, `MoLangCinematicAPI` | `BossBallHandler`, `MoLangTimelines` | **Done 2026-12-29:** the old names are type aliases |
 | discord | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | Same order as every other helper |
 | database | `AttributeManager` beside `Attributes` | `PersistentAttributes` | The names do not show which one to use |
 
@@ -348,7 +348,7 @@
 ### 27.4 KDoc
 - [ ] **Missing on public API:** `BattleBuilder` and `BattleManager` methods, `NPCInteractionListener`, `PartyValidator`, `PartyRule`, `PokemonPersistenceBridge` accessors, `NPCBuilder` (`party`, `addPokemon`, `enableBattle`, `onInteract`, `onBattleEnd`), `NbtBuilder`, `EntityGlowUtils`, `PlayerCooldownUtils`, `QueryBuilder` and `UpdateBuilder` (`bind`, `map`, `execute`), `MigrationRunner`, the config types in `commons`, and `all`/`get` in the registry wrappers.
 - [ ] **Wrong:** `LuxTask.isCancelled` describes the opposite. `InteractionRegistry` promises that handlers survive a restart, but `NPCBuilder.onInteract` uses a new random ID each time. `InitializationTask` is called a marker interface. `LuxGuiBuilder`, `LuxGui` and `FabricLuxGui` do not exist.
-- [ ] **Internal notes in public KDoc:** `CookingManager`, `PokeballManager`, `TagManager` and `CommandSender` mention `TODO.md`. `FishingInterceptor`, `NPCFxExtensions`, `ToastManager`, `Registry`, `ReflectionUtils` and `ConfigService` explain why the code was written. Keep only what a consumer needs.
+- [ ] **Internal notes in public KDoc:** `CookingManager`, `PokeballManager`, `SpeciesLabelManager` and `CommandSender` mention `TODO.md`. `FishingInterceptor`, `NPCFxExtensions`, `ToastManager`, `Registry`, `ReflectionUtils` and `ConfigService` explain why the code was written. Keep only what a consumer needs.
 
 **Done when:** every 27.1 entry has a test that failed before the fix, `./gradlew build` passes, the README shows no deprecated name, and the changelog lists every deprecation with its replacement.
 

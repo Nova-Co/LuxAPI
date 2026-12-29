@@ -422,7 +422,7 @@ BossHooks.onBossDefeated { event ->
 val boss = WildPokemonBuilder("charizard")
     .setLevel(80)
     .setBossBar("Raid Charizard")
-    .addPhase(0.5F) { entity -> BossFxWrapper.playCry(entity) }
+    .addPhase(0.5F) { entity -> PokemonEffects.playCry(entity) }
     .spawn(serverLevel, position)
 
 if (boss != null) LuxBattleBuilder(luxPlayer).startAgainstWild(boss)
