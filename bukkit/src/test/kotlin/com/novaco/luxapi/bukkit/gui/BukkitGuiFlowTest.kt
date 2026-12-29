@@ -1,6 +1,7 @@
 package com.novaco.luxapi.bukkit.gui
 
 import com.novaco.luxapi.bukkit.player.BukkitLuxPlayer
+import com.novaco.luxapi.commons.gui.ClickType as LuxClickType
 import com.novaco.luxapi.commons.gui.GuiItem
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -216,5 +217,22 @@ class BukkitGuiFlowTest {
 
         assertFalse(gui.hasViewers())
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun `every native click becomes the matching LuxAPI click`() {
+        val expected = mapOf(
+            ClickType.LEFT to LuxClickType.LEFT,
+            ClickType.RIGHT to LuxClickType.RIGHT,
+            ClickType.SHIFT_LEFT to LuxClickType.SHIFT_LEFT,
+            ClickType.SHIFT_RIGHT to LuxClickType.SHIFT_RIGHT,
+            ClickType.MIDDLE to LuxClickType.MIDDLE,
+            ClickType.DROP to LuxClickType.DROP,
+            ClickType.CONTROL_DROP to LuxClickType.DROP
+        )
+
+        ClickType.entries.forEach { click ->
+            assertEquals(expected[click] ?: LuxClickType.UNKNOWN, BukkitGuiListener.mapClickType(click), click.name)
+        }
     }
 }
