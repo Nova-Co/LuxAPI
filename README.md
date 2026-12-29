@@ -499,7 +499,7 @@ val worth = LuxPokemonEconomy.evaluatePokemonWorth(playerId, pokemon, basePrice 
 > [!NOTE]
 > The trade system only gets fixes, no new features. In 2.0 it moves to its own optional module.
 
-`GlobalTradeManager` needs an `EconomyService`. Listings are kept in the world save.
+`GlobalTradeManager` needs an `EconomyService`. Listings are kept in the world save. When you write an `EconomyService`, override the `UUID` versions of `getBalance` and `withdraw` too. Without them, those calls only work for online players.
 
 ```kotlin
 GlobalTradeManager.listPokemon(seller, pokemon, price = 500.0)
