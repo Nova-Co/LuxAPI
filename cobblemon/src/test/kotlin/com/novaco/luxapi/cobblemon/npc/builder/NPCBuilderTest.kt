@@ -1,6 +1,8 @@
 package com.novaco.luxapi.cobblemon.npc.builder
 
 import com.cobblemon.mod.common.api.npc.NPCClass
+import com.cobblemon.mod.common.api.npc.NPCPartyProvider
+import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.cobblemon.npc.NPCBuilder
 import net.minecraft.SharedConstants
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -95,6 +98,40 @@ class NPCBuilderTest {
 
         assertFalse(sharedClass.battleConfiguration.canChallenge)
     }
+
+    @Test
+    fun `an NPC without a party keeps the party of its class`() {
+        assertNull(NPCBuilder(mock()).resolveParty())
+        assertNull(NPCBuilder(mock()).party { }.resolveParty())
+    }
+
+    @Test
+    fun `party takes a block or a provider`() {
+        val provider = mock<NPCPartyProvider>()
+
+        assertSame(provider, NPCBuilder(mock()).party(provider).resolveParty())
+        assertEquals(listOf(10, 20), levelsOf(NPCBuilder(mock()).party { add("level=10"); add("level=20") }))
+    }
+
+    @Test
+    fun `the last party replaces the ones before it`() {
+        val provider = mock<NPCPartyProvider>()
+
+        assertSame(provider, NPCBuilder(mock()).party { add("level=10") }.party(provider).resolveParty())
+        assertEquals(listOf(10), levelsOf(NPCBuilder(mock()).party(provider).party { add("level=10") }))
+    }
+
+    @Test
+    fun `the deprecated party methods work as before`() {
+        val provider = mock<NPCPartyProvider>()
+
+        assertSame(provider, NPCBuilder(mock()).partyFromProvider(provider).resolveParty())
+        assertEquals(listOf(10, 20), levelsOf(NPCBuilder(mock()).addPokemon("level=10").addPokemon("level=20")))
+        assertSame(provider, NPCBuilder(mock()).party(provider).addPokemon("level=10").resolveParty())
+    }
+
+    private fun levelsOf(builder: NPCBuilder): List<Int?> =
+        (builder.resolveParty() as SimplePartyProvider).pokemon.map { it.level }
 
     private fun npcEntity(): NPCEntity {
         val entity = mock<NPCEntity>()

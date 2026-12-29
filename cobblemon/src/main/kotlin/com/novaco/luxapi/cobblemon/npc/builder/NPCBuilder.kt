@@ -88,13 +88,9 @@ class NPCBuilder(private val spawner: LuxPlayer) {
     /** Applies a predefined NPC preset from data packs. */
     fun preset(presetId: String): NPCBuilder { this.npcPresetId = presetId; return this }
 
-    /**
-     * Binds a pre-configured party provider instance directly to the NPC.
-     */
-    fun partyFromProvider(provider: NPCPartyProvider): NPCBuilder {
-        this.partyProvider = provider
-        return this
-    }
+    /** Old name of [party]. */
+    @Deprecated("Renamed.", ReplaceWith("party(provider)"))
+    fun partyFromProvider(provider: NPCPartyProvider): NPCBuilder = party(provider)
 
     /**
      * Chains dialogue configurations mapping with Cobblemon's api/npc/configuration/interaction system.
@@ -106,6 +102,10 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         return this
     }
 
+    /**
+     * Sets the party of the NPC. A second call replaces the first one.
+     * Without a party, or with an empty one, the NPC uses the party of its class.
+     */
     fun party(setup: PartyBuilder.() -> Unit): NPCBuilder {
         val partyBuilder = PartyBuilder()
         partyBuilder.setup()
@@ -113,6 +113,18 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         return this
     }
 
+    /**
+     * Sets the party of the NPC from a Cobblemon provider. A second call replaces the first one.
+     */
+    fun party(provider: NPCPartyProvider): NPCBuilder {
+        this.partyProvider = provider
+        return this
+    }
+
+    /**
+     * Adds one Pokemon to the party. It is ignored when [party] is used too.
+     */
+    @Deprecated("Ignored when party is used too. List every Pokemon in one party { add(spec) } block.")
     fun addPokemon(spec: String): NPCBuilder {
         if (trainerParty.size < MAX_PARTY_SIZE) trainerParty.add(PokemonProperties.parse(spec))
         return this
@@ -174,14 +186,9 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         npcEntity.yHeadRot = npcEntity.yRot
 
         // Evaluate Party Assignment Priority
-        if (partyProvider != null) {
-            npcEntity.npc.party = partyProvider
-            npcEntity.party = partyProvider?.provide(npcEntity, npcEntity.level)
-        } else if (trainerParty.isNotEmpty()) {
-            val simpleProvider = SimplePartyProvider()
-            trainerParty.forEach { simpleProvider.pokemon.add(it) }
-            npcEntity.npc.party = simpleProvider
-            npcEntity.party = simpleProvider.provide(npcEntity, npcEntity.level)
+        resolveParty()?.let { provider ->
+            npcEntity.npc.party = provider
+            npcEntity.party = provider.provide(npcEntity, npcEntity.level)
         }
 
         // Apply updated interaction states safely
@@ -212,6 +219,12 @@ class NPCBuilder(private val spawner: LuxPlayer) {
 
         return if (success) npcEntity else null
     }
+
+    /**
+     * Returns the party set on this builder, or null to use the party of the NPC class.
+     */
+    internal fun resolveParty(): NPCPartyProvider? =
+        partyProvider ?: trainerParty.takeIf { it.isNotEmpty() }?.let { specs -> SimplePartyProvider().apply { pokemon.addAll(specs) } }
 
     /**
      * Gives the NPC its own copy of [baseClass] with the preset and battle settings of this builder.
