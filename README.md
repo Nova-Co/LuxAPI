@@ -446,7 +446,7 @@ BossDamageListener.scoreboardLineFormat = BossScoreboardLineFormat { _, rank, pl
     "§b#$rank §f${playerName ?: "offline"} §7${damage.toInt()}"
 }
 
-ScoreboardManager.createScoreboard("raid_${boss.uuid}", Component.literal("Raid")).showTo(serverPlayer)
+ScoreboardManager.getOrCreateScoreboard("raid_${boss.uuid}", Component.literal("Raid")).showTo(serverPlayer)
 BossMinionManager.summonMinions(boss, "species=zubat level=15", amount = 4, scale = 0.6f)
 ```
 

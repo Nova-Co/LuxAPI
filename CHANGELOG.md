@@ -18,6 +18,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
 - API with fixed messages, prices or rule sets is deprecated: `startAgainstNPC`, `forceBattleNPC`, `executeCrashSafeTurn`, `PokemonPriceCalculator`, `SMOGON_OU_RULES` and `DRAFT_LEAGUE_RULES`. The trade system only gets fixes and becomes an optional module in 2.0.
+- `createScoreboard`, `formatHex` and `LootTable` in `core` have new names. The old ones are deprecated.
 - Boss reward ranks use the damage dealt instead of aggro, and `BossHooks.onBossSpawned` only fires for bosses.
 
 ### Added

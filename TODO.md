@@ -318,9 +318,9 @@
 | commons | `PlaceholderConditionDisplayRule.equals` | `expected` | Reads like the `equals` method |
 | commons | `getRemainingTime`, `getRemainingMillis`, `remaining` | `remainingMillis` | One name and unit for one value |
 | commons | `delay`, `period` in `LuxScheduler` | `delayTicks`, `periodTicks` | States the unit; also change the overrides |
-| core | `ScoreboardManager.createScoreboard` | `getOrCreateScoreboard` | Returns an existing board |
-| core | `TextUtils.formatHex` | `format` | Does the same |
-| core | `LootTable` | `WeightedLootTable` | Clashes with Minecraft's class |
+| ~~core~~ | `ScoreboardManager.createScoreboard` | `getOrCreateScoreboard` | **Done 2026-12-29** |
+| ~~core~~ | `TextUtils.formatHex` | `format` | **Done 2026-12-29** |
+| ~~core~~ | `LootTable` | `WeightedLootTable` | **Done 2026-12-29:** the old name is a type alias |
 | cobblemon | `PCStorageManager.getStats`, `getPCAverageIVs` | `getAverageIvPercentage` | Returns one average, not stats |
 | cobblemon | `getLegendariesInPC` | `getSpecialRarityInPC` | Also returns Mythical and Ultra Beast |
 | cobblemon | `Pokemon.isPerfect` | `isMaxLevelAndFlawless` | Also needs level 100 |
