@@ -1,8 +1,10 @@
 package com.novaco.luxapi.cobblemon.boss
 
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor
 import com.cobblemon.mod.common.api.events.CobblemonEvents
+import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
@@ -12,7 +14,8 @@ import com.novaco.luxapi.cobblemon.boss.event.BossDefeatEvent
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
-import com.novaco.luxapi.cobblemon.hooks.runIsolated
+import com.novaco.luxapi.cobblemon.hooks.EventChannel
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 import com.novaco.luxapi.cobblemon.util.LuxTags
 import com.novaco.luxapi.cobblemon.util.isLuxBoss
 import com.novaco.luxapi.core.bossbar.BossBarManager
@@ -29,7 +32,16 @@ import java.util.WeakHashMap
  */
 object BossDefeatListener {
 
-    private val defeatHooks = mutableListOf<(PokemonEntity, List<ServerPlayer>, PokemonBattle) -> Unit>()
+    private val defeatHooks = EventChannel<BattleDefeat>()
+
+    /**
+     * What a callback added through [onBossDefeated] receives.
+     */
+    private class BattleDefeat(
+        val bossEntity: PokemonEntity,
+        val players: List<ServerPlayer>,
+        val battle: PokemonBattle
+    )
 
     /**
      * A running battle against a boss, with the boss health seen on the last tick.
@@ -64,11 +76,16 @@ object BossDefeatListener {
      * It is not called for a boss killed in the overworld, which has no battle to report.
      * Use [BossHooks.onBossDefeated] to handle every defeat.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param action The lambda to execute, providing the defeated boss, participating players, and the battle context.
+     * @return The subscription. Call unsubscribe on it to stop listening.
      */
-    fun onBossDefeated(action: (PokemonEntity, List<ServerPlayer>, PokemonBattle) -> Unit) {
-        defeatHooks.add(action)
-    }
+    @JvmOverloads
+    fun onBossDefeated(
+        priority: Priority = Priority.NORMAL,
+        action: (PokemonEntity, List<ServerPlayer>, PokemonBattle) -> Unit
+    ): ObservableSubscription<*> =
+        defeatHooks.subscribeSafely(priority) { action(it.bossEntity, it.players, it.battle) }
 
     /**
      * Initializes the listener by subscribing to Cobblemon's battle and faint events.
@@ -163,9 +180,7 @@ object BossDefeatListener {
      * @param battle The final battle object for context.
      */
     private fun runBattleDefeatHooks(bossEntity: PokemonEntity, players: List<ServerPlayer>, battle: PokemonBattle) {
-        defeatHooks.forEach { hook ->
-            runIsolated("boss battle defeat hook") { hook(bossEntity, players, battle) }
-        }
+        defeatHooks.emit(BattleDefeat(bossEntity, players, battle))
     }
 
     /**

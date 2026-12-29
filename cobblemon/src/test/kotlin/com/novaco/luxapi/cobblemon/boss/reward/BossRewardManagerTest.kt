@@ -72,7 +72,7 @@ class BossRewardManagerTest {
         BossRewardManager.distributeTo(player, poolId)
         assertEquals(1, rewards)
 
-        BossRewardManager.onBeforeRewardDistributed { if (it.poolId == poolId) it.cancelled = true }
+        BossRewardManager.onBeforeRewardDistributed { if (it.poolId == poolId) it.isCanceled = true }
         BossRewardManager.distributeTo(player, poolId)
         assertEquals(1, rewards)
     }
@@ -84,6 +84,20 @@ class BossRewardManagerTest {
 
         BossHooks.triggerDefeat(BossDefeatEvent(boss, BossAggroManager.getTopDamagers(boss)))
 
+        assertEquals(1, rewards)
+    }
+
+    @Test
+    fun `a reward listener stops after unsubscribe`() {
+        val subscription = BossRewardManager.onBeforeRewardDistributed {
+            if (it.poolId == poolId) it.isCanceled = true
+        }
+
+        BossRewardManager.distributeTo(player, poolId)
+        assertEquals(0, rewards)
+
+        subscription.unsubscribe()
+        BossRewardManager.distributeTo(player, poolId)
         assertEquals(1, rewards)
     }
 }

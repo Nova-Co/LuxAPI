@@ -10,6 +10,7 @@ import com.novaco.luxapi.cobblemon.ai.event.LuxAIEventListener
 import com.novaco.luxapi.cobblemon.ai.event.LuxAIEvents
 import com.novaco.luxapi.cobblemon.boss.BossBallHandler
 import com.novaco.luxapi.cobblemon.boss.WorldBossBattleAPI
+import com.novaco.luxapi.cobblemon.boss.reward.BossRewardManager
 import com.novaco.luxapi.cobblemon.data.PokemonPersistenceBridge
 import com.novaco.luxapi.cobblemon.evolution.EvolutionHook
 import com.novaco.luxapi.cobblemon.fx.BossFxWrapper
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -117,5 +119,34 @@ class DeprecatedNamesTest {
 
         assertFalse(PokemonPersistenceBridge.saveToDatabaseAsync(id, id, mock()).join())
         assertNull(PokemonPersistenceBridge.loadFromDatabaseAsync(id, id).join())
+    }
+
+    @Test
+    fun `AI listeners stop after unsubscribe`() {
+        val entity = mock<LivingEntity>()
+        val received = mutableListOf<LuxAIEvent>()
+        val subscriptions = listOf(
+            LuxAIEvents.onActivityChanged { if (it.entity === entity) received.add(it) },
+            LuxAIEvents.onTargetAcquired { if (it.entity === entity) received.add(it) }
+        )
+
+        LuxAIEvents.postActivityChange(entity, null, Activity.IDLE)
+        LuxAIEvents.postTargetAcquired(entity, mock())
+        subscriptions.forEach { it.unsubscribe() }
+        LuxAIEvents.postActivityChange(entity, null, Activity.IDLE)
+        LuxAIEvents.postTargetAcquired(entity, mock())
+
+        assertEquals(2, received.size)
+    }
+
+    @Test
+    fun `cancelled is another name for isCanceled`() {
+        val event = BossRewardManager.RewardDistributionEvent("pool", null, emptyList())
+
+        event.cancelled = true
+        assertTrue(event.isCanceled)
+
+        event.isCanceled = false
+        assertFalse(event.cancelled)
     }
 }

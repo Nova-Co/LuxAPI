@@ -1,12 +1,14 @@
 package com.novaco.luxapi.cobblemon.boss.reward
 
+import com.cobblemon.mod.common.api.Priority
+import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
-import com.novaco.luxapi.cobblemon.hooks.runIsolated
+import com.novaco.luxapi.cobblemon.hooks.EventChannel
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 import com.novaco.luxapi.cobblemon.util.LuxTags
 import net.minecraft.server.level.ServerPlayer
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -15,13 +17,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 object BossRewardManager {
 
     private val rewardPools = mutableMapOf<String, BossRewardPool>()
-    private val interceptors = CopyOnWriteArrayList<(RewardDistributionEvent) -> Unit>()
+    private val interceptors = EventChannel<RewardDistributionEvent>()
     private val registered = AtomicBoolean()
 
     /**
      * Fired before a reward pool's grants are resolved, whether triggered automatically
      * on boss defeat or via a manual [distributeTo]/[distributeRaidRewards] call.
-     * Set [RewardDistributionEvent.cancelled] to true to skip the grant for this call.
+     * Set [RewardDistributionEvent.isCanceled] to true to skip the grant for this call.
      *
      * @property poolId The reward pool being resolved.
      * @property bossEntity The boss entity involved, if known (null for [distributeTo]).
@@ -32,7 +34,16 @@ object BossRewardManager {
         val bossEntity: PokemonEntity?,
         val players: List<ServerPlayer>
     ) {
-        var cancelled: Boolean = false
+        /** Whether the grant is skipped for this call. */
+        var isCanceled: Boolean = false
+
+        /** Old name of [isCanceled]. */
+        @Deprecated("Renamed to isCanceled.", ReplaceWith("isCanceled"))
+        var cancelled: Boolean
+            get() = isCanceled
+            set(value) {
+                isCanceled = value
+            }
     }
 
     /**
@@ -52,11 +63,15 @@ object BossRewardManager {
      * automatic defeat path and manual distribution calls.
      * A listener that throws is logged and does not stop the reward.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param action The code block to execute with the [RewardDistributionEvent].
+     * @return The subscription. Call unsubscribe on it to stop listening.
      */
-    fun onBeforeRewardDistributed(action: (RewardDistributionEvent) -> Unit) {
-        interceptors.add(action)
-    }
+    @JvmOverloads
+    fun onBeforeRewardDistributed(
+        priority: Priority = Priority.NORMAL,
+        action: (RewardDistributionEvent) -> Unit
+    ): ObservableSubscription<RewardDistributionEvent> = interceptors.subscribeSafely(priority, action)
 
     /**
      * Resolves and grants a single player's participation reward for the given pool.
@@ -70,8 +85,8 @@ object BossRewardManager {
         val pool = rewardPools[poolId] ?: return
 
         val event = RewardDistributionEvent(poolId, null, listOf(player))
-        interceptors.forEach { runIsolated("boss reward interceptor") { it(event) } }
-        if (event.cancelled) return
+        interceptors.emit(event)
+        if (event.isCanceled) return
 
         pool.participationReward?.invoke(player)
     }
@@ -97,8 +112,8 @@ object BossRewardManager {
         }
 
         val event = RewardDistributionEvent(poolId, bossEntity, players)
-        interceptors.forEach { runIsolated("boss reward interceptor") { it(event) } }
-        if (event.cancelled) return
+        interceptors.emit(event)
+        if (event.isCanceled) return
 
         pool.distribute(bossEntity, topDamagers)
     }

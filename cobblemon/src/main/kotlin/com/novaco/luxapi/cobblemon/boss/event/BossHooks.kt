@@ -1,7 +1,9 @@
 package com.novaco.luxapi.cobblemon.boss.event
 
-import com.novaco.luxapi.cobblemon.hooks.runIsolated
-import java.util.concurrent.CopyOnWriteArrayList
+import com.cobblemon.mod.common.api.Priority
+import com.cobblemon.mod.common.api.reactive.ObservableSubscription
+import com.novaco.luxapi.cobblemon.hooks.EventChannel
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 
 /**
  * A centralized event bus for hooking into the lifecycle of LuxAPI boss encounters.
@@ -11,36 +13,48 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object BossHooks {
 
-    private val spawnListeners = CopyOnWriteArrayList<(BossSpawnEvent) -> Unit>()
-    private val phaseChangeListeners = CopyOnWriteArrayList<(BossPhaseChangeEvent) -> Unit>()
-    private val defeatListeners = CopyOnWriteArrayList<(BossDefeatEvent) -> Unit>()
+    private val spawnListeners = EventChannel<BossSpawnEvent>()
+    private val phaseChangeListeners = EventChannel<BossPhaseChangeEvent>()
+    private val defeatListeners = EventChannel<BossDefeatEvent>()
 
     /**
      * Registers a listener that will be executed when a boss spawns.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param action The code block to execute with the [BossSpawnEvent].
+     * @return The subscription. Call unsubscribe on it to stop listening.
      */
-    fun onBossSpawned(action: (BossSpawnEvent) -> Unit) {
-        spawnListeners.add(action)
-    }
+    @JvmOverloads
+    fun onBossSpawned(
+        priority: Priority = Priority.NORMAL,
+        action: (BossSpawnEvent) -> Unit
+    ): ObservableSubscription<BossSpawnEvent> = spawnListeners.subscribeSafely(priority, action)
 
     /**
      * Registers a listener that will be executed when a boss changes its phase.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param action The code block to execute with the [BossPhaseChangeEvent].
+     * @return The subscription. Call unsubscribe on it to stop listening.
      */
-    fun onPhaseChanged(action: (BossPhaseChangeEvent) -> Unit) {
-        phaseChangeListeners.add(action)
-    }
+    @JvmOverloads
+    fun onPhaseChanged(
+        priority: Priority = Priority.NORMAL,
+        action: (BossPhaseChangeEvent) -> Unit
+    ): ObservableSubscription<BossPhaseChangeEvent> = phaseChangeListeners.subscribeSafely(priority, action)
 
     /**
      * Registers a listener that will be executed when a boss is defeated.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param action The code block to execute with the [BossDefeatEvent].
+     * @return The subscription. Call unsubscribe on it to stop listening.
      */
-    fun onBossDefeated(action: (BossDefeatEvent) -> Unit) {
-        defeatListeners.add(action)
-    }
+    @JvmOverloads
+    fun onBossDefeated(
+        priority: Priority = Priority.NORMAL,
+        action: (BossDefeatEvent) -> Unit
+    ): ObservableSubscription<BossDefeatEvent> = defeatListeners.subscribeSafely(priority, action)
 
     /**
      * Internal function to dispatch a [BossSpawnEvent] to all subscribed listeners.
@@ -49,7 +63,7 @@ object BossHooks {
      * @param event The [BossSpawnEvent] to be triggered.
      */
     internal fun triggerSpawn(event: BossSpawnEvent) {
-        spawnListeners.forEach { runIsolated("boss spawn listener") { it(event) } }
+        spawnListeners.emit(event)
     }
 
     /**
@@ -59,7 +73,7 @@ object BossHooks {
      * @param event The [BossPhaseChangeEvent] to be triggered.
      */
     internal fun triggerPhaseChange(event: BossPhaseChangeEvent) {
-        phaseChangeListeners.forEach { runIsolated("boss phase listener") { it(event) } }
+        phaseChangeListeners.emit(event)
     }
 
     /**
@@ -69,6 +83,6 @@ object BossHooks {
      * @param event The [BossDefeatEvent] to be triggered.
      */
     internal fun triggerDefeat(event: BossDefeatEvent) {
-        defeatListeners.forEach { runIsolated("boss defeat listener") { it(event) } }
+        defeatListeners.emit(event)
     }
 }

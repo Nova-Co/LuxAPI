@@ -408,4 +408,18 @@ class BossDefeatListenerTest {
 
         assertEquals(setOf(first.id(), second.id()), rewarded.toSet())
     }
+
+    @Test
+    fun `a battle defeat hook stops after unsubscribe`() {
+        val calls = mutableListOf<Pair<PokemonEntity, PokemonBattle>>()
+        val subscription = BossDefeatListener.onBossDefeated { entity, _, battle -> calls.add(entity to battle) }
+        val player = player()
+
+        val first = startBattle(player)
+        win(first, player)
+        subscription.unsubscribe()
+        win(startBattle(player), player)
+
+        assertEquals(listOf(boss to first), calls)
+    }
 }
