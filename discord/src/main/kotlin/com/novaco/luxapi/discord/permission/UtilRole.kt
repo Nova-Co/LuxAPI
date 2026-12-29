@@ -1,6 +1,9 @@
 package com.novaco.luxapi.discord.permission
 
+import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.Member
+import net.dv8tion.jda.api.entities.Role
+import net.dv8tion.jda.api.requests.RestAction
 import org.slf4j.LoggerFactory
 
 /**
@@ -22,16 +25,7 @@ object UtilRole {
      * REST call itself fails.
      */
     fun grant(member: Member, roleId: Long) {
-        val guild = member.guild
-        val role = guild.getRoleById(roleId)
-        if (role == null) {
-            logger.warn("Cannot grant role '{}': not visible in guild '{}'", roleId, guild.id)
-            return
-        }
-        guild.addRoleToMember(member, role).queue(
-            {},
-            { throwable -> logger.error("Failed to grant role '{}' to member '{}'", roleId, member.id, throwable) }
-        )
+        changeRole(member, roleId, "grant", "to") { role -> addRoleToMember(member, role) }
     }
 
     /**
@@ -39,15 +33,28 @@ object UtilRole {
      * [grant].
      */
     fun revoke(member: Member, roleId: Long) {
+        changeRole(member, roleId, "revoke", "from") { role -> removeRoleFromMember(member, role) }
+    }
+
+    /** Looks up the role and queues [request]; [verb] and [preposition] only word the log messages. */
+    private fun changeRole(
+        member: Member,
+        roleId: Long,
+        verb: String,
+        preposition: String,
+        request: Guild.(Role) -> RestAction<Void>
+    ) {
         val guild = member.guild
         val role = guild.getRoleById(roleId)
         if (role == null) {
-            logger.warn("Cannot revoke role '{}': not visible in guild '{}'", roleId, guild.id)
+            logger.warn("Cannot {} role '{}': not visible in guild '{}'", verb, roleId, guild.id)
             return
         }
-        guild.removeRoleFromMember(member, role).queue(
+        guild.request(role).queue(
             {},
-            { throwable -> logger.error("Failed to revoke role '{}' from member '{}'", roleId, member.id, throwable) }
+            { throwable ->
+                logger.error("Failed to {} role '{}' {} member '{}'", verb, roleId, preposition, member.id, throwable)
+            }
         )
     }
 }

@@ -55,15 +55,18 @@ class DiscordCommandProcessor(private val commandInstance: Any) {
             if (cause is DiscordCommandException) {
                 event.reply(cause.errorMessage).setEphemeral(true).queue()
             } else {
-                logger.error("Unhandled exception while executing Discord command '{}'", commandInfo.name, cause)
-                event.reply("An internal error occurred while executing this command.").setEphemeral(true).queue()
+                replyInternalError(event, "Unhandled", cause)
             }
         } catch (e: IllegalAccessException) {
-            logger.error("Unexpected exception while executing Discord command '{}'", commandInfo.name, e)
-            event.reply("An internal error occurred while executing this command.").setEphemeral(true).queue()
+            replyInternalError(event, "Unexpected", e)
         } catch (e: IllegalArgumentException) {
-            logger.error("Unexpected exception while executing Discord command '{}'", commandInfo.name, e)
-            event.reply("An internal error occurred while executing this command.").setEphemeral(true).queue()
+            replyInternalError(event, "Unexpected", e)
         }
+    }
+
+    /** Logs [cause] and answers with a generic ephemeral error; [kind] only words the log message. */
+    private fun replyInternalError(event: SlashCommandInteractionEvent, kind: String, cause: Throwable?) {
+        logger.error("{} exception while executing Discord command '{}'", kind, commandInfo.name, cause)
+        event.reply("An internal error occurred while executing this command.").setEphemeral(true).queue()
     }
 }

@@ -2,6 +2,7 @@ package com.novaco.luxapi.discord.component
 
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 
@@ -33,17 +34,7 @@ object ComponentRegistry {
      * is caught, logged, and answered with a generic ephemeral error.
      */
     fun dispatchButton(event: ButtonInteractionEvent) {
-        val handler = buttonHandlers[event.componentId]
-        if (handler == null) {
-            logger.warn("Received interaction for unregistered button id '{}'", event.componentId)
-            return
-        }
-        try {
-            handler(event)
-        } catch (e: RuntimeException) {
-            logger.error("Unhandled exception while handling button '{}'", event.componentId, e)
-            event.reply("An internal error occurred while handling this interaction.").setEphemeral(true).queue()
-        }
+        dispatch(event, "button", event.componentId, buttonHandlers)
     }
 
     /**
@@ -51,15 +42,20 @@ object ComponentRegistry {
      * as [dispatchButton].
      */
     fun dispatchModal(event: ModalInteractionEvent) {
-        val handler = modalHandlers[event.modalId]
+        dispatch(event, "modal", event.modalId, modalHandlers)
+    }
+
+    /** Runs the handler registered for [id]; [kind] only words the log messages. */
+    private fun <E : IReplyCallback> dispatch(event: E, kind: String, id: String, handlers: Map<String, (E) -> Unit>) {
+        val handler = handlers[id]
         if (handler == null) {
-            logger.warn("Received interaction for unregistered modal id '{}'", event.modalId)
+            logger.warn("Received interaction for unregistered {} id '{}'", kind, id)
             return
         }
         try {
             handler(event)
         } catch (e: RuntimeException) {
-            logger.error("Unhandled exception while handling modal '{}'", event.modalId, e)
+            logger.error("Unhandled exception while handling {} '{}'", kind, id, e)
             event.reply("An internal error occurred while handling this interaction.").setEphemeral(true).queue()
         }
     }
