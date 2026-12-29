@@ -1,8 +1,12 @@
 package com.novaco.luxapi.cobblemon.battle
 
 import com.cobblemon.mod.common.Cobblemon
+import com.cobblemon.mod.common.CobblemonNetwork.sendPacket
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
+import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.cobblemon.mod.common.net.messages.client.battle.BattleEndPacket
+import com.cobblemon.mod.common.net.messages.client.battle.BattleMusicPacket
+import com.cobblemon.mod.common.net.serverhandling.battle.SpectateBattleHandler
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
@@ -31,18 +35,22 @@ object BattleManager {
     }
 
     /**
-     * Adds [spectator] to the spectators of the battle [target] is fighting in.
+     * Makes [spectator] watch the battle [target] is fighting in: the battle screen opens with the messages so
+     * far, and the battle theme of [target] plays if they have one.
      *
-     * The server sends them the updates of the battle from then on, but this does not open the battle
-     * screen for them.
+     * Works at any distance, and also when `Cobblemon.config.allowSpectating` is off.
      *
-     * @return False if [target] is not in a battle.
+     * @return False if [target] is not in a battle, or if [spectator] is fighting in one. Neither player is told.
      */
     fun forceSpectate(spectator: LuxPlayer, target: LuxPlayer): Boolean {
-        val targetBattle = getActiveBattle(target) ?: return false
+        val battle = getActiveBattle(target) ?: return false
+        if (isInBattle(spectator)) return false
+        val targetPlayer = target.handle as ServerPlayer
         val spectatorPlayer = spectator.handle as ServerPlayer
 
-        targetBattle.spectators.add(spectatorPlayer.uuid)
+        SpectateBattleHandler.spectateBattle(targetPlayer, spectatorPlayer)
+        val theme = (battle.getActor(targetPlayer) as? PlayerBattleActor)?.battleTheme
+        if (theme != null) spectatorPlayer.sendPacket(BattleMusicPacket(theme))
         return true
     }
 
