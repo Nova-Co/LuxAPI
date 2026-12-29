@@ -52,7 +52,7 @@ abstract class LuxConfig {
      * Skips any field marked `@Transient` (or JVM `transient`) instead of the
      * `configFile` field alone, so a subclass can declare a non-persisted or
      * computed field without it being silently overwritten by `null`/default
-     * on every reload.
+     * on every reload. Fields of a companion object are skipped too.
      *
      * Walks the full class hierarchy up to (not including) LuxConfig, so fields
      * declared on an intermediate abstract superclass are synced too, not just
@@ -64,9 +64,9 @@ abstract class LuxConfig {
         val freshInstance = ConfigService.loadFile(this::class.java, requireFile())
 
         fieldsUpTo(this::class.java, LuxConfig::class.java).forEach { field ->
-            val isTransient = Modifier.isTransient(field.modifiers) ||
+            val isSkipped = Modifier.isStatic(field.modifiers) || Modifier.isTransient(field.modifiers) ||
                 field.isAnnotationPresent(Transient::class.java)
-            if (!isTransient) {
+            if (!isSkipped) {
                 field.isAccessible = true
                 val freshValue = field.get(freshInstance)
                 field.set(this, freshValue)
