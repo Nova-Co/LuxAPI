@@ -586,7 +586,7 @@ class PlayerWallet(uuid: UUID) : PersistentAttribute(uuid) {
     override fun onLoaded() { }
 }
 
-AttributeManager.registerAttribute(PlayerWallet::class.java)
+PersistentAttributes.registerAttribute(PlayerWallet::class.java)
 
 val wallet = luxPlayer.getAttribute<PlayerWallet>()
 ```

@@ -18,7 +18,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
 - API with fixed messages, prices or rule sets is deprecated: `startAgainstNPC`, `forceBattleNPC`, `executeCrashSafeTurn`, `PokemonPriceCalculator`, `SMOGON_OU_RULES` and `DRAFT_LEAGUE_RULES`. The trade system only gets fixes and becomes an optional module in 2.0.
-- Names in `core`, `commons`, `cobblemon` and `discord` have changed, such as `LuxPlayer.parent` to `handle`, `ConfigGuiInterface` to `ConfigMenu` and `BossFxWrapper` to `PokemonEffects`. The old ones are deprecated. Menu files are saved with new keys when they load.
+- Names in `core`, `commons`, `cobblemon`, `discord` and `database` have changed, such as `LuxPlayer.parent` to `handle`, `ConfigGuiInterface` to `ConfigMenu` and `BossFxWrapper` to `PokemonEffects`. The old ones are deprecated. Menu files are saved with new keys when they load.
 - Boss reward ranks use the damage dealt instead of aggro, and `BossHooks.onBossSpawned` only fires for bosses.
 
 ### Added

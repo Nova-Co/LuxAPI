@@ -175,7 +175,7 @@
 - [x] ~~**MySQL 8 default login**~~ **Fixed 2026-12-25:** the MySQL URL uses `sslMode=PREFERRED` instead of `useSSL=false`. Checked by hand with a new `caching_sha2_password` user on MySQL 8.0. Known limits: with TLS turned off in the server, the first login still fails with "Public Key Retrieval is not allowed" (as before), and a server that only offers TLS 1.0 or 1.1 no longer connects.
 - [x] **Redis for `Attributes` (2026-12-25):** `LuxDatabase.useRedis(RedisConfig())`. Tested on Redis 8.12.2 with an outage, a password, TLS and a wrong certificate. These tests run only when `LUXAPI_TEST_REDIS=host:port` is set, so CI skips them. No lock between servers: the last save wins, on SQL too.
 - [x] **Incident 2026-12-25:** `ConfigService.load(DatabaseConfig)` and `DiscordConfig` always failed because the classes lacked `@ConfigSerializable`, so `database.yml` could never be used. `ConfigService` no longer needs that annotation on the config class.
-- [ ] **SQLite-first test matrix:** run `MigrationRunner` and `AttributeManager` tests against a real on-disk SQLite file (concurrent async writes, rollback on failed migration, restart persistence). *Attribute tests run on a real file since 2026-12-24.*
+- [ ] **SQLite-first test matrix:** run `MigrationRunner` and `PersistentAttributes` tests against a real on-disk SQLite file (concurrent async writes, rollback on failed migration, restart persistence). *Attribute tests run on a real file since 2026-12-24.*
 - [ ] **Attribute schema versioning:** verify `PersistentAttribute` payloads can carry a version and be upgraded on read; if not, add a version field plus per-attribute upgrade steps that reuse `MigrationRunner`'s ordering rules.
 - [x] **Docs:** README section for registering module migrations and backends.
 
@@ -333,7 +333,7 @@
 | ~~cobblemon~~ | `EvolutionHookManager.initialize` | `register` | **Done 2026-12-29** |
 | ~~cobblemon~~ | `WorldBossBattleAPI`, `MoLangCinematicAPI` | `BossBallHandler`, `MoLangTimelines` | **Done 2026-12-29:** the old names are type aliases |
 | ~~discord~~ | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | **Done 2026-12-29:** the old names are type aliases |
-| database | `AttributeManager` beside `Attributes` | `PersistentAttributes` | The names do not show which one to use |
+| ~~database~~ | `AttributeManager` beside `Attributes` | `PersistentAttributes` | **Done 2026-12-29:** the old name is a type alias |
 
 - [ ] **`BossPhaseTaskWrapper.safeCreate*`:** public methods that return `Any?`. Deprecate them or give them a real return type.
 - [ ] **One builder style:** `core`, `NPCBuilder` and `BossBarBuilder` use `name(...)`, but `WildPokemonBuilder`, `PokemonItemBuilder`, `BattleBuilder` and `GuiBuilder` use `setName(...)`. Use the short form.
