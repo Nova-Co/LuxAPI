@@ -20,9 +20,10 @@ import java.nio.file.Path
 internal object ConfigLoaders {
 
     /**
-     * Configurate's default object mapper, which also reads the keys named by [OldKey].
+     * Configurate's default object mapper, which also reads the keys named by [OldKey] and checks the
+     * rules of [ConfigConstraints].
      */
-    private val mappers = ObjectMapper.factoryBuilder()
+    private val mappers = ConfigConstraints.addTo(ObjectMapper.factoryBuilder())
         .addNodeResolver { name, field ->
             field.getAnnotation(OldKey::class.java)?.let { oldKey ->
                 val key = NamingSchemes.LOWER_CASE_DASHED.coerce(name)

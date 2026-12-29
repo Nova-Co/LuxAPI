@@ -1,8 +1,11 @@
 package com.novaco.luxapi.commons.config
 
+import com.novaco.luxapi.commons.config.exception.ConfigException
+import org.slf4j.LoggerFactory
 import java.io.File
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The base blueprint for all configuration objects within the LuxAPI framework.
@@ -17,6 +20,9 @@ abstract class LuxConfig {
      */
     @Transient
     private var configFile: File? = null
+
+    @Transient
+    private val reloadCallbacks = CopyOnWriteArrayList<() -> Unit>()
 
     /**
      * Initializes the configuration with a specific file reference.
@@ -58,7 +64,11 @@ abstract class LuxConfig {
      * declared on an intermediate abstract superclass are synced too, not just
      * the leaf subclass's own fields.
      *
+     * If the file cannot be loaded, every field keeps its old value. Runs the [onReload] callbacks at the end.
+     *
      * @throws IllegalStateException If this instance was not loaded through [ConfigService].
+     * @throws ConfigException If the file cannot be loaded, for the reasons listed at [ConfigService.load].
+     *   Use [tryReload] to only log it.
      */
     fun reload() {
         val freshInstance = ConfigService.loadFile(this::class.java, requireFile())
@@ -71,6 +81,77 @@ abstract class LuxConfig {
                 val freshValue = field.get(freshInstance)
                 field.set(this, freshValue)
             }
+        }
+        reloadCallbacks.forEach(::runCallback)
+    }
+
+    /**
+     * Reloads like [reload], but logs a file that cannot be loaded instead of throwing. Use it for a reload
+     * command, so a typo in the file does not break a running server.
+     *
+     * @return `false` if the file could not be loaded. Every field then keeps its old value.
+     * @throws IllegalStateException If this instance was not loaded through [ConfigService].
+     */
+    fun tryReload(): Boolean {
+        val file = requireFile()
+        return try {
+            reload()
+            true
+        } catch (e: Exception) {
+            logger.error("Could not reload config {}, the old values stay", file.path, e)
+            false
+        }
+    }
+
+    /**
+     * Runs [action] after every successful [reload] or [tryReload] of this instance, when the new values are
+     * in place. It runs on the thread that reloads. An exception from [action] is logged, and the callbacks
+     * after it still run.
+     */
+    fun onReload(action: () -> Unit) {
+        reloadCallbacks += action
+    }
+
+    /**
+     * Override this to check rules that `@Range`, `@NotBlank` and `@Pattern` cannot, such as two fields that
+     * depend on each other. Runs on every load, after the fields are filled. Throw to refuse the file, for
+     * example with [require]: the message becomes part of the [ConfigException].
+     */
+    protected open fun validate() {
+    }
+
+    /**
+     * Override this to change files written by older versions of your mod. Each step runs once per file, from
+     * the lowest version up, and the file remembers its version in the key `config-version`. A file without
+     * that key has version 0. Never change or remove a step you have released, add a new one.
+     *
+     * Called on every load and save, also before the fields are filled, so always return the same steps.
+     */
+    protected open fun migrations(): List<ConfigMigration> = emptyList()
+
+    /**
+     * Lets [ConfigService] call [validate].
+     */
+    internal fun runValidation() = validate()
+
+    /**
+     * Lets [ConfigMigrator] read [migrations].
+     *
+     * @throws ConfigException If two steps have the same version.
+     */
+    internal fun migrationSteps(): List<ConfigMigration> {
+        val steps = migrations()
+        if (steps.distinctBy { it.version }.size != steps.size) {
+            throw ConfigException("${this::class.java.simpleName} has two migrations with the same version")
+        }
+        return steps
+    }
+
+    private fun runCallback(action: () -> Unit) {
+        try {
+            action()
+        } catch (e: Exception) {
+            logger.error("A reload callback of {} failed", this::class.java.simpleName, e)
         }
     }
 
@@ -86,5 +167,9 @@ abstract class LuxConfig {
             current = current.superclass
         }
         return fields
+    }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(LuxConfig::class.java)
     }
 }

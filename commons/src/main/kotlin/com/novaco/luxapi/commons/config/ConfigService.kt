@@ -5,6 +5,7 @@ import com.novaco.luxapi.commons.config.annotation.Config
 import com.novaco.luxapi.commons.config.exception.ConfigException
 import org.spongepowered.configurate.ConfigurateException
 import java.io.File
+import java.io.IOException
 
 /**
  * A centralized service for managing the persistence of LuxConfig objects.
@@ -18,11 +19,16 @@ object ConfigService {
      * If the file does not exist, it will be created with default values
      * (or copied from the class's `@Config(resource = ...)` if set).
      *
+     * Runs the [LuxConfig.migrations] the file has not seen yet, then checks the rules on the fields and
+     * [LuxConfig.validate]. If any of them fails, the file stays as it was. A migrated file is copied to a
+     * backup beside it first, such as `config.yml.v0.bak`.
+     *
      * @param clazz The class type extending LuxConfig to be loaded.
      * @param dataFolder The root directory where the config file should reside.
      * @return A fully populated instance of the specified configuration class.
      * @throws IllegalArgumentException If the class is missing the @Config annotation.
-     * @throws ConfigException If the file can't be read, parsed, or its default resource copied.
+     * @throws ConfigException If the file can't be read, parsed or migrated, breaks a rule, or its default
+     *   resource can't be copied. The message names the file, and the key and value if one is to blame.
      */
     fun <T : LuxConfig> load(clazz: Class<T>, dataFolder: File): T {
         val annotation = requireConfigAnnotation(clazz)
@@ -44,7 +50,7 @@ object ConfigService {
      * `resource` is still honored per class but has no per-file default to copy from.
      *
      * @throws IllegalArgumentException If the class is missing the @Config annotation.
-     * @throws ConfigException If any file fails to load or parse.
+     * @throws ConfigException If any file fails to load, for the same reasons as in [load].
      */
     fun <T : LuxConfig> loadAll(clazz: Class<T>, directory: File): List<T> {
         requireConfigAnnotation(clazz)
@@ -74,6 +80,7 @@ object ConfigService {
             val node = loader.createNode(options)
 
             node.set(instance::class.java, instance)
+            if (instance is LuxConfig) ConfigMigrator.writeVersion(instance, node)
             loader.save(node)
 
             if (fieldComments.isNotEmpty()) {
@@ -93,14 +100,46 @@ object ConfigService {
         try {
             val loader = ConfigLoaders.create(file.toPath(), clazz)
             val node = loader.load()
-            val instance = node.get(clazz) ?: clazz.getDeclaredConstructor().newInstance()
+            val defaults = newInstance(clazz)
+            val oldVersion = ConfigMigrator.migrate(defaults, node, file)
+            val instance = node.get(clazz) ?: defaults
 
+            validate(instance, file)
             instance.attach(file)
+            if (oldVersion != null) ConfigMigrator.backUp(file, oldVersion)
             save(instance, file)
             return instance
         } catch (e: ConfigurateException) {
-            throw ConfigException("Failed to load config from ${file.path}", e)
+            throw ConfigException("Failed to load config from ${file.path}: ${reasons(e).joinToString("; ")}", e)
+        } catch (e: IOException) {
+            throw ConfigException("Failed to load config from ${file.path}: ${e.message}", e)
         }
+    }
+
+    private fun <T : LuxConfig> newInstance(clazz: Class<T>): T {
+        try {
+            return clazz.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        } catch (e: ReflectiveOperationException) {
+            throw ConfigException("Config class ${clazz.simpleName} needs a constructor without parameters that does not throw", e)
+        }
+    }
+
+    private fun validate(config: LuxConfig, file: File) {
+        try {
+            config.runValidation()
+        } catch (e: Exception) {
+            throw ConfigException("Config ${file.path} is invalid: ${e.message}", e)
+        }
+    }
+
+    /**
+     * One text per problem. Configurate reports the first field that failed and attaches the others to it. For
+     * broken YAML only the cause knows the line.
+     */
+    private fun reasons(failure: ConfigurateException): List<String> {
+        val key = failure.path().array().joinToString(".")
+        val reason = if (key.isEmpty()) failure.cause?.message ?: "${failure.rawMessage()}" else "$key: ${failure.rawMessage()}"
+        return listOf(reason) + failure.suppressed.filterIsInstance<ConfigurateException>().flatMap(::reasons)
     }
 
     private fun requireConfigAnnotation(clazz: Class<*>): Config {
