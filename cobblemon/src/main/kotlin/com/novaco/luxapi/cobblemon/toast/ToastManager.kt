@@ -35,7 +35,7 @@ object ToastManager {
         expireAfterSeconds: Float? = null
     ): Toast {
         val toast = Toast(title, description, listOf(icon))
-        DirectToastListeners.addListeners(toast, players.toTypedArray())
+        toast.addListeners(*players.toTypedArray())
         expireAfterSeconds?.let { toast.expireAfter(it) }
         return toast
     }
