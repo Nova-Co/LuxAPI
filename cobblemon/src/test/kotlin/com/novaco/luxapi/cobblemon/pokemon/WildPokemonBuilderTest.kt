@@ -80,7 +80,7 @@ class WildPokemonBuilderTest {
 
         mockConstruction(ServerBossEvent::class.java).use { bars ->
             val result = WildPokemonBuilder("pikachu")
-                .setBossBar("Boss")
+                .bossBar("Boss")
                 .addPhase(0.5f) { phases++ }
                 .configureAndAdd(level, entity)
             BossBarManager.updateProgress(uuid, 0.5f)
@@ -100,7 +100,7 @@ class WildPokemonBuilderTest {
 
         mockConstruction(ServerBossEvent::class.java).use { bars ->
             val result = WildPokemonBuilder("pikachu")
-                .setBossBar("Boss")
+                .bossBar("Boss")
                 .addPhase(0.5f) { phases++ }
                 .configureAndAdd(level, entity)
             BossBarManager.updateProgress(uuid, 0.5f)
@@ -114,10 +114,10 @@ class WildPokemonBuilderTest {
     }
 
     @Test
-    fun `setDisableExp stops the entity from dropping experience`() {
+    fun `disableExp stops the entity from dropping experience`() {
         worldAccepts(true)
 
-        WildPokemonBuilder("pikachu").setDisableExp().configureAndAdd(level, entity)
+        WildPokemonBuilder("pikachu").disableExp().configureAndAdd(level, entity)
 
         verify(entity).skipDropExperience()
     }
@@ -132,7 +132,7 @@ class WildPokemonBuilderTest {
 
     @Test
     fun `flawless IVs can be saved`() {
-        val ivs = ivsFrom(WildPokemonBuilder("pikachu").setFlawless())
+        val ivs = ivsFrom(WildPokemonBuilder("pikachu").flawless())
 
         assertEquals(Stats.PERMANENT.associateWith { 31 }, ivs.associate { it.key to it.value })
         assertTrue(IVs.CODEC.encodeStart(NbtOps.INSTANCE, ivs).isSuccess)
@@ -151,7 +151,7 @@ class WildPokemonBuilderTest {
     fun `a Pokemon that is not a boss fires no boss spawn event`() {
         worldAccepts(true)
 
-        WildPokemonBuilder("pikachu").setGlowing().configureAndAdd(level, entity)
+        WildPokemonBuilder("pikachu").glowing().configureAndAdd(level, entity)
 
         assertTrue(spawned.isEmpty())
     }

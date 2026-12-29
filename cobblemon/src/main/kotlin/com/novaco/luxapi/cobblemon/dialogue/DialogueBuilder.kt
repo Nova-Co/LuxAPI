@@ -263,10 +263,14 @@ class DialogueBuilder {
      * @param texturePath The resource path (e.g., "cobblemon:textures/gui/dialogue/custom.png").
      * @return This [DialogueBuilder] instance for chaining.
      */
-    fun setBackground(texturePath: String): DialogueBuilder {
+    fun background(texturePath: String): DialogueBuilder {
         this.defaultBackground = ResourceLocation.parse(texturePath)
         return this
     }
+
+    /** Old name of [background]. */
+    @Deprecated("Renamed.", ReplaceWith("background(texturePath)"))
+    fun setBackground(texturePath: String): DialogueBuilder = background(texturePath)
 
     /**
      * Sets an action to run once when the dialogue is first initialized, before the first page renders.

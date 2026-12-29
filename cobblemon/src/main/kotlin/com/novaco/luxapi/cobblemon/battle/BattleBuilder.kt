@@ -31,17 +31,21 @@ class LuxBattleBuilder(private val initiator: LuxPlayer) {
     private val logger = LoggerFactory.getLogger(LuxBattleBuilder::class.java)
 
     private var isDoubleBattle: Boolean = false
-    private var allowSpectators: Boolean = true
 
-    fun setDoubleBattle(isDouble: Boolean): LuxBattleBuilder {
+    /** Makes the battle a double battle instead of a single battle. */
+    fun doubleBattle(isDouble: Boolean): LuxBattleBuilder {
         this.isDoubleBattle = isDouble
         return this
     }
 
-    fun setSpectatorAllowed(allow: Boolean): LuxBattleBuilder {
-        this.allowSpectators = allow
-        return this
-    }
+    /** Old name of [doubleBattle]. */
+    @Deprecated("Renamed.", ReplaceWith("doubleBattle(isDouble)"))
+    fun setDoubleBattle(isDouble: Boolean): LuxBattleBuilder = doubleBattle(isDouble)
+
+    /** Does nothing. */
+    @Deprecated("Cobblemon cannot turn spectators off for a single battle. Set Cobblemon.config.allowSpectating for the whole server.")
+    @Suppress("UNUSED_PARAMETER")
+    fun setSpectatorAllowed(allow: Boolean): LuxBattleBuilder = this
 
     private fun getBattleReadyParty(player: ServerPlayer): List<BattlePokemon> {
         val party = player.party()

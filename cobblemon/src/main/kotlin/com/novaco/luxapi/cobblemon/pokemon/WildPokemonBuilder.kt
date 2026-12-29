@@ -66,23 +66,35 @@ class WildPokemonBuilder(private val speciesName: String) {
     /**
      * Sets the level of the spawned Pokémon.
      */
-    fun setLevel(level: Int) = apply { this.level = level }
+    fun level(level: Int) = apply { this.level = level }
+
+    /** Old name of [level]. */
+    @Deprecated("Renamed.", ReplaceWith("level(level)"))
+    fun setLevel(level: Int) = level(level)
 
     /**
      * Forces the Pokémon to be shiny (or explicitly not shiny).
      */
-    fun setShiny(isShiny: Boolean = true) = apply { this.shiny = isShiny }
+    fun shiny(isShiny: Boolean = true) = apply { this.shiny = isShiny }
+
+    /** Old name of [shiny]. */
+    @Deprecated("Renamed.", ReplaceWith("shiny(isShiny)"))
+    fun setShiny(isShiny: Boolean = true) = shiny(isShiny)
 
     /**
      * Gives the Pokémon a custom display name (e.g., "§c§lThe Volcano Lord").
      */
-    fun setCustomName(name: String) = apply { this.customName = name }
+    fun customName(name: String) = apply { this.customName = name }
+
+    /** Old name of [customName]. */
+    @Deprecated("Renamed.", ReplaceWith("customName(name)"))
+    fun setCustomName(name: String) = customName(name)
 
     /**
      * Sets specific Individual Values (IVs) using named arguments.
      * Unspecified values will remain untouched. Values are safely capped between 0 and 31.
      */
-    fun setIVs(
+    fun ivs(
         hp: Int? = null,
         atk: Int? = null,
         def: Int? = null,
@@ -93,11 +105,22 @@ class WildPokemonBuilder(private val speciesName: String) {
         customIvs.putCapped(IVs.MAX_VALUE, hp, atk, def, spatk, spdef, speed)
     }
 
+    /** Old name of [ivs]. */
+    @Deprecated("Renamed.", ReplaceWith("ivs(hp, atk, def, spatk, spdef, speed)"))
+    fun setIVs(
+        hp: Int? = null,
+        atk: Int? = null,
+        def: Int? = null,
+        spatk: Int? = null,
+        spdef: Int? = null,
+        speed: Int? = null
+    ) = ivs(hp, atk, def, spatk, spdef, speed)
+
     /**
      * Sets specific Effort Values (EVs) using named arguments.
      * Unspecified values will remain untouched. Values are safely capped between 0 and 252.
      */
-    fun setEVs(
+    fun evs(
         hp: Int? = null,
         atk: Int? = null,
         def: Int? = null,
@@ -108,12 +131,27 @@ class WildPokemonBuilder(private val speciesName: String) {
         customEvs.putCapped(EVs.MAX_STAT_VALUE, hp, atk, def, spatk, spdef, speed)
     }
 
+    /** Old name of [evs]. */
+    @Deprecated("Renamed.", ReplaceWith("evs(hp, atk, def, spatk, spdef, speed)"))
+    fun setEVs(
+        hp: Int? = null,
+        atk: Int? = null,
+        def: Int? = null,
+        spatk: Int? = null,
+        spdef: Int? = null,
+        speed: Int? = null
+    ) = evs(hp, atk, def, spatk, spdef, speed)
+
     /**
      * Sets all IVs to their absolute maximum (31).
      */
-    fun setFlawless() = apply {
+    fun flawless() = apply {
         Stats.PERMANENT.forEach { customIvs[it] = IVs.MAX_VALUE }
     }
+
+    /** Old name of [flawless]. */
+    @Deprecated("Renamed.", ReplaceWith("flawless()"))
+    fun setFlawless() = flawless()
 
     /**
      * Randomizes all IVs within a specific range. Perfect for unpredictable encounters.
@@ -134,46 +172,86 @@ class WildPokemonBuilder(private val speciesName: String) {
      * Note: We set movement speed to 0 instead of using NoAI, so the boss
      * can still animate, look at players, and use attacks like a "Turret".
      */
-    fun setImmovable(value: Boolean = true) = apply { this.immovable = value }
+    fun immovable(value: Boolean = true) = apply { this.immovable = value }
+
+    /** Old name of [immovable]. */
+    @Deprecated("Renamed.", ReplaceWith("immovable(value)"))
+    fun setImmovable(value: Boolean = true) = immovable(value)
 
     /**
      * Makes the Pokémon completely immune to standard damage (hits, arrows, etc.).
      */
-    fun setInvulnerable(value: Boolean = true) = apply { this.invulnerable = value }
+    fun invulnerable(value: Boolean = true) = apply { this.invulnerable = value }
+
+    /** Old name of [invulnerable]. */
+    @Deprecated("Renamed.", ReplaceWith("invulnerable(value)"))
+    fun setInvulnerable(value: Boolean = true) = invulnerable(value)
 
     /**
      * Makes the Pokémon a boss and shows a boss bar with this name to players within 50 blocks.
      */
-    fun setBossBar(name: String) = apply { this.bossBarName = name }
+    fun bossBar(name: String) = apply { this.bossBarName = name }
+
+    /** Old name of [bossBar]. */
+    @Deprecated("Renamed.", ReplaceWith("bossBar(name)"))
+    fun setBossBar(name: String) = bossBar(name)
 
     /** Adds a glowing outline effect to the Pokémon. */
-    fun setGlowing(value: Boolean = true) = apply { this.glowing = value }
+    fun glowing(value: Boolean = true) = apply { this.glowing = value }
+
+    /** Old name of [glowing]. */
+    @Deprecated("Renamed.", ReplaceWith("glowing(value)"))
+    fun setGlowing(value: Boolean = true) = glowing(value)
 
     /** Prevents the Pokémon from naturally despawning when players leave the area. */
-    fun setPersistent(value: Boolean = true) = apply { this.persistent = value }
+    fun persistent(value: Boolean = true) = apply { this.persistent = value }
+
+    /** Old name of [persistent]. */
+    @Deprecated("Renamed.", ReplaceWith("persistent(value)"))
+    fun setPersistent(value: Boolean = true) = persistent(value)
 
     /** Makes the Pokémon immune to knockback effects. */
-    fun setKnockbackResistant(value: Boolean = true) = apply { this.knockbackResistant = value }
+    fun knockbackResistant(value: Boolean = true) = apply { this.knockbackResistant = value }
+
+    /** Old name of [knockbackResistant]. */
+    @Deprecated("Renamed.", ReplaceWith("knockbackResistant(value)"))
+    fun setKnockbackResistant(value: Boolean = true) = knockbackResistant(value)
 
     /**
      * Assigns a unique ID to this boss for tracking (e.g., Scoreboards, Damage tracking).
      */
-    fun setBossId(id: String) = apply { this.bossId = id }
+    fun bossId(id: String) = apply { this.bossId = id }
+
+    /** Old name of [bossId]. */
+    @Deprecated("Renamed.", ReplaceWith("bossId(id)"))
+    fun setBossId(id: String) = bossId(id)
 
     /**
      * Marks this Pokémon as uncatchable (requires an Event Listener to enforce).
      */
-    fun setUncatchable(value: Boolean = true) = apply { this.uncatchable = value }
+    fun uncatchable(value: Boolean = true) = apply { this.uncatchable = value }
+
+    /** Old name of [uncatchable]. */
+    @Deprecated("Renamed.", ReplaceWith("uncatchable(value)"))
+    fun setUncatchable(value: Boolean = true) = uncatchable(value)
 
     /**
      * Modifies the physical size of the Pokémon (e.g., 2.0f for double size).
      */
-    fun setScale(scale: Float) = apply { this.customScale = scale }
+    fun scale(scale: Float) = apply { this.customScale = scale }
+
+    /** Old name of [scale]. */
+    @Deprecated("Renamed.", ReplaceWith("scale(scale)"))
+    fun setScale(scale: Float) = scale(scale)
 
     /**
      * Overrides the Minecraft entity's maximum health for overworld boss fights.
      */
-    fun setCustomMaxHealth(hp: Double) = apply { this.customMaxHealth = hp }
+    fun customMaxHealth(hp: Double) = apply { this.customMaxHealth = hp }
+
+    /** Old name of [customMaxHealth]. */
+    @Deprecated("Renamed.", ReplaceWith("customMaxHealth(hp)"))
+    fun setCustomMaxHealth(hp: Double) = customMaxHealth(hp)
 
     /** Only adds the tag `lux_loot:<lootId>`. */
     @Deprecated("LuxAPI does not act on this option. Give loot from BossHooks.onBossDefeated or DropInterceptor.", ReplaceWith("addTag(\"lux_loot:\$lootId\")"))
@@ -187,7 +265,11 @@ class WildPokemonBuilder(private val speciesName: String) {
      * Stops this Pokémon from dropping experience orbs when it dies in the world.
      * Experience that Pokémon earn in battle does not change.
      */
-    fun setDisableExp(value: Boolean = true) = apply { this.disableExp = value }
+    fun disableExp(value: Boolean = true) = apply { this.disableExp = value }
+
+    /** Old name of [disableExp]. */
+    @Deprecated("Renamed.", ReplaceWith("disableExp(value)"))
+    fun setDisableExp(value: Boolean = true) = disableExp(value)
 
     /** Only adds the tag `lux_hostile`. */
     @Deprecated("LuxAPI does not act on this option. Add your own AI with CustomAIBuilder.", ReplaceWith("addTag(\"lux_hostile\")"))
@@ -200,7 +282,11 @@ class WildPokemonBuilder(private val speciesName: String) {
      * LuxAPI sends no message to a player it refuses. On NeoForge, announce the node with
      * `LuxPermissions.declare` when your mod starts, otherwise only operators have it.
      */
-    fun setPermission(permission: String) = apply { this.requirePermission = permission }
+    fun permission(permission: String) = apply { this.requirePermission = permission }
+
+    /** Old name of [permission]. */
+    @Deprecated("Renamed.", ReplaceWith("permission(permission)"))
+    fun setPermission(permission: String) = permission(permission)
 
     /**
      * Adds a phase transition that triggers when the boss health drops to the specified ratio.

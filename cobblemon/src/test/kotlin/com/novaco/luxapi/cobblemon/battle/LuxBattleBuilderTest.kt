@@ -5,13 +5,14 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 
+@Suppress("DEPRECATION")
 class LuxBattleBuilderTest {
 
     @Test
-    fun `setDoubleBattle returns the same builder instance for chaining`() {
+    fun `doubleBattle returns the same builder instance for chaining`() {
         val builder = LuxBattleBuilder(mock<LuxPlayer>())
 
-        val result = builder.setDoubleBattle(true)
+        val result = builder.doubleBattle(true)
 
         assertSame(builder, result)
     }
@@ -29,7 +30,7 @@ class LuxBattleBuilderTest {
     fun `builder methods can be chained fluently`() {
         val builder = LuxBattleBuilder(mock<LuxPlayer>())
 
-        val result = builder.setDoubleBattle(true).setSpectatorAllowed(false)
+        val result = builder.doubleBattle(true).setSpectatorAllowed(false)
 
         assertSame(builder, result)
     }

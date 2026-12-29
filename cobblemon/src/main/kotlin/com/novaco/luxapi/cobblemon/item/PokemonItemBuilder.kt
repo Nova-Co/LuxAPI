@@ -21,10 +21,14 @@ class PokemonItemBuilder(private val pokemon: Pokemon) {
      * Sets the custom display name for the item.
      * (e.g., Component.literal("§6★ Shiny Charizard ★"))
      */
-    fun setName(name: Component): PokemonItemBuilder {
+    fun name(name: Component): PokemonItemBuilder {
         this.displayName = name
         return this
     }
+
+    /** Old name of [name]. */
+    @Deprecated("Renamed.", ReplaceWith("name(name)"))
+    fun setName(name: Component): PokemonItemBuilder = name(name)
 
     /**
      * Adds a single line of lore to the item.
@@ -45,10 +49,14 @@ class PokemonItemBuilder(private val pokemon: Pokemon) {
     /**
      * Sets the stack size of the item.
      */
-    fun setAmount(amount: Int): PokemonItemBuilder {
+    fun amount(amount: Int): PokemonItemBuilder {
         this.amount = amount
         return this
     }
+
+    /** Old name of [amount]. */
+    @Deprecated("Renamed.", ReplaceWith("amount(amount)"))
+    fun setAmount(amount: Int): PokemonItemBuilder = amount(amount)
 
     /**
      * Compiles the configurations and builds the final ItemStack.
