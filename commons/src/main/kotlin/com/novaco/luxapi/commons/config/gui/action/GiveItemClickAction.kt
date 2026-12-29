@@ -9,10 +9,7 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 /**
  * Hands the clicking player a physical copy of [item]. Registered under id `"give_item"`.
  *
- * Commons has no cross-platform "add an item stack to this player's inventory" hook of its own —
- * only platform code can actually do that. A platform bootstrap must set
- * [ConfigGuiRegistries.itemGiver] for this action to do anything; until then it's a documented
- * no-op rather than a crash.
+ * Set [ConfigGuiRegistries.itemGiver] first. Without it, this action does nothing.
  */
 @ConfigSerializable
 class GiveItemClickAction : ClickAction {

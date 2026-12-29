@@ -8,8 +8,7 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 /**
  * Plays a sound for the clicking player. Registered under id `"sound"`.
  *
- * Same pattern as [GiveItemClickAction]/[ExecuteCommandsClickAction] — needs
- * [ConfigGuiRegistries.soundPlayer] set by platform bootstrap; a documented no-op until then.
+ * Set [ConfigGuiRegistries.soundPlayer] first. Without it, this action does nothing.
  */
 @ConfigSerializable
 class SoundClickAction : ClickAction {

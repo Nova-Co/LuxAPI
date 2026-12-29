@@ -38,7 +38,7 @@ object LuxAPI {
     /**
      * Creates a new instance of a cross-platform graphical user interface builder.
      *
-     * @return A platform-specific implementation of LuxGuiBuilder.
+     * @return A platform-specific implementation of [GuiBuilder].
      */
     fun createMenu(): GuiBuilder {
         return guiProvider()

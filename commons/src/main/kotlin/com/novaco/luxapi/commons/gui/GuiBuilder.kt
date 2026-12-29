@@ -5,8 +5,7 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.scheduler.LuxTask
 
 /**
- * A builder pattern for constructing instances of LuxGui efficiently.
- * Supports automated filling and complex layout configurations.
+ * Builds a [Gui]. Get one from [LuxAPI.createMenu].
  */
 @GuiDsl
 abstract class GuiBuilder {

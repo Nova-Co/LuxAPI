@@ -3,7 +3,7 @@ package com.novaco.luxapi.commons.gui
 import com.novaco.luxapi.commons.player.LuxPlayer
 
 /**
- * An extension of LuxGui that supports multi-page content distribution.
+ * A [Gui] with several pages.
  * Automatically handles page switching and item chunking.
  */
 interface PaginatedGui : Gui {

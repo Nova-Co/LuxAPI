@@ -8,14 +8,9 @@ import org.spongepowered.configurate.serialize.TypeSerializer
  * out a [TypeSerializer] that resolves the right implementation from a config section's
  * discriminator field. One registry instance per base type/interface.
  *
- * A single reusable mechanism for any discriminated-union config section (database backends,
- * click actions, display rules, ...) instead of hand-rolling the same id/class lookup separately
- * for each one — backed by [Registry], the same key/value primitive already used elsewhere in
- * this codebase.
+ * Use it for any config section that can hold different types, such as click actions or display rules.
  *
- * Register instances built with this must still be handed to [ConfigTypeSerializerRegistry]
- * (via [serializer]) before loading any config that references the base type — same requirement
- * as any other custom type serializer.
+ * Pass [serializer] to [ConfigTypeSerializerRegistry] before you load a config that uses the base type.
  */
 class PolymorphicConfigRegistry<T : PolymorphicConfigEntry>(private val discriminatorField: String = "type") {
 

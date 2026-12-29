@@ -12,6 +12,9 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 @ConfigSerializable
 class ConfigRandomWeightedSet<T : Any> {
 
+    /**
+     * One value and its weight. An entry without a value is never picked.
+     */
     @ConfigSerializable
     class WeightedEntry<T> {
         var value: T? = null
@@ -20,6 +23,9 @@ class ConfigRandomWeightedSet<T : Any> {
 
     var entries: MutableList<WeightedEntry<T>> = mutableListOf()
 
+    /**
+     * Adds [value]. It is not checked here that [weight] is greater than zero, but [getRandom] needs it.
+     */
     fun add(value: T, weight: Double) {
         entries.add(WeightedEntry<T>().apply {
             this.value = value
@@ -27,12 +33,21 @@ class ConfigRandomWeightedSet<T : Any> {
         })
     }
 
+    /**
+     * Picks a value at random. A value with twice the weight is picked twice as often.
+     *
+     * @return The value, or null if there is none.
+     * @throws IllegalArgumentException If the weight of a value is not greater than zero.
+     */
     fun getRandom(): T? {
         val set = RandomWeightedSet<T>()
         entries.forEach { entry -> entry.value?.let { set.add(it, entry.weight) } }
         return set.getRandom()
     }
 
+    /**
+     * Whether there are no entries.
+     */
     val isEmpty: Boolean
         get() = entries.isEmpty()
 }

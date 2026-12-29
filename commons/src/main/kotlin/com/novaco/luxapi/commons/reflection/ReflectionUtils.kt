@@ -4,9 +4,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 
 /**
- * Shared reflection helpers, consolidating the small reflective operations already
- * duplicated ad hoc across `commons` (no-arg construction in `CommandScanner`,
- * annotated-method discovery in `EventBus`, field access in `ConfigService`).
+ * Creates objects, reads and writes fields, and finds annotated members through reflection.
  */
 object ReflectionUtils {
 

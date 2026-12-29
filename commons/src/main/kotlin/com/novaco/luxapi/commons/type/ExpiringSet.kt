@@ -3,11 +3,7 @@ package com.novaco.luxapi.commons.type
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A thread-safe set of keys that each expire after their own duration. This is the shared
- * "is this still active, and if not, drop it" primitive behind
- * [com.novaco.luxapi.commons.data.CooldownManager] and
- * [com.novaco.luxapi.commons.data.TimeGateManager] — both used to hand-roll the
- * same expiry check separately.
+ * A thread-safe set of keys that each expire after their own duration.
  *
  * @param K The type of key being tracked (e.g. a player UUID).
  */

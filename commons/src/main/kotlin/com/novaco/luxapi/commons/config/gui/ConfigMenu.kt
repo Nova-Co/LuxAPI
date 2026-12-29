@@ -26,6 +26,9 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 @ConfigSerializable
 open class ConfigMenu {
 
+    /**
+     * Which empty slots get the filler item: none, all of them, every second column, or a checkerboard.
+     */
     enum class FillType { NONE, BLOCK, ALTERNATING, CHECKERED }
 
     /** Registers this menu into [MenuRegistry] under this id on first [populate] — blank (default) skips it. */

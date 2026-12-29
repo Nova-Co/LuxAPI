@@ -13,15 +13,36 @@ import java.util.Date
 @ConfigSerializable
 class DateFormatConfig {
 
+    /**
+     * The pattern, as [SimpleDateFormat] reads it.
+     */
     var pattern: String = "dd/MM/yyyy HH:mm:ss"
 
+    /**
+     * Formats [instant] in the time zone of the server.
+     *
+     * @throws IllegalArgumentException If [pattern] is not valid.
+     */
     fun format(instant: Instant): String = format(Date.from(instant))
 
+    /**
+     * Formats [date] in the time zone of the server.
+     *
+     * @throws IllegalArgumentException If [pattern] is not valid.
+     */
     fun format(date: Date): String = SimpleDateFormat(pattern).format(date)
 
+    /**
+     * Formats a time given in milliseconds, such as `System.currentTimeMillis()`, in the time zone of the server.
+     *
+     * @throws IllegalArgumentException If [pattern] is not valid.
+     */
     fun format(epochMillis: Long): String = format(Date(epochMillis))
 
     companion object {
+        /**
+         * Creates a config section with [pattern].
+         */
         fun of(pattern: String): DateFormatConfig = DateFormatConfig().apply { this.pattern = pattern }
     }
 }

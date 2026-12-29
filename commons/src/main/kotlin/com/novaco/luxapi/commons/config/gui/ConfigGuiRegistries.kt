@@ -17,27 +17,38 @@ import com.novaco.luxapi.commons.config.serializer.ConfigTypeSerializerRegistry
 import com.novaco.luxapi.commons.config.serializer.PolymorphicConfigRegistry
 
 /**
- * Wires up the [ClickAction] and [ItemDisplayRule] discriminated-union registries and their
- * built-in implementations. A platform bootstrap must call [init] once before loading any config
- * containing [ConfigMenuItem] — same requirement as registering any other custom type serializer,
- * just bundled here so it's one call instead of two.
+ * Holds the click actions and display rules that menus in a config can use.
+ *
+ * LuxAPI does not set this up. Call [init] once before you load a config with a [ConfigMenuItem], and set
+ * [commandDispatcher], [itemGiver] and [soundPlayer] if your menus run commands, give items or play sounds.
  */
 object ConfigGuiRegistries {
 
+    /**
+     * The click actions a config can use, by id.
+     */
     val clickActions = PolymorphicConfigRegistry<ClickAction>()
+
+    /**
+     * The display rules a config can use, by id.
+     */
     val displayRules = PolymorphicConfigRegistry<ItemDisplayRule>()
 
-    /** Set by platform bootstrap so [ExecuteCommandsClickAction] can actually run commands. */
+    /** Runs the commands of [ExecuteCommandsClickAction]. Without it, that action does nothing. */
     var commandDispatcher: CommandDispatcher? = null
 
-    /** Set by platform bootstrap so [GiveItemClickAction] can actually hand out items. */
+    /** Gives the item of [GiveItemClickAction]. Without it, that action does nothing. */
     var itemGiver: ItemGiver? = null
 
-    /** Set by platform bootstrap so [SoundClickAction] can actually play sounds. */
+    /** Plays the sound of [SoundClickAction]. Without it, that action does nothing. */
     var soundPlayer: SoundPlayer? = null
 
     private var initialized = false
 
+    /**
+     * Registers the built-in click actions and display rules. Call it once before you load a menu.
+     * Calling it again does nothing.
+     */
     @Synchronized
     fun init() {
         if (initialized) return

@@ -11,11 +11,20 @@ object ConfigTypeSerializerRegistry {
 
     private val registry = LinkedHashMap<Class<*>, TypeSerializer<*>>()
 
+    /**
+     * Registers [serializer] for config fields of [type], replacing an earlier one.
+     */
     fun <T : Any> register(type: Class<T>, serializer: TypeSerializer<T>) {
         registry[type] = serializer
     }
 
+    /**
+     * Returns the serializer registered for exactly [type], or null if there is none.
+     */
     fun get(type: Class<*>): TypeSerializer<*>? = registry[type]
 
+    /**
+     * Returns a copy of all registered serializers by type.
+     */
     fun getAll(): Map<Class<*>, TypeSerializer<*>> = registry.toMap()
 }

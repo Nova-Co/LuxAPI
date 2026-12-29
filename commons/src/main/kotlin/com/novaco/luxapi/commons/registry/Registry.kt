@@ -3,10 +3,7 @@ package com.novaco.luxapi.commons.registry
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A generic, thread-safe key/value registry — the reusable primitive behind the shape
- * that `ServiceManager`, `TabRegistry`, and `InjectorRegistry` each already hand-roll
- * for their own specific key/value types. Those three are left as-is (each carries its
- * own domain-specific convenience methods); this is for new registries that don't need one.
+ * A thread-safe registry that keeps one value per key.
  */
 class Registry<K : Any, V : Any> {
 

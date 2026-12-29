@@ -3,7 +3,7 @@ package com.novaco.luxapi.commons.gui
 import com.novaco.luxapi.commons.player.LuxPlayer
 
 /**
- * Represents the event triggered when a player clicks an item inside a LuxGui.
+ * Represents the event triggered when a player clicks an item inside a [Gui].
  */
 data class GuiClickEvent(
     val player: LuxPlayer,

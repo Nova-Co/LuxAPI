@@ -17,7 +17,7 @@ interface LuxTask {
     fun cancel()
 
     /**
-     * Checks whether the task is currently active or scheduled to run.
+     * Whether the task was cancelled. A cancelled task does not run again.
      */
     val isCancelled: Boolean
 
