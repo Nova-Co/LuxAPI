@@ -89,9 +89,9 @@ class DiscordEmbed {
     /**
      * Compiles the embed into a JsonObject ready for the webhook payload.
      *
-     * @return The constructed JsonObject.
+     * @return A new JsonObject. Changing it does not change this embed.
      */
     fun toJson(): JsonObject {
-        return json
+        return json.deepCopy()
     }
 }

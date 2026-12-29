@@ -35,7 +35,8 @@ object LeaderboardManager {
     }
 
     /**
-     * Returns the ids of every currently registered leaderboard.
+     * Returns a copy of the ids of every currently registered leaderboard. Leaderboards created
+     * or removed later do not change it.
      */
-    fun getIds(): Set<String> = leaderboards.keys
+    fun getIds(): Set<String> = HashSet(leaderboards.keys)
 }

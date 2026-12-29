@@ -54,9 +54,10 @@ abstract class AbstractCommandManager : CommandManager {
     }
 
     /**
-     * Returns all registered command names.
+     * Returns a copy of all registered command names, in lowercase. Commands registered later are
+     * not added to it.
      */
     fun getRegisteredCommandNames(): Set<String> {
-        return registeredCommands.keys
+        return HashSet(registeredCommands.keys)
     }
 }

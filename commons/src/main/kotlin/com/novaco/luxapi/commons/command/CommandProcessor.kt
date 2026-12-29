@@ -33,9 +33,10 @@ class CommandProcessor @JvmOverloads constructor(
 
     /**
      * The sub-command methods by their full path, e.g. `"npc edit"`. Aliases have their own entries.
-     * Changing this map has no effect on the command.
+     * Each read returns a new copy.
      */
-    val subCommands: MutableMap<String, Method> = tree.methods.toMutableMap()
+    val subCommands: Map<String, Method>
+        get() = tree.methods.toMutableMap()
 
     init {
         LuxPermissions.declare(commandInfo.permission)

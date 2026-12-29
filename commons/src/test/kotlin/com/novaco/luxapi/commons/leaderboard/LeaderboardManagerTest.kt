@@ -45,6 +45,18 @@ class LeaderboardManagerTest {
     }
 
     @Test
+    fun `the ids are a copy`() {
+        LeaderboardManager.getOrCreate("balance")
+        val ids = LeaderboardManager.getIds()
+
+        LeaderboardManager.getOrCreate("kills")
+        (ids as MutableSet<String>).remove("balance")
+
+        assertTrue(ids.isEmpty())
+        assertEquals(setOf("balance", "kills"), LeaderboardManager.getIds())
+    }
+
+    @Test
     fun `asking for an ascending board fails when the existing one is descending`() {
         LeaderboardManager.getOrCreate("time")
 

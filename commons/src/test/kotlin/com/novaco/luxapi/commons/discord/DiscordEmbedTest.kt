@@ -47,4 +47,17 @@ class DiscordEmbedTest {
         assertTrue(json.has("footer"), "Embed must contain a footer object.")
         assertEquals("Powered by LuxAPI", json.getAsJsonObject("footer").get("text").asString)
     }
+
+    @Test
+    fun `the json is a copy`() {
+        val embed = DiscordEmbed().setTitle("Raid").addField("Boss", "Mewtwo")
+        val json = embed.toJson()
+
+        embed.setTitle("Over")
+        json.getAsJsonArray("fields").remove(0)
+
+        assertEquals("Raid", json.get("title").asString)
+        assertEquals("Over", embed.toJson().get("title").asString)
+        assertEquals(1, embed.toJson().getAsJsonArray("fields").size())
+    }
 }

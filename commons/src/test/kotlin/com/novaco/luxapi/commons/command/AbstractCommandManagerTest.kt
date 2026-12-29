@@ -87,4 +87,25 @@ class AbstractCommandManagerTest {
         assertNotNull(manager.getCommand("FIRST"), "Command retrieval should be case-insensitive.")
         assertNotNull(manager.getCommand("FiRsT"), "Command retrieval should be case-insensitive.")
     }
+
+    @Test
+    fun `the registered names are a copy`() {
+        manager.register(CommandOne())
+        val names = manager.getRegisteredCommandNames()
+
+        manager.register(CommandTwo())
+        (names as MutableSet<String>).remove("first")
+
+        assertTrue(names.isEmpty())
+        assertEquals(setOf("first", "second"), manager.getRegisteredCommandNames())
+    }
+
+    @Test
+    fun `each read of the sub-commands is a copy`() {
+        val processor = CommandProcessor(CommandOne())
+
+        (processor.subCommands as MutableMap<String, *>).clear()
+
+        assertEquals(setOf("run"), processor.subCommands.keys)
+    }
 }
