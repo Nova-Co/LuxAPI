@@ -1,6 +1,7 @@
 package com.novaco.luxapi.commons.config.type
 
 import com.novaco.luxapi.commons.math.Vector3D
+import com.novaco.luxapi.commons.player.Location
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 /**
@@ -20,8 +21,26 @@ class ConfigLocation {
 
     fun toVector3D(): Vector3D = Vector3D(x, y, z)
 
+    /**
+     * Converts this to a [Location], for example to teleport a player.
+     *
+     * [worldName] is copied as it is. Fabric and NeoForge only find a world by its id, such as
+     * `minecraft:overworld`. Bukkit also accepts the world's folder name, such as the default `world`.
+     */
+    fun toLocation(): Location = Location(worldName, x, y, z, yaw, pitch)
+
     companion object {
         fun builder(): Builder = Builder()
+
+        /**
+         * Creates a config section from [location], for example to save where a player stands.
+         */
+        fun of(location: Location): ConfigLocation = builder()
+            .worldName(location.world)
+            .position(location.position)
+            .yaw(location.yaw)
+            .pitch(location.pitch)
+            .build()
     }
 
     class Builder internal constructor() {

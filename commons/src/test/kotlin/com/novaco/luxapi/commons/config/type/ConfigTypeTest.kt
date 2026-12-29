@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.config.type
 
+import com.novaco.luxapi.commons.math.Vector3D
+import com.novaco.luxapi.commons.player.Location
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -18,6 +20,27 @@ class ConfigTypeTest {
         assertEquals(10.0, location.toVector3D().x)
         assertEquals(64.0, location.toVector3D().y)
         assertEquals(-5.0, location.toVector3D().z)
+    }
+
+    @Test
+    fun `ConfigLocation converts to a Location with every field`() {
+        val location = ConfigLocation.builder()
+            .worldName("minecraft:the_nether")
+            .x(1.0).y(2.0).z(3.0)
+            .yaw(90f).pitch(10f)
+            .build()
+
+        assertEquals(Location("minecraft:the_nether", 1.0, 2.0, 3.0, 90f, 10f), location.toLocation())
+    }
+
+    @Test
+    fun `ConfigLocation is created from a Location with every field`() {
+        val config = ConfigLocation.of(Location("minecraft:the_nether", 1.0, 2.0, 3.0, 90f, 10f))
+
+        assertEquals("minecraft:the_nether", config.worldName)
+        assertEquals(Vector3D(1.0, 2.0, 3.0), config.toVector3D())
+        assertEquals(90f, config.yaw)
+        assertEquals(10f, config.pitch)
     }
 
     @Test
