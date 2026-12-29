@@ -5,6 +5,7 @@ import com.novaco.luxapi.commons.scheduler.LuxTask
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.tick.ServerTickEvent
+import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -15,6 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * and utilizes a cached thread pool for asynchronous execution.
  */
 class NeoForgeLuxScheduler : LuxScheduler {
+
+    private val logger = LoggerFactory.getLogger(NeoForgeLuxScheduler::class.java)
 
     // A thread pool that reuses previously constructed threads when they are available.
     private val asyncPool = Executors.newCachedThreadPool()
@@ -63,7 +66,7 @@ class NeoForgeLuxScheduler : LuxScheduler {
                 try {
                     data.runnable.run()
                 } catch (e: RuntimeException) {
-                    e.printStackTrace()
+                    logger.error("Scheduled task ${data.task.id} failed", e)
                 }
             }
 
