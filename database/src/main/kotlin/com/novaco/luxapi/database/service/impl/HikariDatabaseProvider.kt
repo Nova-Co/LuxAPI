@@ -53,8 +53,8 @@ class HikariDatabaseProvider(
         dialect.driverProperties.forEach(hikariConfig::addDataSourceProperty)
         hikariConfig.maximumPoolSize = dialect.poolSize
         hikariConfig.minimumIdle = minOf(MINIMUM_IDLE, dialect.poolSize)
-        hikariConfig.connectionTimeout = 10000
-        hikariConfig.leakDetectionThreshold = 5000
+        hikariConfig.connectionTimeout = CONNECTION_TIMEOUT_MILLIS
+        hikariConfig.leakDetectionThreshold = LEAK_DETECTION_MILLIS
         hikariConfig.poolName = "LuxAPI-DbPool"
 
         this.dataSource = HikariDataSource(hikariConfig)
@@ -96,5 +96,7 @@ class HikariDatabaseProvider(
 
     private companion object {
         const val MINIMUM_IDLE = 2
+        const val CONNECTION_TIMEOUT_MILLIS = 10_000L
+        const val LEAK_DETECTION_MILLIS = 5_000L
     }
 }
