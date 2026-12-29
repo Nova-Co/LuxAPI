@@ -10,9 +10,9 @@ import org.slf4j.LoggerFactory
  * Role/permission check and mutation helpers over a raw JDA [Member]. No fixed
  * role-to-anything mapping — the caller decides which role id means what.
  */
-object UtilRole {
+object RoleUtils {
 
-    private val logger = LoggerFactory.getLogger(UtilRole::class.java)
+    private val logger = LoggerFactory.getLogger(RoleUtils::class.java)
 
     /** Returns whether [member] currently has a role with id [roleId]. */
     fun hasRole(member: Member, roleId: Long): Boolean {
@@ -58,3 +58,9 @@ object UtilRole {
         )
     }
 }
+
+/**
+ * Old name of [RoleUtils].
+ */
+@Deprecated("Renamed to RoleUtils.", ReplaceWith("RoleUtils", "com.novaco.luxapi.discord.permission.RoleUtils"))
+typealias UtilRole = RoleUtils

@@ -11,7 +11,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import java.util.function.Consumer
 
-class UtilRoleTest {
+class RoleUtilsTest {
 
     @Test
     fun `test hasRole is true when the member has a role with that id`() {
@@ -20,7 +20,7 @@ class UtilRoleTest {
         val member = mock<Member>()
         `when`(member.roles).thenReturn(listOf(role))
 
-        assertTrue(UtilRole.hasRole(member, 42L))
+        assertTrue(RoleUtils.hasRole(member, 42L))
     }
 
     @Test
@@ -28,7 +28,7 @@ class UtilRoleTest {
         val member = mock<Member>()
         `when`(member.roles).thenReturn(emptyList())
 
-        assertFalse(UtilRole.hasRole(member, 42L))
+        assertFalse(RoleUtils.hasRole(member, 42L))
     }
 
     @Test
@@ -41,7 +41,7 @@ class UtilRoleTest {
         val action = mock<AuditableRestAction<Void>>()
         `when`(guild.addRoleToMember(member, role)).thenReturn(action)
 
-        UtilRole.grant(member, 42L)
+        RoleUtils.grant(member, 42L)
 
         verify(action).queue(any(), any())
     }
@@ -53,7 +53,7 @@ class UtilRoleTest {
         `when`(member.guild).thenReturn(guild)
         `when`(guild.getRoleById(42L)).thenReturn(null)
 
-        assertDoesNotThrow { UtilRole.grant(member, 42L) }
+        assertDoesNotThrow { RoleUtils.grant(member, 42L) }
         verify(guild, never()).addRoleToMember(any<Member>(), any<Role>())
     }
 
@@ -67,7 +67,7 @@ class UtilRoleTest {
         val action = mock<AuditableRestAction<Void>>()
         `when`(guild.removeRoleFromMember(member, role)).thenReturn(action)
 
-        UtilRole.revoke(member, 42L)
+        RoleUtils.revoke(member, 42L)
 
         verify(action).queue(any(), any())
     }
@@ -79,7 +79,7 @@ class UtilRoleTest {
         `when`(member.guild).thenReturn(guild)
         `when`(guild.getRoleById(42L)).thenReturn(null)
 
-        assertDoesNotThrow { UtilRole.revoke(member, 42L) }
+        assertDoesNotThrow { RoleUtils.revoke(member, 42L) }
         verify(guild, never()).removeRoleFromMember(any<Member>(), any<Role>())
     }
 
@@ -94,8 +94,8 @@ class UtilRoleTest {
         `when`(guild.addRoleToMember(member, role)).thenReturn(action)
         `when`(guild.removeRoleFromMember(member, role)).thenReturn(action)
 
-        UtilRole.grant(member, 42L)
-        UtilRole.revoke(member, 42L)
+        RoleUtils.grant(member, 42L)
+        RoleUtils.revoke(member, 42L)
 
         val onFailure = argumentCaptor<Consumer<in Throwable>>()
         verify(action, times(2)).queue(any(), onFailure.capture())

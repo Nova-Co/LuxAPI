@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture
  * fixed identity mapping — pairing a [User] with anything app-specific (an MC player,
  * a database row) is a consumer-plugin concern.
  */
-object UtilUser {
+object UserUtils {
 
     /**
      * Looks up a user by id from JDA's in-memory cache. Returns `null` if the user
@@ -32,3 +32,9 @@ object UtilUser {
             .thenApply { }
     }
 }
+
+/**
+ * Old name of [UserUtils].
+ */
+@Deprecated("Renamed to UserUtils.", ReplaceWith("UserUtils", "com.novaco.luxapi.discord.user.UserUtils"))
+typealias UtilUser = UserUtils

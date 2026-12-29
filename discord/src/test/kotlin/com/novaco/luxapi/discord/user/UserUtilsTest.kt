@@ -11,7 +11,7 @@ import org.mockito.Mockito.*
 import org.mockito.kotlin.mock
 import java.util.concurrent.CompletableFuture
 
-class UtilUserTest {
+class UserUtilsTest {
 
     @Test
     fun `test findById returns the cached user when present`() {
@@ -19,7 +19,7 @@ class UtilUserTest {
         val user = mock<User>()
         `when`(jda.getUserById(42L)).thenReturn(user)
 
-        assertSame(user, UtilUser.findById(jda, 42L))
+        assertSame(user, UserUtils.findById(jda, 42L))
     }
 
     @Test
@@ -27,7 +27,7 @@ class UtilUserTest {
         val jda = mock<JDA>()
         `when`(jda.getUserById(42L)).thenReturn(null)
 
-        assertNull(UtilUser.findById(jda, 42L))
+        assertNull(UserUtils.findById(jda, 42L))
     }
 
     @Test
@@ -42,7 +42,7 @@ class UtilUserTest {
         `when`(channel.sendMessage(anyString())).thenReturn(sendAction)
         `when`(sendAction.submit()).thenReturn(CompletableFuture.completedFuture(mock()))
 
-        val result = UtilUser.sendDirectMessage(user, "hello")
+        val result = UserUtils.sendDirectMessage(user, "hello")
 
         assertDoesNotThrow { result.get() }
     }
@@ -57,7 +57,7 @@ class UtilUserTest {
         `when`(user.openPrivateChannel()).thenReturn(openAction)
         `when`(openAction.submit()).thenReturn(failed)
 
-        val result = UtilUser.sendDirectMessage(user, "hello")
+        val result = UserUtils.sendDirectMessage(user, "hello")
 
         assertTrue(result.isCompletedExceptionally)
     }
