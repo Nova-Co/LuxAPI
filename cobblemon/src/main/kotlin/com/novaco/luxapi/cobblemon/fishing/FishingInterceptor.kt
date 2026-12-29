@@ -8,19 +8,8 @@ import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 
 /**
- * Hooks into Cobblemon's fishing-rod flow. Each listener here mirrors one real
- * Cobblemon event honestly rather than forcing all three into one cancel-shaped API —
- * [onCast] and [onBobberSpawnAttempt] are cancelable (fired before the outcome is
- * decided), [onPokemonHooked] is not (fired after the Pokémon already exists; see
- * [FishingCatchEvent]'s KDoc).
- *
- * **Known gap:** unlike [com.novaco.luxapi.cobblemon.drop.DropInterceptor] and
- * [com.novaco.luxapi.cobblemon.starter.StarterInterceptor], these three have no unit
- * tests — Cobblemon's `PokerodCastEvent.Pre`/`Post` and
- * `BobberSpawnPokemonEvent.Pre`/`Post` build a MoLang context map in their constructor
- * that calls a live-server-dependent utility (`server()!!`), so they can't be
- * constructed at all outside a running Minecraft server. This is a Cobblemon-side
- * constraint, not something this wrapper can work around.
+ * Runs your code while a player fishes with a Poke Rod. [onCast] and [onBobberSpawnAttempt] run before
+ * the outcome and can cancel it. [onPokemonHooked] runs after the Pokemon has spawned and cannot.
  */
 object FishingInterceptor {
 

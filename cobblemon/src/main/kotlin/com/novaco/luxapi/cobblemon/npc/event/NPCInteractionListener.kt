@@ -6,6 +6,10 @@ import com.novaco.luxapi.cobblemon.util.LuxTags
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 
+/**
+ * Runs the handler from [InteractionRegistry] when a player clicks an NPC.
+ * LuxAPI already calls it on Fabric and NeoForge, so most mods never need it.
+ */
 object NPCInteractionListener {
 
     /**

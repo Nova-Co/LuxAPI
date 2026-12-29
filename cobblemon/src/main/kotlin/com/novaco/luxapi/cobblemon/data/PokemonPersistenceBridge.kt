@@ -18,12 +18,43 @@ object PokemonPersistenceBridge {
 
     private const val NAMESPACE = "luxapi:pokemon"
 
+    /**
+     * Whether something is stored on [pokemon] under [key].
+     */
     fun hasKey(pokemon: Pokemon, key: String): Boolean = pokemon.persistentData.contains(key)
+
+    /**
+     * Removes the value stored under [key], if any.
+     */
     fun remove(pokemon: Pokemon, key: String) { pokemon.persistentData.remove(key) }
+
+    /**
+     * Stores a text on [pokemon] under [key]. It is saved together with the Pokemon.
+     */
     fun setString(pokemon: Pokemon, key: String, value: String) { pokemon.persistentData.putString(key, value) }
+
+    /**
+     * Reads a text stored with [setString].
+     *
+     * @return The stored value, or null if [key] was never set.
+     */
     fun getString(pokemon: Pokemon, key: String): String? = if (!hasKey(pokemon, key)) null else pokemon.persistentData.getString(key)
+
+    /**
+     * Stores a whole number on [pokemon] under [key]. It is saved together with the Pokemon.
+     */
     fun setInt(pokemon: Pokemon, key: String, value: Int) { pokemon.persistentData.putInt(key, value) }
+
+    /**
+     * Reads a whole number stored with [setInt].
+     *
+     * @return The stored value, or null if [key] was never set.
+     */
     fun getInt(pokemon: Pokemon, key: String): Int? = if (!hasKey(pokemon, key)) null else pokemon.persistentData.getInt(key)
+
+    /**
+     * Stores a boolean on [pokemon] under [key]. It is saved together with the Pokemon.
+     */
     fun setBoolean(pokemon: Pokemon, key: String, value: Boolean) { pokemon.persistentData.putBoolean(key, value) }
 
     /**
@@ -99,6 +130,17 @@ object PokemonPersistenceBridge {
     }
 }
 
+/**
+ * Stores a text on this Pokemon under [key]. It is saved together with the Pokemon.
+ */
 fun Pokemon.setMetadata(key: String, value: String) { PokemonPersistenceBridge.setString(this, key, value) }
+
+/**
+ * Reads a text stored with [setMetadata]. Returns null if [key] was never set.
+ */
 fun Pokemon.getMetadataString(key: String): String? = PokemonPersistenceBridge.getString(this, key)
+
+/**
+ * Whether something is stored on this Pokemon under [key].
+ */
 fun Pokemon.hasMetadata(key: String): Boolean = PokemonPersistenceBridge.hasKey(this, key)

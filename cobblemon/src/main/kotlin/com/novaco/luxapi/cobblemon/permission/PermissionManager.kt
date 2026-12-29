@@ -22,6 +22,9 @@ import net.minecraft.server.level.ServerPlayer
  */
 object PermissionManager {
 
+    /**
+     * Returns every permission node of Cobblemon.
+     */
     fun allNodes(): Iterable<Permission> = CobblemonPermissions.all()
 
     /**

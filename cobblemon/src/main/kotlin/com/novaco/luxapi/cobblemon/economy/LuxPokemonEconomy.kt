@@ -34,5 +34,11 @@ object LuxPokemonEconomy {
  * Functional Interface for custom developer price rules.
  */
 fun interface PokemonAppraiser {
+    /**
+     * Returns the new price of [pokemon].
+     *
+     * @param playerUuid The player the Pokemon is valued for.
+     * @param currentPrice The price after the appraisers that ran before this one.
+     */
     fun appraise(playerUuid: UUID, pokemon: Pokemon, currentPrice: Double): Double
 }

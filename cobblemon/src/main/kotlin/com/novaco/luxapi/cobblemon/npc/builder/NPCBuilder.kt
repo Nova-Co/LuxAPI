@@ -130,12 +130,25 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         return this
     }
 
+    /**
+     * Lets players challenge the NPC to a battle.
+     *
+     * @param themePath The id of the battle music, such as `cobblemon:battle.pvn.default`. Null keeps the
+     * music of the NPC class.
+     */
     fun enableBattle(themePath: String? = null): NPCBuilder {
         this.canChallenge = true
         if (themePath != null) this.battleTheme = ResourceLocation.parse(themePath)
         return this
     }
 
+    /**
+     * Runs [action] when a player right-clicks the NPC, instead of what Cobblemon would do.
+     * A second call replaces the first one.
+     *
+     * The action is lost when the server restarts, but the NPC stays. For an NPC that must keep it, see
+     * [InteractionRegistry].
+     */
     fun onInteract(action: (player: ServerPlayer, npc: NPCEntity) -> Unit): NPCBuilder {
         val uniqueId = UUID.randomUUID().toString()
         this.registeredInteractionId = uniqueId
@@ -143,6 +156,12 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         return this
     }
 
+    /**
+     * Runs [action] after a battle between a player and the NPC. A second call replaces the first one.
+     *
+     * The action is lost when the server restarts. To set it again, call [NpcBattleCallbacks.register] with
+     * the UUID of the NPC.
+     */
     fun onBattleEnd(action: (ServerPlayer, NPCEntity, BattleResult) -> Unit): NPCBuilder {
         this.battleEndAction = action
         return this

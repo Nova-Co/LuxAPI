@@ -19,8 +19,14 @@ import net.minecraft.server.level.ServerPlayer
  */
 object TMManager {
 
+    /**
+     * Returns every TM Cobblemon has loaded.
+     */
     fun all(): Collection<TechnicalMachine> = TechnicalMachines.tmMap.values
 
+    /**
+     * Finds a TM by its id. Returns null if there is none.
+     */
     fun get(identifier: ResourceLocation): TechnicalMachine? = TechnicalMachines.tmMap[identifier]
 
     /** Finds the [TechnicalMachine] that teaches [move], via Cobblemon's own move-to-TM index. */

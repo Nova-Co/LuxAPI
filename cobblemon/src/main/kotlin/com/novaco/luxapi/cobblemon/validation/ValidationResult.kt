@@ -12,6 +12,16 @@ data class ValidationResult(val isValid: Boolean, val reason: String? = null)
  * Developers can create custom rules by implementing this interface.
  */
 interface PartyRule {
+    /**
+     * The name of the rule, for example to show to players.
+     */
     val ruleName: String
+
+    /**
+     * Checks [party] against this rule.
+     *
+     * @param party The Pokemon to check. [PartyValidator] leaves out empty slots and fainted Pokemon.
+     * @return Whether the party is allowed, with the reason if it is not.
+     */
     fun validate(party: List<Pokemon>): ValidationResult
 }

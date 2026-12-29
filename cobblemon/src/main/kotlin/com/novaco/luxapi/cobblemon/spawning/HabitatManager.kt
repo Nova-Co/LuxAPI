@@ -16,7 +16,13 @@ import net.minecraft.resources.ResourceLocation
  */
 object HabitatManager {
 
+    /**
+     * Returns every habitat pool Cobblemon has loaded.
+     */
     fun all(): Collection<HabitatPool> = HabitatPools.habitatPoolsById.values
 
+    /**
+     * Finds a habitat pool by its id. Returns null if there is none.
+     */
     fun get(identifier: ResourceLocation): HabitatPool? = HabitatPools.habitatPoolsById[identifier]
 }

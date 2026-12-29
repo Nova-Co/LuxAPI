@@ -6,18 +6,8 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.ItemStack
 
 /**
- * Cobblemon's own [Toast] is already a complete, self-syncing, publicly constructible
- * server-side API (construct it, [Toast.addListeners], mutate `title`/`description`/
- * `progress` for live updates, [Toast.expire] when done) — it is not a client-only
- * system, and wrapping its full surface here would just be dead, compiler-shadowed
- * passthrough (same reasoning documented on
- * [com.novaco.luxapi.cobblemon.npc.extensions.NPCFxExtensions] for skipping
- * same-signature wrappers).
- *
- * This object adds exactly one thing Cobblemon doesn't already offer: a one-call
- * convenience for the common "fire and forget" case, where the caller doesn't need
- * the returned [Toast] to mutate it later. For anything stateful (progress bars,
- * live-updating text), construct a [Toast] directly instead.
+ * Shows a Cobblemon toast with one call. For a toast with a progress bar or changing text, change the
+ * [Toast] that [sendToast] returns.
  */
 object ToastManager {
 

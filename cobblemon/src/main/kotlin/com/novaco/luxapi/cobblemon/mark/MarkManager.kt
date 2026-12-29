@@ -17,8 +17,14 @@ import net.minecraft.resources.ResourceLocation
  */
 object MarkManager {
 
+    /**
+     * Returns every mark Cobblemon has loaded.
+     */
     fun all(): List<Mark> = Marks.all()
 
+    /**
+     * Finds a mark by its id. Returns null if there is none.
+     */
     fun get(identifier: ResourceLocation): Mark? = Marks.getByIdentifier(identifier)
 
     /**

@@ -11,31 +11,21 @@ import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 
 /**
- * Query wrapper around Cobblemon's [Berries] registry, plus a real registration point
- * for custom curry/Poké Puff ingredients via [Seasonings].
+ * Finds Cobblemon's berries and adds seasonings, the ingredients that give cooked food its flavours.
  *
- * **Package placement note:** TODO.md originally suggested folding `cooking`/`berry`/
- * `mulch` into `cobblemon/economy` since none of them had a standalone package yet —
- * that doesn't hold up against the real API: none of this touches LuxAPI's virtual
- * currency (`LuxPokemonEconomy`), it's item-flavour/food data, so it gets its own
- * package here instead, consistent with every other Phase 11 subsystem so far.
- *
- * **Scope note:** [Berries] is JSON-loaded and fully read-only (`reload` is the only
- * populator, no public register point at all, unlike `Abilities`/`ElementalTypes`) —
- * a berry can only be queried here, not created at runtime. [Seasonings], however,
- * exposes its backing list (`Seasonings.seasonings`) as a public mutable property with
- * no encapsulation, which [registerSeasoning] uses as a real (if unusually loose)
- * registration point — Cobblemon itself populates that same list from both JSON data
- * and berry-derived seasonings at reload time.
- *
- * **Not covered:** [com.cobblemon.mod.common.api.mulch.MulchVariant] is a fixed enum
- * (8 variants + NONE) with no registration surface at all — already fully public and
- * trivial to use directly, wrapping it here would be dead passthrough.
+ * Berries come from data packs, so you cannot add one here. For mulch, use
+ * [com.cobblemon.mod.common.api.mulch.MulchVariant] directly.
  */
 object CookingManager {
 
+    /**
+     * Finds a berry of Cobblemon by its path, such as `oran_berry`. Returns null if there is none.
+     */
     fun getBerry(name: String): Berry? = Berries.getByName(name)
 
+    /**
+     * Returns every berry Cobblemon has loaded.
+     */
     fun allBerries(): List<Berry> = Berries.all()
 
     /**

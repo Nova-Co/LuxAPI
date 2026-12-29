@@ -15,15 +15,29 @@ object BattleManager {
 
     private val logger = LoggerFactory.getLogger(BattleManager::class.java)
 
+    /**
+     * Returns the battle [player] is fighting in, or null if there is none. Watching a battle does not count.
+     */
     fun getActiveBattle(player: LuxPlayer): PokemonBattle? {
         val serverPlayer = player.handle as ServerPlayer
         return Cobblemon.battleRegistry.getBattleByParticipatingPlayer(serverPlayer)
     }
 
+    /**
+     * Whether [player] is fighting in a battle. Watching one does not count.
+     */
     fun isInBattle(player: LuxPlayer): Boolean {
         return getActiveBattle(player) != null
     }
 
+    /**
+     * Adds [spectator] to the spectators of the battle [target] is fighting in.
+     *
+     * The server sends them the updates of the battle from then on, but this does not open the battle
+     * screen for them.
+     *
+     * @return False if [target] is not in a battle.
+     */
     fun forceSpectate(spectator: LuxPlayer, target: LuxPlayer): Boolean {
         val targetBattle = getActiveBattle(target) ?: return false
         val spectatorPlayer = spectator.handle as ServerPlayer

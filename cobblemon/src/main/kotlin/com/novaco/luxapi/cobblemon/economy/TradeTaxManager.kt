@@ -40,5 +40,12 @@ object TradeTaxManager {
  * Functional interface for custom developer tax rules.
  */
 fun interface TradeTaxCalculator {
+    /**
+     * Returns the new tax for a sale.
+     *
+     * @param sellerUuid The player who sells.
+     * @param price The sale price.
+     * @param currentTax The tax after the rules that ran before this one.
+     */
     fun calculateTax(sellerUuid: UUID, price: Double, currentTax: Double): Double
 }

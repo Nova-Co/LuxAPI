@@ -4,6 +4,9 @@ import com.cobblemon.mod.common.util.party
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.server.level.ServerPlayer
 
+/**
+ * Checks the party of a player against a list of [PartyRule]s, for example before a tournament battle.
+ */
 object PartyValidator {
 
     /**

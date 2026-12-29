@@ -17,8 +17,14 @@ import com.cobblemon.mod.common.pokemon.Pokemon
  */
 object AbilityManager {
 
+    /**
+     * Returns every ability Cobblemon knows, including the ones added with [register].
+     */
     fun all(): List<AbilityTemplate> = Abilities.all()
 
+    /**
+     * Finds an ability by name, ignoring case. Returns null if there is none.
+     */
     fun get(name: String): AbilityTemplate? = Abilities.get(name)
 
     /**

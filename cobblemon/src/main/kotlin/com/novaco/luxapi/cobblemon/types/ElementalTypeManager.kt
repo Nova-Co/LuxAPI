@@ -24,8 +24,14 @@ import net.minecraft.network.chat.MutableComponent
  */
 object ElementalTypeManager {
 
+    /**
+     * Returns every elemental type, including the ones added with [register].
+     */
     fun all(): List<ElementalType> = ElementalTypes.all()
 
+    /**
+     * Finds an elemental type by name, such as `fire`, ignoring case. Returns null if there is none.
+     */
     fun get(name: String): ElementalType? = ElementalTypes.get(name)
 
     /**
@@ -45,14 +51,16 @@ object ElementalTypeManager {
     ): ElementalType =
         ElementalTypes.register(name, displayName, hue, textureXMultiplier, primaryColor, secondaryColor)
 
+    /**
+     * Finds a Tera type of Cobblemon by its lowercase id without a namespace, such as `fire`.
+     * Returns null if there is none.
+     */
     fun getTeraType(id: String): TeraType? = TeraTypes.get(id)
 
     /**
-     * Assigns [pokemon]'s Tera type by id (e.g. "fire", or a full "namespace:path").
-     * Returns false without touching the Pokémon if [teraTypeId] doesn't resolve to a
-     * known [TeraType]. Unlike [com.novaco.luxapi.cobblemon.pokemon.PokemonPropertyManager]'s
-     * IV/EV setters, no readback is needed: Cobblemon's [Pokemon.teraType] setter has
-     * no rejection logic to detect.
+     * Sets the Tera type of [pokemon] by its lowercase id without a namespace, such as `fire`.
+     *
+     * @return False if there is no such Tera type. The Pokemon is then left as it was.
      */
     fun setTeraType(pokemon: Pokemon, teraTypeId: String): Boolean {
         val teraType = TeraTypes.get(teraTypeId) ?: return false

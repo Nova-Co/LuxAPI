@@ -12,24 +12,16 @@ import com.cobblemon.mod.common.util.cobblemonResource
 import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 
 /**
- * Query wrapper around Cobblemon's [PokeBalls] registry, plus runtime registration of
- * a custom [CaptureCalculator].
+ * Finds Cobblemon's Poke Balls and changes how catches are calculated.
  *
- * **Known gap:** [PokeBalls] itself has no working custom-registration path in this
- * Cobblemon version — its internal `custom` map exists but is only ever cleared, never
- * populated (Cobblemon's own `reload()` carries a `// ToDo once datapack pokeball is
- * implemented` comment), and a brand-new [PokeBall] instance can't be made throwable
- * without also registering a matching Minecraft `Item`, which isn't something a
- * runtime dev-API call can safely do outside mod item-registration. So "custom pokeball
- * API" as TODO.md originally framed it isn't achievable via [PokeBalls] — this wrapper
- * is query-only for the ball registry itself.
- *
- * The real extension point Cobblemon does support here is [CaptureCalculators]
- * (governs the actual catch-rate math a ball's throw resolves against), which has a
- * genuine public `register()` — that's what this wrapper exposes for customization.
+ * You cannot add a new kind of ball here, because Cobblemon has no way to register one. To change the
+ * catch chance, use [onCatchRate] or [registerCaptureCalculator].
  */
 object PokeballManager {
 
+    /**
+     * Returns every Poke Ball of Cobblemon.
+     */
     fun all(): List<PokeBall> = PokeBalls.all().toList()
 
     /**
@@ -39,6 +31,9 @@ object PokeballManager {
      */
     fun get(name: String): PokeBall? = PokeBalls.getPokeBall(cobblemonResource(name))
 
+    /**
+     * Finds a capture calculator by its id, ignoring case. Returns null if there is none.
+     */
     fun getCaptureCalculator(id: String): CaptureCalculator? = CaptureCalculators.fromId(id)
 
     /**

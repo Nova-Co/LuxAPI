@@ -19,12 +19,24 @@ import net.minecraft.resources.ResourceLocation
  */
 object PartyCompositionManager {
 
+    /**
+     * Returns every party pool Cobblemon has loaded.
+     */
     fun allPools(): Collection<PartyPool> = CobblemonPartyPools.partyPools.values
 
+    /**
+     * Finds a party pool by its id. Returns null if there is none.
+     */
     fun getPool(identifier: ResourceLocation): PartyPool? = CobblemonPartyPools.partyPools[identifier]
 
+    /**
+     * Returns every party composition Cobblemon has loaded.
+     */
     fun allCompositions(): Collection<PartyComposition> = CobblemonPartyCompositions.partyCompositions.values
 
+    /**
+     * Finds a party composition by its id. Returns null if there is none.
+     */
     fun getComposition(identifier: ResourceLocation): PartyComposition? =
         CobblemonPartyCompositions.partyCompositions[identifier]
 }

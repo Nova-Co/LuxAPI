@@ -4,16 +4,10 @@ import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
 import com.cobblemon.mod.common.pokemon.Species
 
 /**
- * Query wrapper over Cobblemon's species/form label system — what TODO.md's "species/type
- * tag queries" maps to in real Cobblemon terms. There is no separate `tags` registry;
- * labels (`Species.labels`/`FormData.labels`) are the mechanism, and
- * `com.cobblemon.mod.common.api.pokemon.labels.CobblemonPokemonLabels` documents the
- * built-in constant set (`legendary`, `mythical`, `gen1`-`gen9`, etc).
+ * Finds species by label, such as `legendary`, `mythical` or `gen1`. The built-in labels are in
+ * [com.cobblemon.mod.common.api.pokemon.labels.CobblemonPokemonLabels].
  *
- * **Scope note:** for a live [com.cobblemon.mod.common.pokemon.Pokemon], call its own
- * public `hasLabels(vararg)` directly rather than going through this wrapper — it
- * already checks exactly this against the Pokémon's current form. This object covers
- * registry-level species queries only.
+ * To check one Pokemon, call its own `hasLabels`, which also looks at its form.
  */
 object SpeciesLabelManager {
 
@@ -23,6 +17,9 @@ object SpeciesLabelManager {
      */
     fun labelsOf(species: Species): Set<String> = species.labels
 
+    /**
+     * Whether [species] has [label] among its base labels, ignoring case.
+     */
     fun hasLabel(species: Species, label: String): Boolean =
         species.labels.any { it.equals(label, ignoreCase = true) }
 

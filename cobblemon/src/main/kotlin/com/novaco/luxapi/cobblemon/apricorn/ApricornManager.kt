@@ -24,14 +24,29 @@ import net.minecraft.world.item.BlockItem
  */
 object ApricornManager {
 
+    /**
+     * Returns every apricorn color.
+     */
     fun all(): List<Apricorn> = Apricorn.entries
 
+    /**
+     * Finds an apricorn by color, such as `red`, ignoring case. Returns null if there is none.
+     */
     fun get(name: String): Apricorn? = Apricorn.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
+    /**
+     * Returns the item a player gets by harvesting [apricorn].
+     */
     fun itemFor(apricorn: Apricorn): ApricornItem = apricorn.item()
 
+    /**
+     * Returns the block that grows on the tree of [apricorn].
+     */
     fun blockFor(apricorn: Apricorn): ApricornBlock = apricorn.block()
 
+    /**
+     * Returns the seed item that grows the tree of [apricorn].
+     */
     fun seedFor(apricorn: Apricorn): BlockItem = apricorn.seed()
 
     /**

@@ -18,10 +18,19 @@ import com.cobblemon.mod.common.pokemon.Pokemon
  */
 object MoveManager {
 
+    /**
+     * Returns every move Cobblemon has loaded.
+     */
     fun all(): List<MoveTemplate> = Moves.all()
 
+    /**
+     * Finds a move by name, such as `tackle`, ignoring case. Returns null if there is none.
+     */
     fun get(name: String): MoveTemplate? = Moves.getByName(name)
 
+    /**
+     * Finds a move by its number. Returns null if there is none.
+     */
     fun getById(numericalId: Int): MoveTemplate? = Moves.getByNumericalId(numericalId)
 
     /**

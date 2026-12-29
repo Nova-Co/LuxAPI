@@ -12,6 +12,13 @@ class LuxBehaviorGroup {
 
     private val taskEntries = mutableListOf<BehaviorEntry>()
 
+    /**
+     * One task of a [LuxBehaviorGroup].
+     *
+     * @property activity The activity during which the task runs.
+     * @property priority Minecraft starts the tasks with a lower number first.
+     * @property task The task to run.
+     */
     data class BehaviorEntry(
         val activity: Activity,
         val priority: Int,

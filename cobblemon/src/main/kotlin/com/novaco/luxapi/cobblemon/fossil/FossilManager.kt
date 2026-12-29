@@ -19,8 +19,14 @@ import net.minecraft.world.item.ItemStack
  */
 object FossilManager {
 
+    /**
+     * Returns every fossil Cobblemon has loaded.
+     */
     fun all(): List<Fossil> = Fossils.all()
 
+    /**
+     * Finds a fossil by its id. Returns null if there is none.
+     */
     fun get(identifier: ResourceLocation): Fossil? = Fossils.getByIdentifier(identifier)
 
     /**
