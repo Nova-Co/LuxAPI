@@ -18,14 +18,31 @@ object PotionUtils {
     /**
      * Applies a status effect for [durationTicks] at [amplifier] (0 = level I).
      */
+    @Deprecated(
+        "Only calls LivingEntity.addEffect. Call it directly.",
+        ReplaceWith(
+            "entity.addEffect(MobEffectInstance(effect, durationTicks, amplifier))",
+            "net.minecraft.world.effect.MobEffectInstance"
+        )
+    )
     fun apply(entity: LivingEntity, effect: Holder<MobEffect>, durationTicks: Int, amplifier: Int = 0): Boolean {
         return entity.addEffect(MobEffectInstance(effect, durationTicks, amplifier))
     }
 
+    /** Removes [effect] from [entity]. Returns false when the entity did not have it. */
+    @Deprecated(
+        "Only calls LivingEntity.removeEffect. Call it directly.",
+        ReplaceWith("entity.removeEffect(effect)")
+    )
     fun clear(entity: LivingEntity, effect: Holder<MobEffect>): Boolean {
         return entity.removeEffect(effect)
     }
 
+    /** Whether [entity] has [effect]. */
+    @Deprecated(
+        "Only calls LivingEntity.hasEffect. Call it directly.",
+        ReplaceWith("entity.hasEffect(effect)")
+    )
     fun has(entity: LivingEntity, effect: Holder<MobEffect>): Boolean {
         return entity.hasEffect(effect)
     }
