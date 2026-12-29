@@ -35,4 +35,11 @@ class NeoForgeMenuTest {
         // Native THROW (Drop key)
         assertEquals(LuxClickType.DROP, NeoForgeMenu.mapClickType(NativeClickType.THROW, 0))
     }
+
+    @Test
+    fun `clicks without a LuxAPI counterpart map to unknown`() {
+        for (type in listOf(NativeClickType.SWAP, NativeClickType.QUICK_CRAFT, NativeClickType.PICKUP_ALL)) {
+            assertEquals(LuxClickType.UNKNOWN, NeoForgeMenu.mapClickType(type, 0), "$type")
+        }
+    }
 }
