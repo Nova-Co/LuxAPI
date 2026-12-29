@@ -19,6 +19,13 @@ import java.util.UUID
  */
 object ToastUtils {
 
+    /**
+     * Shows a toast to [player].
+     *
+     * @param icon The item shown in the toast.
+     * @param title The text in the toast.
+     * @param description Not shown in the toast itself.
+     */
     fun sendToast(player: ServerPlayer, icon: ItemStack, title: Component, description: Component = Component.empty()) {
         val holder = buildHolder(icon, title, description)
         val advancements = player.advancements

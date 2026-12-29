@@ -16,6 +16,9 @@ object MigrationRunner {
     private val logger = LoggerFactory.getLogger(MigrationRunner::class.java)
     private val registry = mutableMapOf<String, MutableList<Migration>>()
 
+    /**
+     * Adds migrations for [module]. Call this before [com.novaco.luxapi.database.LuxDatabase.init], which runs them.
+     */
     fun register(module: String, vararg migrations: Migration) {
         registry.getOrPut(module) { mutableListOf() }.addAll(migrations)
     }
@@ -28,6 +31,12 @@ object MigrationRunner {
         registry.clear()
     }
 
+    /**
+     * Runs every registered migration that this database has not seen yet, for each module from the lowest
+     * version up. [com.novaco.luxapi.database.LuxDatabase.init] calls it.
+     *
+     * A migration that throws is rolled back, its exception is passed on, and the ones after it do not run.
+     */
     fun applyPending(service: DatabaseService) {
         ensureMigrationsTable(service)
 

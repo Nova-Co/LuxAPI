@@ -4,13 +4,13 @@ import com.novaco.luxapi.commons.gui.Gui
 import com.novaco.luxapi.commons.gui.GuiBuilder
 
 /**
- * The Fabric implementation of the LuxGuiBuilder.
+ * The Fabric implementation of [GuiBuilder].
  * Translates builder parameters into a native Fabric GUI container.
  */
 class FabricGuiBuilder : GuiBuilder() {
 
     /**
-     * Constructs and returns the fully built FabricLuxGui instance.
+     * Constructs and returns the fully built [FabricGui].
      */
     override fun build(): Gui {
         return finish(FabricGui(title, rows, items))

@@ -12,6 +12,9 @@ class LuxGuiHolder(val gui: BukkitGui) : InventoryHolder {
 
     private lateinit var inventory: Inventory
 
+    /**
+     * Sets the inventory that [getInventory] returns. Call it right after creating the inventory.
+     */
     fun bind(inventory: Inventory) {
         this.inventory = inventory
     }

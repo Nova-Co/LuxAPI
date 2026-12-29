@@ -17,12 +17,26 @@ class UpdateBuilder internal constructor(
 
     private val logger = LoggerFactory.getLogger(UpdateBuilder::class.java)
 
+    /**
+     * Sets the values for the `?` placeholders, in order, replacing earlier ones. It accepts the same types
+     * as [QueryBuilder.bind].
+     */
     fun bind(vararg params: Any?): UpdateBuilder =
         UpdateBuilder(service, sql, params, strict)
 
+    /**
+     * Runs the statement on the current thread.
+     *
+     * @return The number of changed rows, or -1 if the database reports an error, which is logged.
+     */
     fun execute(): Int =
         service.runStatement(sql, params, strict, logger, "update", -1) { it.executeUpdate() }
 
+    /**
+     * Runs an INSERT on the current thread.
+     *
+     * @return The id the database generated, or null if there is none or the database reports an error, which is logged.
+     */
     fun executeInsert(): Long? =
         service.runStatement(
             sql, params, strict, logger, "insert", null,

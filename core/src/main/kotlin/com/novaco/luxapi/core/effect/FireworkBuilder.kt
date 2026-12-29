@@ -22,14 +22,29 @@ class FireworkBuilder {
     private var twinkle = false
     private var flightLevel = 1
 
+    /**
+     * Sets the shape of the explosion. The default is a small ball.
+     */
     fun shape(shape: FireworkExplosion.Shape) = apply { this.shape = shape }
 
+    /**
+     * Sets the colors as RGB numbers, such as `0xFF0000` for red, replacing earlier ones.
+     */
     fun colors(vararg rgb: Int) = apply { colors.clear(); colors.addAll(rgb.toList()) }
 
+    /**
+     * Sets the colors the explosion fades to, as RGB numbers, replacing earlier ones.
+     */
     fun fadeColors(vararg rgb: Int) = apply { fadeColors.clear(); fadeColors.addAll(rgb.toList()) }
 
+    /**
+     * Sets whether the stars leave a trail.
+     */
     fun trail(value: Boolean = true) = apply { this.trail = value }
 
+    /**
+     * Sets whether the stars twinkle.
+     */
     fun twinkle(value: Boolean = true) = apply { this.twinkle = value }
 
     /**

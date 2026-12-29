@@ -35,12 +35,19 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
         plugin.server.pluginManager.registerEvents(this, plugin)
     }
 
+    /**
+     * Creates the LuxAPI player and fires [PlayerJoinEvent]. Bukkit calls it.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     fun onJoin(event: BukkitPlayerJoinEvent) {
         val luxPlayer = playerManager.login(event.player)
         EventBus.fire(PlayerJoinEvent(luxPlayer))
     }
 
+    /**
+     * Fires [PlayerQuitEvent] and then forgets the LuxAPI player. Bukkit calls it.
+     * Does nothing after [onDisable], which already did this.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: BukkitPlayerQuitEvent) {
         if (stopped) return

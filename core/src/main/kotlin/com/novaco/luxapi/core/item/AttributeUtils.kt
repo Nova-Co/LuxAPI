@@ -40,6 +40,11 @@ object AttributeUtils {
         entity.getAttribute(attribute)?.addTransientModifier(modifier)
     }
 
+    /**
+     * Removes the modifier with [id] from an attribute of [entity].
+     *
+     * @return False if the entity has no such attribute or modifier.
+     */
     fun removeEntityModifier(entity: LivingEntity, attribute: Holder<Attribute>, id: ResourceLocation): Boolean {
         return entity.getAttribute(attribute)?.removeModifier(id) ?: false
     }

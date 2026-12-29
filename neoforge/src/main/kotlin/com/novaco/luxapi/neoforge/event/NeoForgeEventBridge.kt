@@ -27,6 +27,9 @@ object NeoForgeEventBridge {
         NeoForge.EVENT_BUS.register(this)
     }
 
+    /**
+     * Creates the LuxAPI player and fires [PlayerJoinEvent]. NeoForge calls it.
+     */
     @SubscribeEvent
     fun onPlayerJoin(event: PlayerEvent.PlayerLoggedInEvent) {
         val player = event.entity
@@ -38,6 +41,9 @@ object NeoForgeEventBridge {
         }
     }
 
+    /**
+     * Fires [PlayerQuitEvent] and then forgets the LuxAPI player. NeoForge calls it.
+     */
     @SubscribeEvent
     fun onPlayerQuit(event: PlayerEvent.PlayerLoggedOutEvent) {
         val player = event.entity
