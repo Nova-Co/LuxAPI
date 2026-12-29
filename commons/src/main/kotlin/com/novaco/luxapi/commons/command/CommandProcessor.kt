@@ -5,7 +5,6 @@ import com.novaco.luxapi.commons.command.annotation.Command
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.commons.permission.LuxPermissions
-import com.novaco.luxapi.commons.reflection.DirectInvoker
 import org.slf4j.LoggerFactory
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -165,7 +164,7 @@ class CommandProcessor @JvmOverloads constructor(
         report: (() -> Unit) -> Unit
     ) {
         try {
-            DirectInvoker.invoke(endpoint.method, endpoint.target, values)
+            endpoint.method.invoke(endpoint.target, *values)
         } catch (e: InvocationTargetException) {
             val cause = e.cause
             val rejected = endpoint.rejectedNull(sender, cause, values)
