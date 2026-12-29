@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.ai.attributes.Attribute
 import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.component.ItemAttributeModifiers
 
 /**
  * Utility for adding attribute modifiers to items (independent of enchantments) and for
@@ -26,7 +27,7 @@ object AttributeUtils {
         operation: AttributeModifier.Operation,
         slotGroup: EquipmentSlotGroup = EquipmentSlotGroup.ANY
     ): ItemStack {
-        val existing = stack.get(DataComponents.ATTRIBUTE_MODIFIERS) ?: net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY
+        val existing = stack.get(DataComponents.ATTRIBUTE_MODIFIERS) ?: ItemAttributeModifiers.EMPTY
         val updated = existing.withModifierAdded(attribute, AttributeModifier(id, amount, operation), slotGroup)
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, updated)
         return stack

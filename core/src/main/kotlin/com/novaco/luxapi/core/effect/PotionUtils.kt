@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.alchemy.PotionContents
+import java.util.Optional
 
 /**
  * Utility for applying/clearing status effects on entities and building custom potion items.
@@ -37,7 +38,7 @@ object PotionUtils {
         val stack = ItemStack(item)
         stack.set(
             DataComponents.POTION_CONTENTS,
-            PotionContents(java.util.Optional.empty(), java.util.Optional.ofNullable(customColor), effects)
+            PotionContents(Optional.empty(), Optional.ofNullable(customColor), effects)
         )
         return stack
     }

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.ItemStack
+import java.util.UUID
 
 /**
  * Sends the advancement-style pop-up toast to a player without a real, registered advancement.
@@ -29,7 +30,7 @@ object ToastUtils {
         val advancement = Advancement.Builder.advancement()
             .display(icon, title, description, null, AdvancementType.TASK, true, false, true)
             .addCriterion("impossible", Criterion(CriteriaTriggers.IMPOSSIBLE, ImpossibleTrigger.TriggerInstance()))
-            .build(ResourceLocation.fromNamespaceAndPath("luxapi", "toast/" + java.util.UUID.randomUUID()))
+            .build(ResourceLocation.fromNamespaceAndPath("luxapi", "toast/" + UUID.randomUUID()))
         return advancement
     }
 }
