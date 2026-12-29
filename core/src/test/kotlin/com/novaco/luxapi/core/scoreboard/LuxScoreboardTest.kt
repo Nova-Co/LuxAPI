@@ -3,6 +3,7 @@ package com.novaco.luxapi.core.scoreboard
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ClientboundResetScorePacket
+import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket
 import net.minecraft.network.protocol.game.ClientboundSetScorePacket
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerPlayer
@@ -44,6 +45,39 @@ class LuxScoreboardTest {
             }
         }
         return scores.values.associate { it.score() to it.display().map(Component::getString).orElse(it.owner()) }
+    }
+
+    private fun objectivePackets(): List<Pair<Int, String>> =
+        mockingDetails(connection).invocations.map { it.arguments.firstOrNull() }
+            .filterIsInstance<ClientboundSetObjectivePacket>()
+            .map { it.method to it.displayName.string }
+
+    @Test
+    fun `showing, renaming and hiding send add, change and remove`() {
+        board.showTo(player)
+        board.setTitle(Component.literal("Renamed")) { player }
+        board.hideFrom(player)
+
+        assertEquals(listOf(0 to "Title", 2 to "Renamed", 1 to ""), objectivePackets().map { (method, title) ->
+            method to if (method == 1) "" else title
+        })
+    }
+
+    @Test
+    fun `a player who joins after a rename sees the new title`() {
+        board.setTitle(Component.literal("Renamed")) { player }
+        board.showTo(player)
+
+        assertEquals(listOf(0 to "Renamed"), objectivePackets())
+    }
+
+    @Test
+    fun `destroying a board removes it from its viewers`() {
+        board.showTo(player)
+        board.destroy { player }
+        board.setTitle(Component.literal("Unseen")) { player }
+
+        assertEquals(listOf(0, 1), objectivePackets().map { it.first })
     }
 
     @Test
