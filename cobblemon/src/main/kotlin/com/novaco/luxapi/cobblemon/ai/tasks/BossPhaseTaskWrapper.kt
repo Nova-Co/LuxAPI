@@ -63,6 +63,14 @@ class BossPhaseTaskWrapper(
      * @param speedMultiplier Movement speed multiplier.
      * @param closeEnoughDistance Distance at which the boss stops approaching.
      */
+    @Deprecated(
+        "Only calls Cobblemon's MoveToAttackTargetTask.create. Call it directly.",
+        ReplaceWith(
+            "MoveToAttackTargetTask.create(speedMultiplier.toString().asExpression(), closeEnoughDistance.toString().asExpression())",
+            "com.cobblemon.mod.common.entity.ai.MoveToAttackTargetTask",
+            "com.cobblemon.mod.common.util.asExpression"
+        )
+    )
     fun safeCreateMoveTask(speedMultiplier: Float, closeEnoughDistance: Int): Any? =
         moveTask(speedMultiplier, closeEnoughDistance)
 
@@ -72,6 +80,14 @@ class BossPhaseTaskWrapper(
      * @param range Attack reach.
      * @param cooldownTicks Ticks between attacks.
      */
+    @Deprecated(
+        "Only calls Cobblemon's MeleeAttackTask.create. Call it directly.",
+        ReplaceWith(
+            "MeleeAttackTask.create(range.toString().asExpression(), cooldownTicks.toString().asExpression())",
+            "com.cobblemon.mod.common.entity.npc.ai.MeleeAttackTask",
+            "com.cobblemon.mod.common.util.asExpression"
+        )
+    )
     fun safeCreateAttackTask(range: Float, cooldownTicks: Int): Any? = attackTask(range, cooldownTicks)
 
     private fun moveTask(speedMultiplier: Float, closeEnoughDistance: Int): OneShot<LivingEntity> =

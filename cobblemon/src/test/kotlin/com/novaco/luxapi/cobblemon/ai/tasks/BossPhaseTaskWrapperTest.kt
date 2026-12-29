@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 
+@Suppress("DEPRECATION")
 class BossPhaseTaskWrapperTest {
 
     companion object {
