@@ -430,8 +430,8 @@ BossHooks.onBossDefeated { event ->
 }
 
 val boss = WildPokemonBuilder("charizard")
-    .setLevel(80)
-    .setBossBar("Raid Charizard")
+    .level(80)
+    .bossBar("Raid Charizard")
     .addPhase(0.5F) { entity -> PokemonEffects.playCry(entity) }
     .spawn(serverLevel, position)
 
