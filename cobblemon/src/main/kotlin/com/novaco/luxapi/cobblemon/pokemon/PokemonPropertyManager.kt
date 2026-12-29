@@ -63,10 +63,18 @@ object PokemonPropertyManager {
      * Sets [pokemon]'s Alpha flag via Cobblemon's own [Pokemon.isAlpha] setter, which
      * drives its mark, entity scale, moveset selection, and client sync packet.
      */
+    @Deprecated(
+        "Only calls the Pokemon.isAlpha setter. Call it directly.",
+        ReplaceWith("pokemon.isAlpha = alpha")
+    )
     fun setAlpha(pokemon: Pokemon, alpha: Boolean) {
         pokemon.isAlpha = alpha
     }
 
     /** Whether [pokemon] is currently flagged as an Alpha Pokémon. */
+    @Deprecated(
+        "Only calls Pokemon.isAlpha. Call it directly.",
+        ReplaceWith("pokemon.isAlpha")
+    )
     fun isAlpha(pokemon: Pokemon): Boolean = pokemon.isAlpha
 }

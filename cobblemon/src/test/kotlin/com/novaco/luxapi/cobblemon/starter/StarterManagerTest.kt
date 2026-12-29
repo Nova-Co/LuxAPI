@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 
+@Suppress("DEPRECATION")
 class StarterManagerTest {
 
     companion object {
