@@ -5,6 +5,7 @@ import com.novaco.luxapi.commons.gui.ClickType
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
+import org.bukkit.event.inventory.ClickType as NativeClickType
 import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
@@ -45,7 +46,7 @@ class BukkitGuiListener(private val plugin: Plugin) : Listener {
         }
 
         event.isCancelled = true
-        if (event.click == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK) return
+        if (event.click == NativeClickType.DOUBLE_CLICK) return
         val player = event.whoClicked as? Player ?: return
         event.isCancelled = !gui.click(BukkitLuxPlayer(player), slot, mapClickType(event.click))
     }
@@ -71,14 +72,14 @@ class BukkitGuiListener(private val plugin: Plugin) : Listener {
         /**
          * Translates native Bukkit click interactions into the universal LuxAPI format.
          */
-        fun mapClickType(clickType: org.bukkit.event.inventory.ClickType): ClickType {
+        fun mapClickType(clickType: NativeClickType): ClickType {
             return when (clickType) {
-                org.bukkit.event.inventory.ClickType.LEFT -> ClickType.LEFT
-                org.bukkit.event.inventory.ClickType.RIGHT -> ClickType.RIGHT
-                org.bukkit.event.inventory.ClickType.SHIFT_LEFT -> ClickType.SHIFT_LEFT
-                org.bukkit.event.inventory.ClickType.SHIFT_RIGHT -> ClickType.SHIFT_RIGHT
-                org.bukkit.event.inventory.ClickType.MIDDLE -> ClickType.MIDDLE
-                org.bukkit.event.inventory.ClickType.DROP, org.bukkit.event.inventory.ClickType.CONTROL_DROP -> ClickType.DROP
+                NativeClickType.LEFT -> ClickType.LEFT
+                NativeClickType.RIGHT -> ClickType.RIGHT
+                NativeClickType.SHIFT_LEFT -> ClickType.SHIFT_LEFT
+                NativeClickType.SHIFT_RIGHT -> ClickType.SHIFT_RIGHT
+                NativeClickType.MIDDLE -> ClickType.MIDDLE
+                NativeClickType.DROP, NativeClickType.CONTROL_DROP -> ClickType.DROP
                 else -> ClickType.UNKNOWN
             }
         }

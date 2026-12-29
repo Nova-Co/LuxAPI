@@ -3,6 +3,7 @@ package com.novaco.luxapi.bukkit.player
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.PlayerManager
 import org.bukkit.Bukkit
+import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -15,9 +16,9 @@ class BukkitPlayerManager : PlayerManager {
     private val cachedPlayers = ConcurrentHashMap<UUID, LuxPlayer>()
 
     /**
-     * Wraps and caches a native [org.bukkit.entity.Player] on login.
+     * Wraps and caches a native [Player] on login.
      */
-    fun login(player: org.bukkit.entity.Player): LuxPlayer {
+    fun login(player: Player): LuxPlayer {
         val luxPlayer = BukkitLuxPlayer(player)
         cachedPlayers[player.uniqueId] = luxPlayer
         return luxPlayer

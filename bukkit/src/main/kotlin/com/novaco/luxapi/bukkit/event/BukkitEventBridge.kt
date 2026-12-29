@@ -6,6 +6,7 @@ import com.novaco.luxapi.commons.event.player.PlayerChatEvent
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.event.server.ServerStopEvent
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -84,7 +85,7 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
 
         val renderedText = luxEvent.getRenderedMessage()
         luxEvent.recipients.forEach { recipient ->
-            (recipient.parent as? org.bukkit.entity.Player)?.sendMessage(renderedText)
+            (recipient.parent as? Player)?.sendMessage(renderedText)
         }
     }
 }

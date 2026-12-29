@@ -2,6 +2,7 @@ package com.novaco.luxapi.bukkit.command
 
 import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.commons.extensions.colorize
+import org.bukkit.command.CommandSender as NativeCommandSender
 import org.bukkit.entity.Player
 import java.util.UUID
 
@@ -12,7 +13,7 @@ import java.util.UUID
  *
  * @property sender The underlying native Bukkit command sender (e.g., a Player or Console).
  */
-class BukkitCommandSender(private val sender: org.bukkit.command.CommandSender) : CommandSender {
+class BukkitCommandSender(private val sender: NativeCommandSender) : CommandSender {
 
     /**
      * Retrieves the name of the entity executing the command.
