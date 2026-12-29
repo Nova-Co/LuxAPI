@@ -341,7 +341,7 @@
 - [x] ~~**One way to return "not set":** `PokemonPersistenceBridge.getBoolean` gives `false`, while `getInt` and `getString` give null.~~ **Done 2026-12-29:** `getBooleanOrNull` gives null, and `getBoolean` is deprecated. A new return type would break compiled mods.
 - [x] ~~**One way to set an NPC party:** `party`, `partyFromProvider` and `addPokemon` override each other silently in `NPCBuilder`.~~ **Done 2026-12-29:** `party` takes a block or a provider, and the last call wins. `partyFromProvider` and `addPokemon` are deprecated.
 - [x] ~~**Read-only results:** `AbstractCommandManager.getRegisteredCommandNames`, `LeaderboardManager.getIds`, `CommandProcessor.subCommands` and `DiscordEmbed.toJson` hand out live or misleading mutable objects.~~ **Done 2026-12-29:** all four return a new copy on each call, and `subCommands` is a read-only `Map`. Compiled mods keep working, because the JVM signatures did not change.
-- [ ] **Two location types:** `ConfigLocation.worldName` and `Location.world` have no conversion. Add one.
+- [x] ~~**Two location types:** `ConfigLocation.worldName` and `Location.world` have no conversion.~~ **Done 2026-12-30:** `ConfigLocation.toLocation()` and `ConfigLocation.of(location)` convert both ways. The world is copied as it is, so the default `world` is only found on Bukkit.
 - [ ] **Economy contracts:** `EconomyService` mixes `LuxPlayer` and `UUID` and cannot withdraw from an offline player. Add `UUID` versions.
 - [ ] **Pass-through helpers:** `EntityGlowUtils`, `WorldStateUtils`, `PlayerCooldownUtils`, `PotionUtils.apply/clear/has`, `StarterManager` and `PokemonPropertyManager.setAlpha/isAlpha` only call one existing method. Add no more, and deprecate these unless they gain behaviour.
 
