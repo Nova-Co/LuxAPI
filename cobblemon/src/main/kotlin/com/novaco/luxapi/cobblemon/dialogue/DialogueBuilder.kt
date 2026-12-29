@@ -7,20 +7,24 @@ import com.cobblemon.mod.common.api.dialogue.DialogueGibber
 import com.cobblemon.mod.common.api.dialogue.DialogueManager
 import com.cobblemon.mod.common.api.dialogue.DialoguePage
 import com.cobblemon.mod.common.api.dialogue.DialogueSpeaker
+import com.cobblemon.mod.common.api.dialogue.DialogueText
 import com.cobblemon.mod.common.api.dialogue.Dialogues
 import com.cobblemon.mod.common.api.dialogue.FunctionDialogueAction
 import com.cobblemon.mod.common.api.dialogue.FunctionDialogueText
 import com.cobblemon.mod.common.api.dialogue.PlayerDialogueFaceProvider
 import com.cobblemon.mod.common.api.dialogue.ReferenceDialogueFaceProvider
+import com.cobblemon.mod.common.api.dialogue.input.ActiveInput
 import com.cobblemon.mod.common.api.dialogue.input.DialogueAutoContinueInput
 import com.cobblemon.mod.common.api.dialogue.input.DialogueNoInput
-import com.cobblemon.mod.common.api.dialogue.input.DialogueTimeout
+import com.cobblemon.mod.common.api.scheduling.ServerRealTimeTaskTracker
 import com.cobblemon.mod.common.api.text.text
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
+import java.util.Collections
 import java.util.UUID
+import java.util.WeakHashMap
 
 /**
  * A comprehensive fluent builder for constructing complex, multi-page Cobblemon dialogues.
@@ -118,9 +122,10 @@ class DialogueBuilder {
      * @param speakerId The ID of the registered speaker for this page.
      * @param text The text content.
      * @param nextPageId The ID of the page to navigate to next. If null, closes the dialogue.
-     * @param timeoutSeconds Optional time in seconds before the page auto-closes (or triggers timeout action).
-     * @param onEnter Optional action executed when the page is displayed.
-     * @param onTimeout Optional action executed if the page times out (defaults to closing the dialogue).
+     * @param timeoutSeconds How long the player has to click, in real seconds. Null, 0 or less means no limit.
+     *   The player sees no timer, and the time starts again when the page is opened again.
+     * @param onEnter Optional action executed when the player clicks, just before the next page opens.
+     * @param onTimeout Optional action executed when the time is up, instead of closing the dialogue.
      * @param escapeAction Optional override for what happens when the player presses ESC on this page
      *   (falls back to the dialogue-level one set via [onEscape] if null).
      * @return This [DialogueBuilder] instance for chaining.
@@ -136,16 +141,7 @@ class DialogueBuilder {
         onTimeout: ((ActiveDialogue) -> Unit)? = null,
         escapeAction: ((ActiveDialogue) -> Unit)? = null
     ): DialogueBuilder {
-        pages.add(
-            DialoguePage.of(
-                id = id,
-                speaker = speakerId,
-                lines = listOf(text.text()),
-                input = textPageInput(nextPageId, timeoutSeconds, onEnter, onTimeout),
-                escapeAction = escapeAction
-            )
-        )
-        return this
+        return addDynamicPage(id, speakerId, { text }, nextPageId, timeoutSeconds, onEnter, onTimeout, escapeAction)
     }
 
     /**
@@ -155,9 +151,10 @@ class DialogueBuilder {
      * @param speakerId The ID of the registered speaker for this page.
      * @param textProvider A function producing the page text from the current [ActiveDialogue] state.
      * @param nextPageId The ID of the page to navigate to next. If null, closes the dialogue.
-     * @param timeoutSeconds Optional time in seconds before the page auto-closes (or triggers timeout action).
-     * @param onEnter Optional action executed when the page is displayed.
-     * @param onTimeout Optional action executed if the page times out (defaults to closing the dialogue).
+     * @param timeoutSeconds How long the player has to click, in real seconds. Null, 0 or less means no limit.
+     *   The player sees no timer, and the time starts again when the page is opened again.
+     * @param onEnter Optional action executed when the player clicks, just before the next page opens.
+     * @param onTimeout Optional action executed when the time is up, instead of closing the dialogue.
      * @param escapeAction Optional override for what happens when the player presses ESC on this page.
      * @return This [DialogueBuilder] instance for chaining.
      */
@@ -172,12 +169,13 @@ class DialogueBuilder {
         onTimeout: ((ActiveDialogue) -> Unit)? = null,
         escapeAction: ((ActiveDialogue) -> Unit)? = null
     ): DialogueBuilder {
+        val line = FunctionDialogueText { ad -> textProvider(ad).text() }
         pages.add(
             DialoguePage(
                 id = id,
                 speaker = speakerId,
-                lines = mutableListOf(FunctionDialogueText { ad -> textProvider(ad).text() }),
-                input = textPageInput(nextPageId, timeoutSeconds, onEnter, onTimeout),
+                lines = mutableListOf(withTimeout(line, timeoutSeconds, onTimeout)),
+                input = textPageInput(nextPageId, onEnter),
                 escapeAction = escapeAction?.let { cb -> FunctionDialogueAction { ad, _ -> cb(ad) } }
             )
         )
@@ -296,12 +294,7 @@ class DialogueBuilder {
     /**
      * Builds the input of a text page: a click goes to [nextPageId], or closes the dialogue if there is no such page.
      */
-    private fun textPageInput(
-        nextPageId: String?,
-        timeoutSeconds: Float?,
-        onEnter: ((ActiveDialogue) -> Unit)?,
-        onTimeout: ((ActiveDialogue) -> Unit)?
-    ): DialogueNoInput {
+    private fun textPageInput(nextPageId: String?, onEnter: ((ActiveDialogue) -> Unit)?): DialogueNoInput {
         return DialogueNoInput().apply {
             action = FunctionDialogueAction { dialogue, _ ->
                 onEnter?.invoke(dialogue)
@@ -312,13 +305,32 @@ class DialogueBuilder {
                     dialogue.close()
                 }
             }
-            if (timeoutSeconds != null && timeoutSeconds > 0) {
-                timeout = DialogueTimeout(
-                    duration = timeoutSeconds,
-                    action = onTimeout?.let { cb -> FunctionDialogueAction { dialogue, _ -> cb(dialogue) } }
-                        ?: FunctionDialogueAction { dialogue, _ -> dialogue.close() }
-                )
+        }
+    }
+
+    /**
+     * Returns [line], which also starts the time limit of its page when the page is sent to a player.
+     *
+     * Cobblemon ignores a timeout on [DialogueNoInput]. It reads the lines of a page every time it sends
+     * the page, so the time starts there, once for each time the page is opened.
+     */
+    private fun withTimeout(
+        line: DialogueText,
+        timeoutSeconds: Float?,
+        onTimeout: ((ActiveDialogue) -> Unit)?
+    ): DialogueText {
+        if (timeoutSeconds == null || timeoutSeconds <= 0) return line
+        val timedInputs = Collections.newSetFromMap(WeakHashMap<ActiveInput, Boolean>())
+        return FunctionDialogueText { dialogue ->
+            val input = dialogue.activeInput
+            if (timedInputs.add(input)) {
+                ServerRealTimeTaskTracker.after(timeoutSeconds) {
+                    if (dialogue.activeInput === input && dialogue.isActive()) {
+                        if (onTimeout != null) onTimeout(dialogue) else dialogue.close()
+                    }
+                }
             }
+            line(dialogue)
         }
     }
 
