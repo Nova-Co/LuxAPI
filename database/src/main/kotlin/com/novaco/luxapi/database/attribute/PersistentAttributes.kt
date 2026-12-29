@@ -12,14 +12,16 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * Loads [PersistentAttribute]s and [Attributes] when players join and saves them when they leave
- * or the server stops.
+ * Registers and finds [PersistentAttribute]s, player data that you load and save with your own SQL.
+ * It is loaded when a player joins and saved when they leave or the server stops.
+ *
+ * To save plain Kotlin classes without SQL, use [Attributes].
  */
-object AttributeManager {
+object PersistentAttributes {
 
     private const val STOP_TIMEOUT_MILLIS = 10_000L
 
-    private val logger = LoggerFactory.getLogger(AttributeManager::class.java)
+    private val logger = LoggerFactory.getLogger(PersistentAttributes::class.java)
     private val registeredAttributes = CopyOnWriteArraySet<Class<out PersistentAttribute>>()
     private val activeData = ConcurrentHashMap<UUID, ConcurrentHashMap<Class<*>, PersistentAttribute>>()
     private val online = ConcurrentHashMap<UUID, LuxPlayer>()
@@ -97,7 +99,8 @@ object AttributeManager {
     }
 
     /**
-     * Starts saving the data of all online players without waiting for it to finish.
+     * Starts saving the data of all online players, including [Attributes], without waiting for it
+     * to finish.
      * Runs by itself when the server stops, so call it only for extra saves.
      */
     fun saveAllOnline() {
@@ -149,5 +152,11 @@ object AttributeManager {
  * @return The requested PersistentAttribute, or null if not found.
  */
 inline fun <reified T : PersistentAttribute> LuxPlayer.getAttribute(): T? {
-    return AttributeManager.getAttribute(this, T::class.java)
+    return PersistentAttributes.getAttribute(this, T::class.java)
 }
+
+/**
+ * Old name of [PersistentAttributes].
+ */
+@Deprecated("Renamed to PersistentAttributes.", ReplaceWith("PersistentAttributes", "com.novaco.luxapi.database.attribute.PersistentAttributes"))
+typealias AttributeManager = PersistentAttributes

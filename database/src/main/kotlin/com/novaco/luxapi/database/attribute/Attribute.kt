@@ -115,7 +115,7 @@ class Attribute<K : Any, T : Any> internal constructor(
      */
     fun refresh(player: LuxPlayer) {
         DatabaseTasks.main.execute {
-            if (AttributeManager.isOnline(player)) {
+            if (PersistentAttributes.isOnline(player)) {
                 val name = keyOf(player)?.toString()
                 val isCurrent = name != null && name == keyByPlayer[player.uniqueId] &&
                     entries[name]?.ready?.isCompletedExceptionally == false

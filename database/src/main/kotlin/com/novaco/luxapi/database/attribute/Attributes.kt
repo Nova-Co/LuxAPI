@@ -85,7 +85,7 @@ object Attributes {
         val attribute = Attribute(id, type, default, keyOf)
         require(registered.putIfAbsent(id, attribute) == null) { "Attribute '$id' is already registered" }
 
-        AttributeManager.onlinePlayers().forEach(attribute::refresh)
+        PersistentAttributes.onlinePlayers().forEach(attribute::refresh)
         return attribute
     }
 

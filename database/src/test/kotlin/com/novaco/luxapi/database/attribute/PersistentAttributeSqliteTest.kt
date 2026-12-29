@@ -57,7 +57,7 @@ class PersistentAttributeSqliteTest {
         scheduler = TickScheduler()
         LuxAPI.schedulerProvider = { scheduler }
         LuxDatabase.init(DatabaseConfig(), folder)
-        AttributeManager.registerAttribute(SqlWallet::class.java)
+        PersistentAttributes.registerAttribute(SqlWallet::class.java)
         service = ServiceManager.get(DatabaseService::class.java)!!
         sql("CREATE TABLE wallets (uuid TEXT PRIMARY KEY, coins INTEGER)")
         sql("INSERT INTO wallets VALUES ('${player.uniqueId}', 500)")
@@ -66,7 +66,7 @@ class PersistentAttributeSqliteTest {
     @AfterEach
     fun tearDown() {
         LuxDatabase.shutdown()
-        AttributeManager.clear()
+        PersistentAttributes.clear()
         ServiceManager.clear()
         EventBus.clear()
         LuxAPI.schedulerProvider = previousScheduler

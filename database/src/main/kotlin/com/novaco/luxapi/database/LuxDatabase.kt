@@ -4,7 +4,7 @@ import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.data.DataStore
 import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.service.ServiceManager
-import com.novaco.luxapi.database.attribute.AttributeManager
+import com.novaco.luxapi.database.attribute.PersistentAttributes
 import com.novaco.luxapi.database.config.DatabaseConfig
 import com.novaco.luxapi.database.config.RedisConfig
 import com.novaco.luxapi.database.migration.MigrationRunner
@@ -92,13 +92,13 @@ object LuxDatabase {
     }
 
     private fun startAttributes() {
-        EventBus.unregister(AttributeManager)
-        EventBus.register(AttributeManager)
+        EventBus.unregister(PersistentAttributes)
+        EventBus.register(PersistentAttributes)
     }
 
     private fun stopAttributes() {
-        AttributeManager.stop()
-        EventBus.unregister(AttributeManager)
+        PersistentAttributes.stop()
+        EventBus.unregister(PersistentAttributes)
     }
 
     private fun closeDatabase() {

@@ -27,7 +27,7 @@ class DummyDatabasePlayer(override val uniqueId: UUID) : LuxPlayer {
     override fun kick(reason: String) {}
 }
 
-class AttributeManagerTest {
+class PersistentAttributesTest {
 
     private lateinit var targetPlayer: DummyDatabasePlayer
 
@@ -37,24 +37,24 @@ class AttributeManagerTest {
         ServiceManager.register(DatabaseService::class.java, MockDatabaseService())
 
         targetPlayer = DummyDatabasePlayer(UUID.randomUUID())
-        AttributeManager.registerAttribute(DummyPersistentAttribute::class.java)
+        PersistentAttributes.registerAttribute(DummyPersistentAttribute::class.java)
     }
 
     @AfterEach
     fun teardown() {
         ServiceManager.clear()
         // Ensure cleanup between tests so concurrent maps don't leak
-        AttributeManager.onPlayerQuit(PlayerQuitEvent(targetPlayer))
+        PersistentAttributes.onPlayerQuit(PlayerQuitEvent(targetPlayer))
     }
 
     @Test
     fun `test player join event initializes and loads attributes`() {
         // Simulate Player joining
         val joinEvent = PlayerJoinEvent(targetPlayer)
-        AttributeManager.onPlayerJoin(joinEvent)
+        PersistentAttributes.onPlayerJoin(joinEvent)
 
         // Verify retrieval via direct call
-        val retrieved = AttributeManager.getAttribute(targetPlayer, DummyPersistentAttribute::class.java)
+        val retrieved = PersistentAttributes.getAttribute(targetPlayer, DummyPersistentAttribute::class.java)
         assertNotNull(retrieved, "Attribute should be initialized and stored upon joining.")
         assertEquals(targetPlayer.uniqueId, retrieved?.uuid, "Attribute UUID must match the player.")
 
@@ -66,15 +66,15 @@ class AttributeManagerTest {
     @Test
     fun `test player quit event clears attributes from memory`() {
         // Setup state
-        AttributeManager.onPlayerJoin(PlayerJoinEvent(targetPlayer))
-        assertNotNull(AttributeManager.getAttribute(targetPlayer, DummyPersistentAttribute::class.java))
+        PersistentAttributes.onPlayerJoin(PlayerJoinEvent(targetPlayer))
+        assertNotNull(PersistentAttributes.getAttribute(targetPlayer, DummyPersistentAttribute::class.java))
 
         // Simulate Player quitting
         val quitEvent = PlayerQuitEvent(targetPlayer)
-        AttributeManager.onPlayerQuit(quitEvent)
+        PersistentAttributes.onPlayerQuit(quitEvent)
 
         // Verify it was purged from the active map
-        val retrievedAfterQuit = AttributeManager.getAttribute(targetPlayer, DummyPersistentAttribute::class.java)
+        val retrievedAfterQuit = PersistentAttributes.getAttribute(targetPlayer, DummyPersistentAttribute::class.java)
         assertNull(retrievedAfterQuit, "Attribute should be removed from memory to prevent leaks when a player quits.")
     }
 }
