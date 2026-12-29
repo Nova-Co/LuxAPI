@@ -5,7 +5,6 @@ import com.cobblemon.mod.common.api.npc.NPCClass
 import com.cobblemon.mod.common.api.npc.NPCClasses
 import com.cobblemon.mod.common.api.npc.NPCPartyProvider
 import com.cobblemon.mod.common.api.npc.NPCPresets
-import com.cobblemon.mod.common.api.npc.configuration.NPCBattleConfiguration
 import com.cobblemon.mod.common.api.npc.configuration.NPCInteractConfiguration
 import com.cobblemon.mod.common.api.npc.configuration.interaction.DialogueNPCInteractionConfiguration
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
@@ -13,12 +12,13 @@ import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.cobblemon.npc.battle.BattleRegistry
 import com.novaco.luxapi.cobblemon.npc.battle.BattleResult
+import com.novaco.luxapi.cobblemon.pokemon.MAX_PARTY_SIZE
+import com.novaco.luxapi.cobblemon.util.LuxTags
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.cobblemon.npc.manager.InteractionRegistry
 import com.novaco.luxapi.cobblemon.npc.manager.NPCManager
 import com.novaco.luxapi.cobblemon.npc.party.PartyBuilder
 import com.novaco.luxapi.cobblemon.npc.tracker.NPCTracker
-import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import org.slf4j.LoggerFactory
+import java.io.IOException
 
 /**
  * A fluent builder for creating and configuring Cobblemon NPCs with a wide range of features.
@@ -39,7 +40,6 @@ class NPCBuilder(private val spawner: LuxPlayer) {
     private var skinUsername: String? = null
     private var customId: String? = null
     private val extraAspects: MutableSet<String> = mutableSetOf()
-    private val nativeBehaviors: MutableList<ResourceLocation> = mutableListOf()
     private var npcClassId: String = "cobblemon:standard"
     private var npcPresetId: String? = null
     private var partyProvider: NPCPartyProvider? = null
@@ -114,7 +114,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
     }
 
     fun addPokemon(spec: String): NPCBuilder {
-        if (trainerParty.size < 6) trainerParty.add(PokemonProperties.parse(spec))
+        if (trainerParty.size < MAX_PARTY_SIZE) trainerParty.add(PokemonProperties.parse(spec))
         return this
     }
 
@@ -162,10 +162,6 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         npcEntity.hitboxScale = renderScale
         npcEntity.isMovable = (movementType == Movement.WANDER)
 
-        if (nativeBehaviors.isNotEmpty()) {
-            npcEntity.behavioursAreCustom = true
-            npcEntity.behaviours.addAll(nativeBehaviors)
-        }
         if (isPersistent) npcEntity.setPersistenceRequired()
 
         if (extraAspects.isNotEmpty()) {
@@ -190,12 +186,12 @@ class NPCBuilder(private val spawner: LuxPlayer) {
 
         // Apply updated interaction states safely
         if (interactionConfiguration != null) npcEntity.interaction = interactionConfiguration
-        if (registeredInteractionId != null) npcEntity.addTag("lux_interact:$registeredInteractionId")
+        if (registeredInteractionId != null) npcEntity.addTag(LuxTags.INTERACT_PREFIX + registeredInteractionId)
 
         val success = serverLevel.addFreshEntity(npcEntity)
         if (success) {
             if (lookAtPlayer) {
-                npcEntity.addTag("lux_look_at_interactor")
+                npcEntity.addTag(LuxTags.LOOK_AT_INTERACTOR)
                 NPCTracker.register(npcEntity.uuid)
             }
             customId?.let { NPCManager.registerNPC(it, npcEntity.uuid) }
@@ -205,7 +201,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
                 CompletableFuture.runAsync {
                     try {
                         npcEntity.loadTextureFromGameProfileName(username)
-                    } catch (e: java.io.IOException) {
+                    } catch (e: IOException) {
                         logger.warn("Failed to load skin profile for {} safely.", username)
                     } catch (e: IllegalStateException) {
                         logger.warn("Failed to load skin profile for {} safely.", username)
@@ -222,50 +218,11 @@ class NPCBuilder(private val spawner: LuxPlayer) {
      * Neither [baseClass] nor other NPCs of that class are changed.
      */
     internal fun applyClass(npcEntity: NPCEntity, baseClass: NPCClass) {
-        val npcClassInst = cloneNPCClass(baseClass)
+        val npcClassInst = baseClass.separateCopy()
         npcPresetId?.let { NPCPresets.getPreset(ResourceLocation.parse(it))?.applyTo(npcClassInst) }
         npcEntity.npc = npcClassInst
 
-        npcEntity.battle = copyOf(baseClass.battleConfiguration).also { it.canChallenge = canChallenge }
+        npcEntity.battle = baseClass.battleConfiguration.separateCopy().also { it.canChallenge = canChallenge }
         if (canChallenge && battleTheme != null) npcClassInst.battleTheme = battleTheme
-    }
-
-    /** Returns a separate configuration with the same values as [original]. */
-    private fun copyOf(original: NPCBattleConfiguration): NPCBattleConfiguration {
-        val values = CompoundTag()
-        original.saveToNBT(values)
-        return NPCBattleConfiguration().also { it.loadFromNBT(values) }
-    }
-
-    /**
-     * Copies an [NPCClass] so that changes to the copy do not reach the registered class.
-     * The interaction and party provider are the same objects as in [original]: replace them, do not modify them.
-     */
-    private fun cloneNPCClass(original: NPCClass): NPCClass {
-        val clone = NPCClass()
-        clone.id = original.id
-        clone.resourceIdentifier = original.resourceIdentifier
-        clone.names = original.names.toMutableList()
-        clone.aspects = original.aspects.toMutableSet()
-        clone.hitbox = original.hitbox
-        clone.modelScale = original.modelScale
-        clone.battleConfiguration = copyOf(original.battleConfiguration)
-        clone.interaction = original.interaction
-        clone.canDespawn = original.canDespawn
-        clone.variations = original.variations.toMutableMap()
-        clone.config = original.config.toMutableList()
-        clone.variables = original.variables.toMutableMap()
-        clone.party = original.party
-        clone.skill = original.skill
-        clone.autoHealParty = original.autoHealParty
-        clone.randomizePartyOrder = original.randomizePartyOrder
-        clone.battleTheme = original.battleTheme
-        clone.behaviours = original.behaviours.toMutableList()
-        clone.isMovable = original.isMovable
-        clone.isInvulnerable = original.isInvulnerable
-        clone.isLeashable = original.isLeashable
-        clone.allowProjectileHits = original.allowProjectileHits
-        clone.hideNameTag = original.hideNameTag
-        return clone
     }
 }

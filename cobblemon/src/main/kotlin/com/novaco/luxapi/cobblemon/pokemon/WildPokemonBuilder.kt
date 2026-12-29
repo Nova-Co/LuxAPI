@@ -6,6 +6,8 @@ import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
 import com.cobblemon.mod.common.api.pokemon.stats.Stat
 import com.cobblemon.mod.common.api.pokemon.stats.Stats
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.cobblemon.mod.common.pokemon.EVs
+import com.cobblemon.mod.common.pokemon.IVs
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.boss.BossHpSynchronizer
 import com.novaco.luxapi.cobblemon.boss.event.BossSpawnEvent
@@ -15,6 +17,7 @@ import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.listener.UncatchableManager
 import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
+import com.novaco.luxapi.cobblemon.util.LuxTags
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.bossbar.buildBossBar
 import net.minecraft.network.chat.Component
@@ -34,7 +37,6 @@ class WildPokemonBuilder(private val speciesName: String) {
     private var level: Int = 50
     private var shiny: Boolean? = null
     private var customName: String? = null
-    private var makeFlawless: Boolean = false
     private val tags = mutableListOf<String>()
 
     private var immovable: Boolean = false
@@ -88,12 +90,7 @@ class WildPokemonBuilder(private val speciesName: String) {
         spdef: Int? = null,
         speed: Int? = null
     ) = apply {
-        hp?.let { customIvs[Stats.HP] = it.coerceIn(0, 31) }
-        atk?.let { customIvs[Stats.ATTACK] = it.coerceIn(0, 31) }
-        def?.let { customIvs[Stats.DEFENCE] = it.coerceIn(0, 31) }
-        spatk?.let { customIvs[Stats.SPECIAL_ATTACK] = it.coerceIn(0, 31) }
-        spdef?.let { customIvs[Stats.SPECIAL_DEFENCE] = it.coerceIn(0, 31) }
-        speed?.let { customIvs[Stats.SPEED] = it.coerceIn(0, 31) }
+        customIvs.putCapped(IVs.MAX_VALUE, hp, atk, def, spatk, spdef, speed)
     }
 
     /**
@@ -108,25 +105,20 @@ class WildPokemonBuilder(private val speciesName: String) {
         spdef: Int? = null,
         speed: Int? = null
     ) = apply {
-        hp?.let { customEvs[Stats.HP] = it.coerceIn(0, 252) }
-        atk?.let { customEvs[Stats.ATTACK] = it.coerceIn(0, 252) }
-        def?.let { customEvs[Stats.DEFENCE] = it.coerceIn(0, 252) }
-        spatk?.let { customEvs[Stats.SPECIAL_ATTACK] = it.coerceIn(0, 252) }
-        spdef?.let { customEvs[Stats.SPECIAL_DEFENCE] = it.coerceIn(0, 252) }
-        speed?.let { customEvs[Stats.SPEED] = it.coerceIn(0, 252) }
+        customEvs.putCapped(EVs.MAX_STAT_VALUE, hp, atk, def, spatk, spdef, speed)
     }
 
     /**
      * Sets all IVs to their absolute maximum (31).
      */
     fun setFlawless() = apply {
-        Stats.PERMANENT.forEach { customIvs[it] = 31 }
+        Stats.PERMANENT.forEach { customIvs[it] = IVs.MAX_VALUE }
     }
 
     /**
      * Randomizes all IVs within a specific range. Perfect for unpredictable encounters.
      */
-    fun randomizeIVs(min: Int = 0, max: Int = 31) = apply {
+    fun randomizeIVs(min: Int = 0, max: Int = IVs.MAX_VALUE) = apply {
         Stats.PERMANENT.forEach { customIvs[it] = (min..max).random() }
     }
 
@@ -256,85 +248,94 @@ class WildPokemonBuilder(private val speciesName: String) {
      * Only a boss fires [BossSpawnEvent].
      */
     internal fun configureAndAdd(serverLevel: ServerLevel, pokemonEntity: PokemonEntity): PokemonEntity? {
-        val pokemon = pokemonEntity.pokemon
+        applyBasics(pokemonEntity)
+        applyMovementLimits(serverLevel, pokemonEntity)
+        applyBossTraits(pokemonEntity)
+        applyRuleTags(pokemonEntity)
 
-        // Apply Visuals and Base Tags
-        if (customName != null) {
-            pokemonEntity.customName = Component.literal(customName)
+        if (!PokemonSpawner.addToWorld(serverLevel, pokemonEntity)) return null
+
+        startBoss(pokemonEntity)
+        return pokemonEntity
+    }
+
+    /**
+     * Applies the name, the custom tags and the simple entity flags.
+     */
+    private fun applyBasics(pokemonEntity: PokemonEntity) {
+        customName?.let {
+            pokemonEntity.customName = Component.literal(it)
             pokemonEntity.isCustomNameVisible = true
         }
-
         tags.forEach { pokemonEntity.addTag(it) }
+        if (invulnerable) pokemonEntity.isInvulnerable = true
+        if (glowing) pokemonEntity.setGlowingTag(true)
+        if (persistent) pokemonEntity.setPersistenceRequired()
+    }
 
-        // Apply Boss & Special Modifiers
-        if (invulnerable) {
-            pokemonEntity.isInvulnerable = true
-        }
-
-        if (glowing) {
-            pokemonEntity.setGlowingTag(true)
-        }
-
-        if (persistent) {
-            pokemonEntity.setPersistenceRequired()
-        }
-
-        // Apply Attribute Modifiers
+    /**
+     * Stops the entity from walking, being pushed or being knocked back, as configured.
+     */
+    private fun applyMovementLimits(serverLevel: ServerLevel, pokemonEntity: PokemonEntity) {
         if (immovable) {
             pokemonEntity.getAttribute(Attributes.MOVEMENT_SPEED)?.baseValue = 0.0
 
             val scoreboard = serverLevel.scoreboard
-            var team = scoreboard.getPlayerTeam("lux_immovable")
-            if (team == null) {
-                team = scoreboard.addPlayerTeam("lux_immovable")
-                team.collisionRule = Team.CollisionRule.NEVER
-            }
+            val team = scoreboard.getPlayerTeam(IMMOVABLE_TEAM)
+                ?: scoreboard.addPlayerTeam(IMMOVABLE_TEAM).also { it.collisionRule = Team.CollisionRule.NEVER }
             scoreboard.addPlayerToTeam(pokemonEntity.stringUUID, team)
         }
 
         if (knockbackResistant || immovable) {
             pokemonEntity.getAttribute(Attributes.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
         }
+    }
 
-        if (bossBarName != null) {
-            pokemonEntity.addTag("lux_is_boss")
-        }
+    /**
+     * Applies the boss tags, the size, the capture block and the maximum health.
+     */
+    private fun applyBossTraits(pokemonEntity: PokemonEntity) {
+        val pokemon = pokemonEntity.pokemon
 
-        // Apply World Boss Modifiers
+        if (bossBarName != null) pokemonEntity.addTag(LuxTags.BOSS)
+
         if (customScale != 1.0f) {
             pokemon.scaleModifier = customScale
             pokemonEntity.refreshDimensions()
         }
 
-        if (bossId != null) {
-            pokemonEntity.addTag("lux_boss_id:$bossId")
-        }
+        bossId?.let { pokemonEntity.addTag(LuxTags.BOSS_ID_PREFIX + it) }
 
         if (uncatchable) {
-            pokemonEntity.addTag("lux_uncatchable")
+            pokemonEntity.addTag(LuxTags.UNCATCHABLE)
             PokemonProperties.parse("uncatchable=true").apply(pokemon)
             UncatchableManager.register()
         }
 
-        if (customMaxHealth != null) {
-            val healthAttr = pokemonEntity.getAttribute(Attributes.MAX_HEALTH)
-            healthAttr?.baseValue = customMaxHealth!!
-            pokemonEntity.health = customMaxHealth!!.toFloat()
+        customMaxHealth?.let {
+            pokemonEntity.getAttribute(Attributes.MAX_HEALTH)?.baseValue = it
+            pokemonEntity.health = it.toFloat()
         }
+    }
 
-        // Apply Advanced Hooks
-        if (customLootId != null) pokemonEntity.addTag("lux_loot:$customLootId")
-        if (interactTrigger != null) pokemonEntity.addTag("lux_trigger:$interactTrigger")
+    /**
+     * Adds the tags that [WildPokemonRules] or the consumer's own listeners read.
+     */
+    private fun applyRuleTags(pokemonEntity: PokemonEntity) {
+        customLootId?.let { pokemonEntity.addTag("lux_loot:$it") }
+        interactTrigger?.let { pokemonEntity.addTag("lux_trigger:$it") }
         if (disableExp) {
             pokemonEntity.addTag(WildPokemonRules.NO_EXPERIENCE_TAG)
             pokemonEntity.skipDropExperience()
         }
         if (hostile) pokemonEntity.addTag("lux_hostile")
-        if (requirePermission != null) pokemonEntity.addTag(WildPokemonRules.PERMISSION_TAG_PREFIX + requirePermission)
+        requirePermission?.let { pokemonEntity.addTag(WildPokemonRules.PERMISSION_TAG_PREFIX + it) }
+    }
 
-        // Spawn into the World
-        if (!PokemonSpawner.addToWorld(serverLevel, pokemonEntity)) return null
-
+    /**
+     * Starts the boss bar and the phases of a spawned entity, then fires [BossSpawnEvent] if it is a boss.
+     */
+    private fun startBoss(pokemonEntity: PokemonEntity) {
         bossBarName?.let { name ->
             val bossBar = buildBossBar(name) {
                 color(BossEvent.BossBarColor.RED)
@@ -350,10 +351,34 @@ class WildPokemonBuilder(private val speciesName: String) {
             BossPhaseManager.registerPhases(pokemonEntity.uuid, phases)
         }
 
-        if (bossBarName != null || tags.any { it == "lux_is_boss" || it == "lux_is_world_boss" }) {
+        if (bossBarName != null || tags.any { it in LuxTags.BOSS_TAGS }) {
             BossHooks.triggerSpawn(BossSpawnEvent(pokemonEntity))
         }
+    }
 
-        return pokemonEntity
+    /**
+     * Stores each given value, capped between 0 and [max]. A null value leaves its stat unchanged.
+     */
+    private fun MutableMap<Stat, Int>.putCapped(
+        max: Int,
+        hp: Int?,
+        atk: Int?,
+        def: Int?,
+        spatk: Int?,
+        spdef: Int?,
+        speed: Int?
+    ) {
+        listOf(
+            Stats.HP to hp,
+            Stats.ATTACK to atk,
+            Stats.DEFENCE to def,
+            Stats.SPECIAL_ATTACK to spatk,
+            Stats.SPECIAL_DEFENCE to spdef,
+            Stats.SPEED to speed
+        ).forEach { (stat, value) -> if (value != null) this[stat] = value.coerceIn(0, max) }
+    }
+
+    private companion object {
+        const val IMMOVABLE_TEAM = "lux_immovable"
     }
 }
