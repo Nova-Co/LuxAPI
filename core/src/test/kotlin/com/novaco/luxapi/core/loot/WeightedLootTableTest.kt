@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
-class LootTableTest {
+class WeightedLootTableTest {
 
     companion object {
         @JvmStatic
@@ -26,13 +26,13 @@ class LootTableTest {
 
     @Test
     fun `an empty table gives nothing`() {
-        assertNull(LootTable().roll())
-        assertEquals(emptyList<ItemStack>(), LootTable().rollMultiple(3))
+        assertNull(WeightedLootTable().roll())
+        assertEquals(emptyList<ItemStack>(), WeightedLootTable().rollMultiple(3))
     }
 
     @Test
     fun `entries are picked by weight and amounts stay in range`() {
-        val table = LootTable()
+        val table = WeightedLootTable()
             .addEntry(weight = 3, minAmount = 1, maxAmount = 4) { ItemStack(Items.STICK) }
             .addEntry(weight = 1) { ItemStack(Items.DIAMOND) }
 
@@ -47,14 +47,14 @@ class LootTableTest {
 
     @Test
     fun `a weight or an amount that makes no sense is refused`() {
-        assertThrows(IllegalArgumentException::class.java) { LootTable().addEntry(0) { ItemStack(Items.STICK) } }
-        assertThrows(IllegalArgumentException::class.java) { LootTable().addEntry(1, 0) { ItemStack(Items.STICK) } }
-        assertThrows(IllegalArgumentException::class.java) { LootTable().addEntry(1, 3, 2) { ItemStack(Items.STICK) } }
+        assertThrows(IllegalArgumentException::class.java) { WeightedLootTable().addEntry(0) { ItemStack(Items.STICK) } }
+        assertThrows(IllegalArgumentException::class.java) { WeightedLootTable().addEntry(1, 0) { ItemStack(Items.STICK) } }
+        assertThrows(IllegalArgumentException::class.java) { WeightedLootTable().addEntry(1, 3, 2) { ItemStack(Items.STICK) } }
     }
 
     @Test
     fun `a registered table is found by its ID`() {
-        val table = LootTable()
+        val table = WeightedLootTable()
 
         LootManager.registerTable("weighted_loot_table_test", table)
 

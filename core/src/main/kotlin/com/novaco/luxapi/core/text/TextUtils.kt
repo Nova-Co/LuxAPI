@@ -53,6 +53,7 @@ object TextUtils {
     /**
      * Same as [format], which also converts `&#RRGGBB`.
      */
+    @Deprecated("Does the same as format.", ReplaceWith("format(text)"))
     fun formatHex(text: String): Component = format(text)
 
     /**

@@ -5,24 +5,24 @@ import net.minecraft.world.item.ItemStack
 import org.slf4j.LoggerFactory
 
 /**
- * Centralized registry of weighted [LootTable]s, plus safe item delivery.
+ * Centralized registry of [WeightedLootTable]s, plus safe item delivery.
  */
 object LootManager {
 
     private val logger = LoggerFactory.getLogger(LootManager::class.java)
-    private val tables = mutableMapOf<String, LootTable>()
+    private val tables = mutableMapOf<String, WeightedLootTable>()
 
     /**
      * Registers a loot table under a specific ID, overwriting any existing table with that ID.
      */
-    fun registerTable(lootId: String, table: LootTable) {
+    fun registerTable(lootId: String, table: WeightedLootTable) {
         tables[lootId] = table
     }
 
     /**
      * Returns the loot table registered under [lootId], or null if none is registered.
      */
-    fun getTable(lootId: String): LootTable? = tables[lootId]
+    fun getTable(lootId: String): WeightedLootTable? = tables[lootId]
 
     /**
      * Rolls the table registered under [lootId] once per player and safely delivers the result.

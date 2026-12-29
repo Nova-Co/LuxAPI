@@ -42,7 +42,6 @@ class TextUtilsTest {
             assertEquals("§lAB§lCD", parts.string)
             assertEquals(listOf(0xFF8800, 0x00FF00), parts.siblings.map { it.style.color?.value })
             assertEquals(listOf(false, false), parts.siblings.map { it.style.isBold || it.style.isItalic })
-            assertEquals(parts, TextUtils.formatHex(raw))
         }
     }
 

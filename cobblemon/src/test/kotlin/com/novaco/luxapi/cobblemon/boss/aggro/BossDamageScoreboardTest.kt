@@ -48,7 +48,7 @@ class BossDamageScoreboardTest {
         whenever(boss.server).thenReturn(server)
         val viewer = player("Viewer")
         viewer.connection = connection
-        ScoreboardManager.createScoreboard("raid_$bossId", Component.literal("Raid")).showTo(viewer)
+        ScoreboardManager.getOrCreateScoreboard("raid_$bossId", Component.literal("Raid")).showTo(viewer)
     }
 
     @AfterEach

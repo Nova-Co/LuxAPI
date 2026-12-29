@@ -13,11 +13,17 @@ object ScoreboardManager {
     private val activeScoreboards = ConcurrentHashMap<String, LuxScoreboard>()
 
     /**
-     * Creates a new virtual scoreboard or retrieves an existing one by ID.
+     * Returns the scoreboard with this [id], or creates it with [title]. An existing scoreboard keeps its title.
      */
-    fun createScoreboard(id: String, title: Component): LuxScoreboard {
+    fun getOrCreateScoreboard(id: String, title: Component): LuxScoreboard {
         return activeScoreboards.getOrPut(id) { LuxScoreboard(id, title) }
     }
+
+    /**
+     * Old name of [getOrCreateScoreboard].
+     */
+    @Deprecated("Renamed, because it returns an existing scoreboard too.", ReplaceWith("getOrCreateScoreboard(id, title)"))
+    fun createScoreboard(id: String, title: Component): LuxScoreboard = getOrCreateScoreboard(id, title)
 
     /**
      * Retrieves an active scoreboard.

@@ -25,7 +25,7 @@ object BossDamageListener {
      * How many players the damage scoreboard of a boss shows, from 0 to 15. The default is 5.
      * Set it when your mod starts: lines that are already on a scoreboard are not removed.
      *
-     * The scoreboard is one you create with `ScoreboardManager.createScoreboard("raid_<boss UUID>", title)`.
+     * The scoreboard is one you create with `ScoreboardManager.getOrCreateScoreboard("raid_<boss UUID>", title)`.
      *
      * @throws IllegalArgumentException if the value is not from 0 to 15.
      */
