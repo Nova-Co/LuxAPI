@@ -265,6 +265,7 @@
 - [x] ~~**`spawning/SwarmManager.kt:125`: an unknown species spawned nothing without a message**~~ **Fixed 2026-12-28:** `startSwarm` throws. Before Cobblemon has loaded its species it cannot check, so the swarm is logged and ended at its first spawn.
 - [x] ~~**Registration guards: four `register`/`initialize` methods subscribed again on every call**~~ **Fixed 2026-12-28:** `CobblemonEventHandler`, `EvolutionHookManager`, `BossRewardManager` and `NPCInteractionManager` use an `AtomicBoolean`.
 - [x] ~~**`progression/CatchStreakManager.kt`: plain map that kept players forever**~~ **Fixed 2026-12-28:** it is concurrent, `removeInactive` drops idle streaks, and the KDoc says the consumer must call `registerCatch`. LuxAPI does not clear on quit, because that would end a streak on every reconnect.
+- [ ] **`dialogue/DialogueBuilder.kt`: `timeoutSeconds` and `onTimeout` do nothing:** in Cobblemon 1.8.4 `DialogueNoInput.setTimeout` is empty and `getTimeout` always returns null. Use an input that supports a timeout, or deprecate the parameters. Found 2026-12-29.
 
 **core**
 - [x] ~~**`scoreboard/ScoreboardManager.kt`: two equal lines replaced each other**~~ **Fixed 2026-12-28:** each line has a fixed score owner, and the text is sent as its display.
@@ -295,15 +296,15 @@
 - [x] ~~**`init/NeoForgeInitScanner.kt`: found only classes that implement `InitializationTask` directly**~~ **Fixed 2026-12-28:** it follows base classes and interfaces through the scan data of every loaded mod, and skips abstract classes instead of logging an error.
 
 ### 27.2 Internal clean-up, no API change
-- [ ] **Shared constants (`cobblemon`):** `lux_is_boss`, `lux_is_world_boss`, `lux_boss_id:`, `lux_interact:`, `lux_look_at_interactor` and the `raid_<uuid>` scoreboard ID are typed out in up to six files. Move them to one internal `LuxTags` object with `Entity.isLuxBoss()`.
-- [ ] **Repeated code (`cobblemon`):** `BattleBuilder` (three start methods), `DialogueBuilder.addPage`/`addDynamicPage`, `PokemonSpawner.spawnInFrontOf`/`spawnFromSpec`, `BossFxWrapper` (packet sending, radius `64.0`), `CobblemonEventHandler` (player lookup), the stat list in `PokemonInfoUtils.getEvSummary` and `PartySummaryFormatter.buildStatsText`.
+- [x] ~~**Shared constants (`cobblemon`): boss and NPC tags typed out in up to six files**~~ **Done 2026-12-29:** internal `util/LuxTags.kt` with `Entity.isLuxBoss()` and `raidScoreboardId`.
+- [x] ~~**Repeated code (`cobblemon`): battles, dialogue pages, spawner, boss effects, event handler, stat lists**~~ **Done 2026-12-29:** each has one shared function. The start methods of `LuxBattleBuilder` were already merged on 2026-12-28.
 - [ ] **Repeated code (`commons`):** `PlaceholderManager.replace`/`replaceLines`; `PlayerInjector`/`OfflinePlayerInjector` suggestions; `IntegerInjector`/`NumberInjector`; the unit split in `TimeFormatUtils` (four times); `CommandScanner.registerAll`/`CommandManager.registerAll`; `ConfigGuiInterface.populate`/`ConfigMenuItem.placeInto`; `TimeGateManager`/`CooldownManager`.
 - [ ] **Repeated code (other modules):** `core` `LootTable.roll` repeats `RandomWeightedSet`; `database` `QueryBuilder`/`UpdateBuilder` repeat the connect, bind and catch steps; `discord` `UtilRole.grant`/`revoke`, `ComponentRegistry.dispatchButton`/`dispatchModal` and three equal catches in `DiscordCommandProcessor`; `bukkit` world and material injectors.
-- [ ] **Too much in one file:** `commons/config/ConfigService.kt` (loading, comments, serializers), `cobblemon/pokemon/WildPokemonBuilder.kt` (346 lines; split `configureAndAdd` by concern), `cobblemon/npc/builder/NPCBuilder.kt` (class cloning), `core/scoreboard/ScoreboardManager.kt` (two public classes).
-- [ ] **Dead or needless code:** `NPCBuilder.nativeBehaviors`, `WildPokemonBuilder.makeFlawless`, the private `title` in `LuxScoreboard`, `BossPhaseTaskWrapper.safeCreate*` (return `Any?`), `DirectAllOf.java`, `DirectInvoker.java` and `DirectToastListeners.java` (save one array copy each; keep only with a measurement).
-- [ ] **Fully qualified names inside code:** `LuxMenu`, `NeoForgeMenu`, `BukkitGuiListener`, `PokemonInfoUtils`, `AttributeUtils`, `PotionUtils`, `ToastUtils`. Use imports or import aliases. Replace the wildcard imports in `DialogueBuilder.kt:3-4`.
-- [ ] **Logging:** `System.err` and `printStackTrace` in `PokemonSerializer.kt:52-65` and both schedulers (`FabricLuxScheduler.kt:64`, `NeoForgeLuxScheduler.kt:66`) become SLF4J, with one catch instead of four.
-- [ ] **Magic numbers:** scoreboard packet modes `0/1/2`, party size `6` and `0..5`, `slotsPerBox = 30` beside `POKEMON_PER_BOX`, IV limit `31`, Hikari timeouts in `HikariDatabaseProvider.kt:56-57`.
+- [ ] **Too much in one file:** `commons/config/ConfigService.kt` (loading, comments, serializers), `core/scoreboard/ScoreboardManager.kt` (two public classes). **`cobblemon` done 2026-12-29:** `WildPokemonBuilder.configureAndAdd` is split by concern, and the class copy moved from `NPCBuilder` to `NPCClassCopy.kt`.
+- [ ] **Dead or needless code:** the private `title` in `LuxScoreboard`, `DirectAllOf.java` and `DirectInvoker.java` (save one array copy each; keep only with a measurement). **`cobblemon` done 2026-12-29:** `nativeBehaviors`, `makeFlawless` and `DirectToastListeners.java` are removed. `BossPhaseTaskWrapper.safeCreate*` moved to 27.3, because the methods are public.
+- [ ] **Fully qualified names inside code:** `LuxMenu`, `NeoForgeMenu`, `BukkitGuiListener`, `AttributeUtils`, `PotionUtils`, `ToastUtils`. Use imports or import aliases. **`cobblemon` done 2026-12-29.**
+- [ ] **Logging:** `System.err` and `printStackTrace` in both schedulers (`FabricLuxScheduler.kt:64`, `NeoForgeLuxScheduler.kt:66`) become SLF4J. **`cobblemon` done 2026-12-29:** `PokemonSerializer` logs through SLF4J with one catch, so any unreadable data gives null, as its KDoc says.
+- [ ] **Magic numbers:** scoreboard packet modes `0/1/2`, Hikari timeouts in `HikariDatabaseProvider.kt:56-57`. **`cobblemon` done 2026-12-29:** party size, box size, and the IV and EV limits use constants.
 
 ### 27.3 Public names and API shape (deprecate now, remove in 2.0)
 | Module | Now | Better | Why |
@@ -334,6 +335,7 @@
 | discord | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | Same order as every other helper |
 | database | `AttributeManager` beside `Attributes` | `PersistentAttributes` | The names do not show which one to use |
 
+- [ ] **`BossPhaseTaskWrapper.safeCreate*`:** public methods that return `Any?`. Deprecate them or give them a real return type.
 - [ ] **One builder style:** `core`, `NPCBuilder` and `BossBarBuilder` use `name(...)`, but `WildPokemonBuilder`, `PokemonItemBuilder`, `BattleBuilder` and `GuiBuilder` use `setName(...)`. Use the short form.
 - [ ] **One event style:** `*InterceptEvent`, `*AttemptEvent`, `*CompletedEvent` and raw Cobblemon events are mixed, and only some can be unsubscribed. Decide this with Phase 22, before new events are added. Use `isCancelled` everywhere (`RewardDistributionEvent.cancelled` differs).
 - [ ] **One way to return "not set":** `PokemonPersistenceBridge.getBoolean` gives `false`, while `getInt` and `getString` give null.
