@@ -332,7 +332,7 @@
 | ~~cobblemon~~ | `BossFxWrapper` | `PokemonEffects` | **Done 2026-12-29:** the old name is a type alias, so `BossFxWrapper.GenericAnimation` and the other enums must be written as `PokemonEffects.GenericAnimation` |
 | ~~cobblemon~~ | `EvolutionHookManager.initialize` | `register` | **Done 2026-12-29** |
 | ~~cobblemon~~ | `WorldBossBattleAPI`, `MoLangCinematicAPI` | `BossBallHandler`, `MoLangTimelines` | **Done 2026-12-29:** the old names are type aliases |
-| discord | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | Same order as every other helper |
+| ~~discord~~ | `UtilRole`, `UtilUser` | `RoleUtils`, `UserUtils` | **Done 2026-12-29:** the old names are type aliases |
 | database | `AttributeManager` beside `Attributes` | `PersistentAttributes` | The names do not show which one to use |
 
 - [ ] **`BossPhaseTaskWrapper.safeCreate*`:** public methods that return `Any?`. Deprecate them or give them a real return type.
