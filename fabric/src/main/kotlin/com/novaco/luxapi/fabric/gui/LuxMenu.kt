@@ -1,10 +1,13 @@
 package com.novaco.luxapi.fabric.gui
 
-import com.novaco.luxapi.commons.gui.ClickType
+import com.novaco.luxapi.commons.gui.ClickType as LuxClickType
 import com.novaco.luxapi.fabric.player.FabricLuxPlayer
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.SimpleContainer
+import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.ChestMenu
+import net.minecraft.world.inventory.ClickType as NativeClickType
 import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
@@ -15,7 +18,7 @@ import net.minecraft.world.item.ItemStack
  */
 class LuxMenu @JvmOverloads constructor(
     containerId: Int,
-    playerInventory: net.minecraft.world.entity.player.Inventory,
+    playerInventory: Inventory,
     val gui: FabricGui,
     surface: SimpleContainer = gui.container
 ) : ChestMenu(
@@ -33,15 +36,15 @@ class LuxMenu @JvmOverloads constructor(
     override fun clicked(
         slotId: Int,
         button: Int,
-        clickType: net.minecraft.world.inventory.ClickType,
+        clickType: NativeClickType,
         player: Player
     ) {
         if (slotId in 0 until (gui.rows * 9)) {
-            if (clickType == net.minecraft.world.inventory.ClickType.PICKUP_ALL) return
-            val luxPlayer = FabricLuxPlayer(player as net.minecraft.server.level.ServerPlayer)
+            if (clickType == NativeClickType.PICKUP_ALL) return
+            val luxPlayer = FabricLuxPlayer(player as ServerPlayer)
             val mayMove = gui.click(luxPlayer, slotId, mapClickType(clickType, button))
             if (!mayMove || player.containerMenu !== this) return
-        } else if (clickType == net.minecraft.world.inventory.ClickType.QUICK_MOVE) {
+        } else if (clickType == NativeClickType.QUICK_MOVE) {
             return
         }
 
@@ -61,7 +64,7 @@ class LuxMenu @JvmOverloads constructor(
      */
     override fun removed(player: Player) {
         super.removed(player)
-        (player as? net.minecraft.server.level.ServerPlayer)?.let { gui.onViewerRemoved(it) }
+        (player as? ServerPlayer)?.let { gui.onViewerRemoved(it) }
     }
 
     companion object {
@@ -83,13 +86,13 @@ class LuxMenu @JvmOverloads constructor(
         /**
          * Translates native Minecraft click interactions into the universal LuxAPI format.
          */
-        fun mapClickType(clickType: net.minecraft.world.inventory.ClickType, button: Int): ClickType {
+        fun mapClickType(clickType: NativeClickType, button: Int): LuxClickType {
             return when (clickType) {
-                net.minecraft.world.inventory.ClickType.PICKUP -> if (button == 0) ClickType.LEFT else ClickType.RIGHT
-                net.minecraft.world.inventory.ClickType.QUICK_MOVE -> if (button == 0) ClickType.SHIFT_LEFT else ClickType.SHIFT_RIGHT
-                net.minecraft.world.inventory.ClickType.CLONE -> ClickType.MIDDLE
-                net.minecraft.world.inventory.ClickType.THROW -> ClickType.DROP
-                else -> ClickType.UNKNOWN
+                NativeClickType.PICKUP -> if (button == 0) LuxClickType.LEFT else LuxClickType.RIGHT
+                NativeClickType.QUICK_MOVE -> if (button == 0) LuxClickType.SHIFT_LEFT else LuxClickType.SHIFT_RIGHT
+                NativeClickType.CLONE -> LuxClickType.MIDDLE
+                NativeClickType.THROW -> LuxClickType.DROP
+                else -> LuxClickType.UNKNOWN
             }
         }
     }

@@ -2,6 +2,7 @@ package com.novaco.luxapi.fabric.init
 
 import com.novaco.luxapi.commons.init.InitializationTask
 import net.fabricmc.loader.api.FabricLoader
+import org.slf4j.LoggerFactory
 
 /**
  * Discovers and runs [InitializationTask]s via Fabric Loader's own custom-entrypoint
@@ -23,6 +24,8 @@ object FabricInitializerRunner {
 
     private const val ENTRYPOINT_KEY = "luxapi:init"
 
+    private val logger = LoggerFactory.getLogger("luxapi-init")
+
     /**
      * Runs every [InitializationTask] any loaded mod declared under the `luxapi:init`
      * entrypoint key. A task from one mod throwing doesn't stop the others from running.
@@ -37,17 +40,9 @@ object FabricInitializerRunner {
                 succeeded++
             } catch (e: RuntimeException) {
                 val modId = container.provider.metadata.id
-                LuxFabricInitLogger.logger.error("LuxAPI init task declared by mod '$modId' failed", e)
+                logger.error("LuxAPI init task declared by mod '$modId' failed", e)
             }
         }
         return succeeded
     }
-}
-
-/**
- * Standalone logger holder so [FabricInitializerRunner] doesn't need to depend on
- * `LuxFabricInitializer`'s companion object just to log a failure.
- */
-private object LuxFabricInitLogger {
-    val logger: org.slf4j.Logger = org.slf4j.LoggerFactory.getLogger("luxapi-init")
 }
