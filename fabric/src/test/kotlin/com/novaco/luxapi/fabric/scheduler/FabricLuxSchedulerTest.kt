@@ -1,5 +1,11 @@
 package com.novaco.luxapi.fabric.scheduler
 
+import org.apache.logging.log4j.Level
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.core.LogEvent
+import org.apache.logging.log4j.core.Logger
+import org.apache.logging.log4j.core.appender.AbstractAppender
+import org.apache.logging.log4j.core.config.Property
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -93,6 +99,56 @@ class FabricLuxSchedulerTest {
         repeat(5) { simulateTick() }
 
         assertEquals(5, executionCount, "A period of 1 must run once per tick.")
+    }
+
+    @Test
+    fun `a task that throws stops neither the other tasks nor its own repetition`() {
+        var failures = 0
+        var others = 0
+        scheduler.runRepeating(0, 1) {
+            failures++
+            throw IllegalStateException("broken task")
+        }
+        scheduler.runRepeating(0, 1) { others++ }
+
+        repeat(3) { simulateTick() }
+
+        assertEquals(3, failures)
+        assertEquals(3, others)
+    }
+
+    @Test
+    fun `a task that throws is logged as an error with its cause`() {
+        val failure = IllegalStateException("broken task")
+        scheduler.run { throw failure }
+
+        val events = captureLogs { simulateTick() }
+
+        assertEquals(1, events.size)
+        assertEquals(Level.ERROR, events.single().level)
+        assertSame(failure, events.single().thrown)
+    }
+
+    /**
+     * Runs [block] and returns everything the scheduler logged.
+     */
+    private fun captureLogs(block: () -> Unit): List<LogEvent> {
+        val events = mutableListOf<LogEvent>()
+        val appender = object : AbstractAppender("capture", null, null, true, Property.EMPTY_ARRAY) {
+            override fun append(event: LogEvent) {
+                events += event.toImmutable()
+            }
+        }
+        appender.start()
+        val logger = LogManager.getLogger(FabricLuxScheduler::class.java) as Logger
+        logger.addAppender(appender)
+        try {
+            block()
+        } finally {
+            logger.removeAppender(appender)
+            appender.stop()
+        }
+        return events
     }
 
     @Test
