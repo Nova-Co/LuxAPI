@@ -7,7 +7,9 @@ import net.dv8tion.jda.api.requests.restaction.AuditableRestAction
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.*
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import java.util.function.Consumer
 
 class UtilRoleTest {
 
@@ -68,5 +70,35 @@ class UtilRoleTest {
         UtilRole.revoke(member, 42L)
 
         verify(action).queue(any(), any())
+    }
+
+    @Test
+    fun `test revoke does nothing and does not throw when the role does not exist`() {
+        val guild = mock<Guild>()
+        val member = mock<Member>()
+        `when`(member.guild).thenReturn(guild)
+        `when`(guild.getRoleById(42L)).thenReturn(null)
+
+        assertDoesNotThrow { UtilRole.revoke(member, 42L) }
+        verify(guild, never()).removeRoleFromMember(any<Member>(), any<Role>())
+    }
+
+    @Test
+    fun `test a failed request does not throw`() {
+        val guild = mock<Guild>()
+        val role = mock<Role>()
+        val member = mock<Member>()
+        `when`(member.guild).thenReturn(guild)
+        `when`(guild.getRoleById(42L)).thenReturn(role)
+        val action = mock<AuditableRestAction<Void>>()
+        `when`(guild.addRoleToMember(member, role)).thenReturn(action)
+        `when`(guild.removeRoleFromMember(member, role)).thenReturn(action)
+
+        UtilRole.grant(member, 42L)
+        UtilRole.revoke(member, 42L)
+
+        val onFailure = argumentCaptor<Consumer<in Throwable>>()
+        verify(action, times(2)).queue(any(), onFailure.capture())
+        onFailure.allValues.forEach { assertDoesNotThrow { it.accept(IllegalStateException("boom")) } }
     }
 }

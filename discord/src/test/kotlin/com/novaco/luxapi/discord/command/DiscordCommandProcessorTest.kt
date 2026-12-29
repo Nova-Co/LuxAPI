@@ -36,6 +36,12 @@ class UnexpectedFailureCommand {
     }
 }
 
+@DiscordCommand(name = "fail-signature", description = "Has a handler without the event parameter")
+class WrongSignatureCommand {
+    @DiscordCommandHandler
+    fun execute() = Unit
+}
+
 class DiscordCommandProcessorTest {
 
     private fun mockEvent(): SlashCommandInteractionEvent {
@@ -99,6 +105,31 @@ class DiscordCommandProcessorTest {
 
         assertThrows(IllegalArgumentException::class.java) {
             DiscordCommandProcessor(NotAnnotated())
+        }
+    }
+
+    @Test
+    fun `test handle replies with a generic message when the handler has the wrong parameters`() {
+        val processor = DiscordCommandProcessor(WrongSignatureCommand())
+        val event = mockEvent()
+
+        processor.handle(event)
+
+        verify(event).reply("An internal error occurred while executing this command.")
+    }
+
+    @Test
+    fun `test every error reply is ephemeral and sent`() {
+        listOf(ControlledFailureCommand(), UnexpectedFailureCommand(), WrongSignatureCommand()).forEach { command ->
+            val event = mock<SlashCommandInteractionEvent>()
+            val replyAction = mock<ReplyCallbackAction>()
+            `when`(event.reply(anyString())).thenReturn(replyAction)
+            `when`(replyAction.setEphemeral(anyBoolean())).thenReturn(replyAction)
+
+            DiscordCommandProcessor(command).handle(event)
+
+            verify(replyAction).setEphemeral(true)
+            verify(replyAction).queue()
         }
     }
 }

@@ -63,4 +63,43 @@ class ComponentRegistryTest {
 
         assertTrue(invoked)
     }
+
+    @Test
+    fun `test dispatching an unknown modal id does not throw or use a button handler`() {
+        var invoked = false
+        ComponentRegistry.registerButton("shared-id") { invoked = true }
+
+        val event = mock<ModalInteractionEvent>()
+        `when`(event.modalId).thenReturn("shared-id")
+
+        assertDoesNotThrow { ComponentRegistry.dispatchModal(event) }
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun `test a throwing modal handler replies ephemeral instead of propagating`() {
+        ComponentRegistry.registerModal("boom") { throw IllegalStateException("boom") }
+
+        val event = mock<ModalInteractionEvent>()
+        `when`(event.modalId).thenReturn("boom")
+        val replyAction = mock<ReplyCallbackAction>()
+        `when`(event.reply(anyString())).thenReturn(replyAction)
+        `when`(replyAction.setEphemeral(anyBoolean())).thenReturn(replyAction)
+
+        assertDoesNotThrow { ComponentRegistry.dispatchModal(event) }
+        verify(event).reply("An internal error occurred while handling this interaction.")
+        verify(replyAction).setEphemeral(true)
+        verify(replyAction).queue()
+    }
+
+    @Test
+    fun `test an error that is not a RuntimeException still propagates`() {
+        ComponentRegistry.registerButton("fatal") { throw AssertionError("fatal") }
+
+        val event = mock<ButtonInteractionEvent>()
+        `when`(event.componentId).thenReturn("fatal")
+
+        assertThrows(AssertionError::class.java) { ComponentRegistry.dispatchButton(event) }
+        verify(event, never()).reply(anyString())
+    }
 }
