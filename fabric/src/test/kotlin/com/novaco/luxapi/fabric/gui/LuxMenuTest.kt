@@ -35,4 +35,11 @@ class LuxMenuTest {
         // Native THROW (Drop key)
         assertEquals(LuxClickType.DROP, LuxMenu.mapClickType(NativeClickType.THROW, 0))
     }
+
+    @Test
+    fun `clicks without a LuxAPI counterpart map to unknown`() {
+        for (type in listOf(NativeClickType.SWAP, NativeClickType.QUICK_CRAFT, NativeClickType.PICKUP_ALL)) {
+            assertEquals(LuxClickType.UNKNOWN, LuxMenu.mapClickType(type, 0), "$type")
+        }
+    }
 }

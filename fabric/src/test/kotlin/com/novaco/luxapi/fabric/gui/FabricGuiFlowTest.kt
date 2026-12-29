@@ -165,6 +165,19 @@ class FabricGuiFlowTest {
     }
 
     @Test
+    fun `a shift click in the player's inventory does not move the item into the gui`() {
+        val gui = FabricGui("Safe", 1, emptyMap())
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+        viewer.menu.getSlot(20).set(ItemStack(Items.DIAMOND))
+
+        viewer.click(20, ClickType.QUICK_MOVE)
+
+        assertEquals(Items.DIAMOND, viewer.menu.getSlot(20).item.item)
+        assertTrue(gui.container.isEmpty)
+    }
+
+    @Test
     fun `the double click that follows two clicks does not run the handler again`() {
         var clicks = 0
         val gui = FabricGui("Once", 1, mapOf(0 to GuiItem("minecraft:diamond").onClick { clicks++ }))
