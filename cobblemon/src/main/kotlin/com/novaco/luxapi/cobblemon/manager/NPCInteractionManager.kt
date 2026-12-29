@@ -3,6 +3,7 @@ package com.novaco.luxapi.cobblemon.manager
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.cobblemon.mod.common.platform.events.PlatformEvents
 import com.novaco.luxapi.cobblemon.npc.event.NPCInteractionListener
+import com.novaco.luxapi.cobblemon.util.LuxTags
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,7 +31,7 @@ object NPCInteractionManager {
 
                     val searchBox = player.boundingBox.inflate(7.0, 3.0, 7.0)
                     val nearbyNpcs = level.getEntitiesOfClass(NPCEntity::class.java, searchBox) { npc ->
-                        npc.isAlive && npc.tags.contains("lux_look_at_interactor") && !npc.isInBattle()
+                        npc.isAlive && npc.tags.contains(LuxTags.LOOK_AT_INTERACTOR) && !npc.isInBattle()
                     }
 
                     for (npc in nearbyNpcs) {

@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.manager
 
+import com.novaco.luxapi.cobblemon.pokemon.MAX_PARTY_SIZE
 import com.novaco.luxapi.cobblemon.pokemon.getParty
 import com.novaco.luxapi.cobblemon.storage.PCStorageManager
 import com.novaco.luxapi.commons.player.LuxPlayer
@@ -27,7 +28,7 @@ fun LuxPlayer.healParty() {
  * @return True if the transfer was successful, false if the slot was empty or transfer failed.
  */
 fun LuxPlayer.transferToPC(partySlot: Int): Boolean {
-    if (partySlot !in 0..5) return false
+    if (partySlot !in 0 until MAX_PARTY_SIZE) return false
     return PCStorageManager.depositToPC(this, partySlot)
 }
 

@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.hooks.runIsolated
+import com.novaco.luxapi.cobblemon.util.LuxTags
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -113,8 +114,8 @@ object BossRewardManager {
             val bossEntity = event.bossEntity
 
             // Extract the boss ID from the tags
-            val bossIdTag = bossEntity.tags.find { it.startsWith("lux_boss_id:") }
-            val bossId = bossIdTag?.substringAfter("lux_boss_id:") ?: return@onBossDefeated
+            val bossIdTag = bossEntity.tags.find { it.startsWith(LuxTags.BOSS_ID_PREFIX) }
+            val bossId = bossIdTag?.substringAfter(LuxTags.BOSS_ID_PREFIX) ?: return@onBossDefeated
 
             // Only auto-resolve pools that opted into automatic distribution.
             val pool = rewardPools[bossId] ?: return@onBossDefeated

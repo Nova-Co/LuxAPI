@@ -3,6 +3,7 @@ package com.novaco.luxapi.cobblemon.listener
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import net.minecraft.server.level.ServerPlayer
+import com.novaco.luxapi.cobblemon.util.LuxTags
 
 /**
  * Blocks Poké Balls thrown at bosses and uncatchable Pokémon, in and out of battle.
@@ -12,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer
  */
 object UncatchableManager {
 
-    private val BLOCKED_TAGS = setOf("lux_uncatchable", "lux_is_boss", "lux_is_world_boss")
+    private val BLOCKED_TAGS = LuxTags.BOSS_TAGS + LuxTags.UNCATCHABLE
 
     /**
      * Optional callback allowing developers to define custom feedback (e.g., messages, sounds, particles)

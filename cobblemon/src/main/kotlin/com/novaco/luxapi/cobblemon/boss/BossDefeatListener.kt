@@ -13,6 +13,8 @@ import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.hooks.runIsolated
+import com.novaco.luxapi.cobblemon.util.LuxTags
+import com.novaco.luxapi.cobblemon.util.isLuxBoss
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
@@ -79,14 +81,12 @@ object BossDefeatListener {
 
             // Entities are still attached to their Pokemon data here, so this lookup is reliable.
             val bossActor = battle.actors.find { actor ->
-                actor.pokemonList.any { pkmn ->
-                    pkmn.entity?.tags?.contains("lux_is_boss") == true || pkmn.entity?.tags?.contains("lux_is_world_boss") == true
-                }
+                actor.pokemonList.any { pkmn -> pkmn.entity?.isLuxBoss() == true }
             } ?: return@subscribe
 
             val (bossPokemon, bossEntity) = bossActor.pokemonList.firstNotNullOfOrNull { pkmn ->
                 pkmn.entity
-                    ?.takeIf { it.tags.contains("lux_is_boss") || it.tags.contains("lux_is_world_boss") }
+                    ?.takeIf { it.isLuxBoss() }
                     ?.let { pkmn to it }
             } ?: return@subscribe
 
@@ -112,7 +112,7 @@ object BossDefeatListener {
 
         CobblemonEvents.POKEMON_FAINTED.subscribe { event ->
             val bossEntity = event.pokemon.entity ?: return@subscribe
-            if (!bossEntity.tags.contains("lux_is_boss") && !bossEntity.tags.contains("lux_is_world_boss")) return@subscribe
+            if (!bossEntity.isLuxBoss()) return@subscribe
 
             BossPhaseManager.evaluatePhases(bossEntity, 0f)
 
@@ -186,7 +186,7 @@ object BossDefeatListener {
         // Destroy the raid scoreboard
         val server = bossEntity.server
         if (server != null) {
-            ScoreboardManager.destroyScoreboard("raid_${bossEntity.uuid}") { uuid ->
+            ScoreboardManager.destroyScoreboard(LuxTags.raidScoreboardId(bossEntity.uuid)) { uuid ->
                 server.playerList.getPlayer(uuid)
             }
         }

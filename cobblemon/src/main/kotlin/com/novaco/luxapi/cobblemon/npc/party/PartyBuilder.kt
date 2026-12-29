@@ -7,6 +7,7 @@ import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import net.minecraft.resources.ResourceLocation
+import com.novaco.luxapi.cobblemon.pokemon.MAX_PARTY_SIZE
 
 /**
  * A fluent API builder for configuring native Cobblemon NPCPartyProviders.
@@ -18,13 +19,13 @@ class PartyBuilder {
     private val poolEntries = mutableListOf<PoolEntryData>()
 
     private var poolMinCount = "1"
-    private var poolMaxCount = "6"
+    private var poolMaxCount = MAX_PARTY_SIZE.toString()
     private var useFixedRandom = false
 
     private var compositionPool: ResourceLocation? = null
     private var compositionId: ResourceLocation? = null
     private var compositionMinCount = "1"
-    private var compositionMaxCount = "6"
+    private var compositionMaxCount = MAX_PARTY_SIZE.toString()
     private var compositionUseFixedRandom = false
 
     /**
@@ -45,7 +46,7 @@ class PartyBuilder {
      * @return The updated builder context instance.
      */
     fun add(spec: String): PartyBuilder {
-        if (staticSpecs.size < 6) {
+        if (staticSpecs.size < MAX_PARTY_SIZE) {
             staticSpecs.add(spec)
         }
         return this
@@ -72,8 +73,8 @@ class PartyBuilder {
      * @return The updated builder context instance.
      */
     fun randomizeFromPool(min: Int, max: Int): PartyBuilder {
-        val clampedMin = min.coerceIn(1, 6)
-        val clampedMax = max.coerceIn(clampedMin, 6)
+        val clampedMin = min.coerceIn(1, MAX_PARTY_SIZE)
+        val clampedMax = max.coerceIn(clampedMin, MAX_PARTY_SIZE)
         this.poolMinCount = clampedMin.toString()
         this.poolMaxCount = clampedMax.toString()
         return this
@@ -131,7 +132,7 @@ class PartyBuilder {
         pool: ResourceLocation,
         composition: ResourceLocation,
         min: String = "1",
-        max: String = "6",
+        max: String = MAX_PARTY_SIZE.toString(),
         fixedRandom: Boolean = false
     ): PartyBuilder {
         this.compositionPool = pool

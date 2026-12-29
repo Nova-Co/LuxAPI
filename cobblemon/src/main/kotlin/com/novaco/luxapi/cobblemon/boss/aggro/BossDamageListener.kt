@@ -3,6 +3,8 @@ package com.novaco.luxapi.cobblemon.boss.aggro
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
 import com.novaco.luxapi.cobblemon.hooks.runIsolated
+import com.novaco.luxapi.cobblemon.util.LuxTags
+import com.novaco.luxapi.cobblemon.util.isLuxBoss
 import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
@@ -53,7 +55,7 @@ object BossDamageListener {
      */
     fun processDamage(entity: LivingEntity, sourceEntity: Entity?, amount: Float) {
         if (entity !is PokemonEntity) return
-        if (!entity.tags.contains("lux_is_boss") && !entity.tags.contains("lux_is_world_boss")) return
+        if (!entity.isLuxBoss()) return
 
         val attacker = resolveAttacker(sourceEntity) ?: return
 
@@ -87,7 +89,7 @@ object BossDamageListener {
      */
     private fun updateScoreboard(bossEntity: PokemonEntity) {
         val server = bossEntity.server ?: return
-        val raidBoard = ScoreboardManager.getScoreboard("raid_${bossEntity.uuid}") ?: return
+        val raidBoard = ScoreboardManager.getScoreboard(LuxTags.raidScoreboardId(bossEntity.uuid)) ?: return
 
         val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
 

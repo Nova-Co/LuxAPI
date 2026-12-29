@@ -7,6 +7,7 @@ import com.cobblemon.mod.common.battles.BattleRegistry
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import com.novaco.luxapi.cobblemon.util.isLuxBoss
 
 /**
  * Indicates the result of a player attempting to join a boss battle.
@@ -59,7 +60,7 @@ object WorldBossBattleAPI {
             val targetBoss = event.pokemon
             val player = event.pokeBall.owner as? ServerPlayer ?: return@subscribe
 
-            if (targetBoss.tags.contains("lux_is_world_boss") || targetBoss.tags.contains("lux_is_boss")) {
+            if (targetBoss.isLuxBoss()) {
                 if (targetBoss.isBattling && targetBoss.battleId != null) {
                     val activeBattle = BattleRegistry.getBattle(targetBoss.battleId!!) ?: return@subscribe
 

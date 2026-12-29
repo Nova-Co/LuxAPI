@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.pokemon.stats.Stats
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore
 import com.cobblemon.mod.common.api.storage.pc.PCStore
+import com.cobblemon.mod.common.pokemon.IVs
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.server.level.ServerPlayer
@@ -15,6 +16,11 @@ import net.minecraft.world.item.ItemStack
  * through the LuxPlayer object without deep-diving into Cobblemon's storage internals.
  *
  */
+
+/**
+ * The number of slots in a Pokémon party.
+ */
+internal const val MAX_PARTY_SIZE = 6
 
 /**
  * Accesses the player's current Pokémon party.
@@ -51,7 +57,7 @@ fun LuxPlayer.hasInParty(speciesName: String): Boolean {
  * @return The Pokémon in that slot, or null if empty.
  */
 fun LuxPlayer.getPokemonInSlot(slot: Int): Pokemon? {
-    if (slot !in 0..5) return null
+    if (slot !in 0 until MAX_PARTY_SIZE) return null
     return this.getParty().get(slot)
 }
 
@@ -63,7 +69,7 @@ fun LuxPlayer.getPokemonInSlot(slot: Int): Pokemon? {
  */
 fun Pokemon.getIVPercentage(): Double {
     val totalIv = Stats.PERMANENT.sumOf { stat -> (this.ivs.get(stat) ?: 0).toDouble() }
-    val maxPossibleIv = 31.0 * 6
+    val maxPossibleIv = IVs.MAX_VALUE.toDouble() * Stats.PERMANENT.size
     return (totalIv / maxPossibleIv) * 100.0
 }
 
@@ -73,7 +79,7 @@ fun Pokemon.getIVPercentage(): Double {
  * @return True if Level 100 and all IVs are 31.
  */
 fun Pokemon.isPerfect(): Boolean {
-    val hasMaxIvs = Stats.PERMANENT.all { stat -> (this.ivs.get(stat) ?: 0) >= 31 }
+    val hasMaxIvs = Stats.PERMANENT.all { stat -> (this.ivs.get(stat) ?: 0) >= IVs.MAX_VALUE }
     return this.level >= 100 && hasMaxIvs
 }
 

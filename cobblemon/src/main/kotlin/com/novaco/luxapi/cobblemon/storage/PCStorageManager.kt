@@ -181,9 +181,8 @@ object PCStorageManager {
         // Validate box boundaries
         if (fromBox !in boxes.indices || toBox !in boxes.indices) return false
 
-        // Validate slot boundaries (Cobblemon strictly uses 30 slots per box)
-        val slotsPerBox = 30
-        if (fromSlot !in 0 until slotsPerBox || toSlot !in 0 until slotsPerBox) return false
+        // Validate slot boundaries
+        if (fromSlot !in 0 until POKEMON_PER_BOX || toSlot !in 0 until POKEMON_PER_BOX) return false
 
         // Delegate to PCStore.swap so the client is properly synced via packets
         pc.swap(PCPosition(fromBox, fromSlot), PCPosition(toBox, toSlot))
