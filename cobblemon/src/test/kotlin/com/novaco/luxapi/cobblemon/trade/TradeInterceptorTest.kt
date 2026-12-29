@@ -2,6 +2,7 @@ package com.novaco.luxapi.cobblemon.trade
 
 import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.CobblemonImplementation
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.pokemon.TradeEvent
 import com.cobblemon.mod.common.api.reactive.ObservableSubscription
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -101,5 +103,29 @@ class TradeInterceptorTest {
         assertEquals(pokemon1, received[0].participant1Pokemon)
         assertEquals(p2.uuid, received[0].participant2Uuid)
         assertEquals(pokemon2, received[0].participant2Pokemon)
+    }
+
+    @Test
+    fun `a broken listener blocks the trade`() {
+        val event = TradeEvent.Pre(participant(), mock(), participant(), mock())
+
+        preSubscription = TradeInterceptor.onTradeAttempt { throw IllegalStateException("broken") }
+        assertDoesNotThrow { CobblemonEvents.TRADE_EVENT_PRE.post(event) }
+
+        assertTrue(event.isCanceled)
+    }
+
+    @Test
+    fun `listeners run in priority order`() {
+        val order = mutableListOf<String>()
+        val subscriptions = listOf(
+            TradeInterceptor.onTradeAttempt { order.add("normal") },
+            TradeInterceptor.onTradeAttempt(Priority.HIGHEST) { order.add("highest") }
+        )
+
+        CobblemonEvents.TRADE_EVENT_PRE.post(TradeEvent.Pre(participant(), mock(), participant(), mock()))
+        subscriptions.forEach { it.unsubscribe() }
+
+        assertEquals(listOf("highest", "normal"), order)
     }
 }

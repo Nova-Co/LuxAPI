@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.pokeball
 
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.cobblemon.mod.common.api.events.pokeball.PokemonCatchRateEvent
 import com.cobblemon.mod.common.api.events.CobblemonEvents
@@ -8,6 +9,7 @@ import com.cobblemon.mod.common.api.pokeball.catching.calculators.CaptureCalcula
 import com.cobblemon.mod.common.api.pokeball.catching.calculators.CaptureCalculators
 import com.cobblemon.mod.common.pokeball.PokeBall
 import com.cobblemon.mod.common.util.cobblemonResource
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 
 /**
  * Query wrapper around Cobblemon's [PokeBalls] registry, plus runtime registration of
@@ -42,10 +44,15 @@ object PokeballManager {
     /**
      * Registers a listener that runs while a thrown ball's catch rate is calculated.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param listener Changes the event's catchRate to make the catch easier or harder.
      */
-    fun onCatchRate(listener: (PokemonCatchRateEvent) -> Unit): ObservableSubscription<PokemonCatchRateEvent> =
-        CobblemonEvents.POKEMON_CATCH_RATE.subscribe { listener(it) }
+    @JvmOverloads
+    fun onCatchRate(
+        priority: Priority = Priority.NORMAL,
+        listener: (PokemonCatchRateEvent) -> Unit
+    ): ObservableSubscription<PokemonCatchRateEvent> =
+        CobblemonEvents.POKEMON_CATCH_RATE.subscribeSafely(priority, listener)
 
     /**
      * Registers a custom [CaptureCalculator] so it can be selected by id via

@@ -1,11 +1,13 @@
 package com.novaco.luxapi.cobblemon.battle
 
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.events.battles.BattleEndedEvent
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.battles.BattleFleeAttemptEvent
 import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxTask
 import java.util.UUID
@@ -65,19 +67,29 @@ object BattleInterceptor {
      * [BattleFleeAttemptEvent] carries no cancel state, so this is a notification hook
      * only, same shape as [com.novaco.luxapi.cobblemon.apricorn.ApricornManager.onApricornHarvested].
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param listener Runs once per flee.
      */
-    fun onBattleFlee(listener: (BattleFleeAttemptEvent) -> Unit): ObservableSubscription<BattleFleeAttemptEvent> {
-        return CobblemonEvents.BATTLE_FLEE_ATTEMPT.subscribe { event -> listener(event) }
+    @JvmOverloads
+    fun onBattleFlee(
+        priority: Priority = Priority.NORMAL,
+        listener: (BattleFleeAttemptEvent) -> Unit
+    ): ObservableSubscription<BattleFleeAttemptEvent> {
+        return CobblemonEvents.BATTLE_FLEE_ATTEMPT.subscribeSafely(priority, listener)
     }
 
     /**
      * Registers a listener that runs when any battle ends, however it ended.
      *
+     * @param priority When this listener runs. Higher priorities run first.
      * @param listener Reads the outcome from the event's result, and the battle's winners and losers.
      */
-    fun onBattleEnded(listener: (BattleEndedEvent) -> Unit): ObservableSubscription<BattleEndedEvent> =
-        CobblemonEvents.BATTLE_ENDED.subscribe { listener(it) }
+    @JvmOverloads
+    fun onBattleEnded(
+        priority: Priority = Priority.NORMAL,
+        listener: (BattleEndedEvent) -> Unit
+    ): ObservableSubscription<BattleEndedEvent> =
+        CobblemonEvents.BATTLE_ENDED.subscribeSafely(priority, listener)
 
     /** Stops this battle's poll task (if any) and clears its registered triggers. Call on battle end. */
     fun unregister(battle: PokemonBattle) {

@@ -1,11 +1,13 @@
 package com.novaco.luxapi.cobblemon.apricorn
 
+import com.cobblemon.mod.common.api.Priority
 import com.cobblemon.mod.common.api.apricorn.Apricorn
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.farming.ApricornHarvestEvent
 import com.cobblemon.mod.common.api.reactive.ObservableSubscription
 import com.cobblemon.mod.common.block.ApricornBlock
 import com.cobblemon.mod.common.item.ApricornItem
+import com.novaco.luxapi.cobblemon.hooks.subscribeSafely
 import net.minecraft.world.item.BlockItem
 
 /**
@@ -36,8 +38,14 @@ object ApricornManager {
      * Registers a listener that runs every time a player harvests an apricorn from a
      * tree. Purely a notification hook — [ApricornHarvestEvent] has no cancel state,
      * so a listener can observe but not prevent the harvest.
+     *
+     * @param priority When this listener runs. Higher priorities run first.
      */
-    fun onApricornHarvested(listener: (ApricornHarvestEvent) -> Unit): ObservableSubscription<ApricornHarvestEvent> {
-        return CobblemonEvents.APRICORN_HARVESTED.subscribe { event -> listener(event) }
+    @JvmOverloads
+    fun onApricornHarvested(
+        priority: Priority = Priority.NORMAL,
+        listener: (ApricornHarvestEvent) -> Unit
+    ): ObservableSubscription<ApricornHarvestEvent> {
+        return CobblemonEvents.APRICORN_HARVESTED.subscribeSafely(priority, listener)
     }
 }
