@@ -18,26 +18,26 @@ interface LuxScheduler {
 
     /**
      * Schedules a task to run on the main thread after a specific delay.
-     * @param delay The delay in Minecraft ticks (20 ticks = 1 second).
+     * @param delayTicks The delay in Minecraft ticks (20 ticks = 1 second).
      */
-    fun runLater(delay: Long, runnable: Runnable): LuxTask
+    fun runLater(delayTicks: Long, runnable: Runnable): LuxTask
 
     /**
      * Schedules a task to run asynchronously after a specific delay.
      */
-    fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask
+    fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask
 
     /**
      * Schedules a repeating task on the main thread.
-     * @param delay Initial delay before the first run.
-     * @param period Time between subsequent executions.
+     * @param delayTicks Ticks before the first run.
+     * @param periodTicks Ticks between two runs.
      */
-    fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask
+    fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask
 
     /**
      * Schedules a repeating task on an asynchronous thread pool.
      */
-    fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask
+    fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask
 
     /**
      * Cancels all tasks currently managed by this scheduler.

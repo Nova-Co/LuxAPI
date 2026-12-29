@@ -14,7 +14,7 @@ import java.util.UUID
  */
 class DummyChatPlayer(override val name: String) : LuxPlayer {
     override val uniqueId: UUID = UUID.randomUUID()
-    override val parent: Any = Any()
+    override val handle: Any = Any()
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
 

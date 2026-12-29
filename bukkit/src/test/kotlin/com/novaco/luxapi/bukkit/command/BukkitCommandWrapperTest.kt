@@ -29,7 +29,7 @@ class BukkitCommandWrapperTest {
 
         @SubCommand("go")
         fun go(player: LuxPlayer, @Arg("place", suggestions = ["spider cave", "mine"]) place: String) {
-            calls.add(player.parent)
+            calls.add(player.handle)
             calls.add(place)
         }
 

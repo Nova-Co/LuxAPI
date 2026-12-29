@@ -92,13 +92,13 @@ class NeoForgeLuxScheduler : LuxScheduler {
 
     override fun runAsync(runnable: Runnable): LuxTask = schedule(0, 0, true, runnable)
 
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask = schedule(delay, 0, false, runnable)
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = schedule(delayTicks, 0, false, runnable)
 
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = schedule(delay, 0, true, runnable)
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = schedule(delayTicks, 0, true, runnable)
 
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask = schedule(delay, period, false, runnable)
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask = schedule(delayTicks, periodTicks, false, runnable)
 
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask = schedule(delay, period, true, runnable)
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask = schedule(delayTicks, periodTicks, true, runnable)
 
     override fun cancelAll() {
         activeTasks.values.forEach { it.task.cancel() }

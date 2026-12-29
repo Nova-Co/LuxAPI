@@ -15,13 +15,13 @@ class NeoForgePaginatedGui(
 ) : NeoForgeGui(title, rows, staticItems, panes), PaginatedGui {
 
     /**
-     * Creates a GUI that spreads [globalItems] over [contentSlots].
+     * Creates a GUI that spreads [pagedItems] over [contentSlots].
      */
     constructor(
         title: String,
         rows: Int,
         staticItems: Map<Int, GuiItem>,
-        globalItems: List<GuiItem>,
+        pagedItems: List<GuiItem>,
         contentSlots: List<Int>
-    ) : this(title, rows, staticItems, listOf(GuiPane.of(contentSlots, globalItems)))
+    ) : this(title, rows, staticItems, listOf(GuiPane.of(contentSlots, pagedItems)))
 }

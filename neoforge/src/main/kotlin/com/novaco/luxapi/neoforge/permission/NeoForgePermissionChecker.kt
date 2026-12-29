@@ -64,7 +64,7 @@ class NeoForgePermissionChecker : PermissionChecker {
      * @return true if granted; false if denied or if the sender type is not recognised.
      */
     override fun has(sender: CommandSender, node: String): Boolean {
-        val player = (sender as? LuxPlayer)?.parent as? ServerPlayer
+        val player = (sender as? LuxPlayer)?.handle as? ServerPlayer
         if (player != null) return resolve(player, node)
         if (sender is MinecraftCommandSender) {
             val runner = sender.source.entity as? ServerPlayer

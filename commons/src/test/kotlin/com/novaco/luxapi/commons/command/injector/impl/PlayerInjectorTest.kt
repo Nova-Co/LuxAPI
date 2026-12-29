@@ -13,7 +13,7 @@ import java.util.UUID
  * A dummy player strictly for testing injector lookups by matching specific names.
  */
 class DummyCommandPlayer(override val uniqueId: UUID, override val name: String) : LuxPlayer {
-    override val parent: Any = Any()
+    override val handle: Any = Any()
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
 

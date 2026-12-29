@@ -8,6 +8,8 @@ import com.novaco.luxapi.commons.gui.TestGui
 import com.novaco.luxapi.commons.gui.TestPagedBuilder
 import com.novaco.luxapi.commons.gui.TestPlayer
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -15,7 +17,7 @@ import java.io.File
 
 @Config("menu.yml")
 class MenuFileConfig : LuxConfig() {
-    var menu: PaginatedConfigGuiInterface = PaginatedConfigGuiInterface()
+    var menu: PaginatedConfigMenu = PaginatedConfigMenu()
 }
 
 /**
@@ -41,7 +43,7 @@ class OldConfigKeysTest {
 
         assertEquals("minecraft:clock", item.toGuiItem(player)?.material)
         assertEquals("minecraft:compass", item.nextFrameGuiItem(player)?.material)
-        assertEquals("minecraft:apple", (item.clickActions.single() as GiveItemClickAction).item.type)
+        assertEquals("minecraft:apple", (item.clickActions.single() as GiveItemClickAction).item.material)
         assertEquals("minecraft:paper", gui.shownTo.getValue(player.screen)[9]?.material)
     }
 
@@ -69,7 +71,32 @@ class OldConfigKeysTest {
         assertEquals(listOf("minecraft:emerald", "minecraft:coal"), menu.items.map { it.toGuiItem(player)?.material })
     }
 
-    private fun load(yaml: String): PaginatedConfigGuiInterface {
+    @Test
+    fun `an old menu file is saved with the new keys`() {
+        load(OLD_MENU)
+
+        val saved = File(folder, "menu.yml").readText()
+
+        assertTrue(listOf("paper", "clock", "compass", "apple").all { "material: minecraft:$it" in saved }, saved)
+        assertFalse(listOf("type: minecraft:", "global-items").any { it in saved }, saved)
+        assertEquals("minecraft:clock", load(saved).items.single().material)
+    }
+
+    @Test
+    fun `the new key wins when a file has both`() {
+        val menu = load(
+            """
+            menu:
+              items:
+              - material: minecraft:clock
+                type: minecraft:stick
+            """
+        )
+
+        assertEquals("minecraft:clock", menu.items.single().material)
+    }
+
+    private fun load(yaml: String): PaginatedConfigMenu {
         File(folder, "menu.yml").writeText(yaml.trimIndent())
         return ConfigService.load(MenuFileConfig::class.java, folder).menu
     }

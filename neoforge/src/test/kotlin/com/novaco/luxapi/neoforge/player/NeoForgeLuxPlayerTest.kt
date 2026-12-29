@@ -51,7 +51,7 @@ class NeoForgeLuxPlayerTest {
         // 4. Verify properties
         assertEquals("ForgeTester", luxPlayer.name)
         assertEquals(playerUuid, luxPlayer.uniqueId)
-        assertEquals(mockPlayer, luxPlayer.parent, "The parent must expose the raw ServerPlayer instance.")
+        assertEquals(mockPlayer, luxPlayer.handle, "The parent must expose the raw ServerPlayer instance.")
         assertEquals("en_us", luxPlayer.locale)
         assertEquals(150.5, luxPlayer.position.x)
         assertEquals(64.0, luxPlayer.position.y)

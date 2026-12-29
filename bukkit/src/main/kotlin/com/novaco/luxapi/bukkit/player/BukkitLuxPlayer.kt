@@ -30,7 +30,7 @@ class BukkitLuxPlayer(private val bukkitPlayer: Player) : LuxPlayer {
     override val uniqueId: UUID
         get() = bukkitPlayer.uniqueId
 
-    override val parent: Any
+    override val handle: Any
         get() = bukkitPlayer
 
     override val locale: String

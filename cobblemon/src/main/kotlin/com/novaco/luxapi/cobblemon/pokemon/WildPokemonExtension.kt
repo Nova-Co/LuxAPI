@@ -18,7 +18,7 @@ fun LuxPlayer.spawnWildPokemon(
     distance: Double = 3.0,
     builder: WildPokemonBuilder.() -> Unit
 ): PokemonEntity? {
-    val serverPlayer = this.parent as ServerPlayer
+    val serverPlayer = this.handle as ServerPlayer
     val serverLevel = serverPlayer.serverLevel()
 
     // Calculate position exactly in front of the player (flattened Y-axis to prevent burying)

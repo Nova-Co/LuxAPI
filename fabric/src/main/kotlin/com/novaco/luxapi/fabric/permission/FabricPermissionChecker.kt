@@ -26,7 +26,7 @@ class FabricPermissionChecker : PermissionChecker {
      * @return true if granted; false if denied or if the sender type is not recognised.
      */
     override fun has(sender: CommandSender, node: String): Boolean {
-        val player = (sender as? LuxPlayer)?.parent as? ServerPlayer
+        val player = (sender as? LuxPlayer)?.handle as? ServerPlayer
         if (player != null) return check(player.createCommandSourceStack(), node, PLAYER_FLOOR_LEVEL)
         if (sender is MinecraftCommandSender) return check(sender.source, node, NON_PLAYER_FLOOR_LEVEL)
         return false

@@ -23,23 +23,23 @@ class BukkitLuxScheduler(private val plugin: Plugin) : LuxScheduler {
         return BukkitLuxTask(task, isAsync = true)
     }
 
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask {
-        val task = plugin.server.scheduler.runTaskLater(plugin, runnable, delay)
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask {
+        val task = plugin.server.scheduler.runTaskLater(plugin, runnable, delayTicks)
         return BukkitLuxTask(task, isAsync = false)
     }
 
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask {
-        val task = plugin.server.scheduler.runTaskLaterAsynchronously(plugin, runnable, delay)
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask {
+        val task = plugin.server.scheduler.runTaskLaterAsynchronously(plugin, runnable, delayTicks)
         return BukkitLuxTask(task, isAsync = true)
     }
 
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask {
-        val task = plugin.server.scheduler.runTaskTimer(plugin, runnable, delay, period)
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
+        val task = plugin.server.scheduler.runTaskTimer(plugin, runnable, delayTicks, periodTicks)
         return BukkitLuxTask(task, isAsync = false)
     }
 
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask {
-        val task = plugin.server.scheduler.runTaskTimerAsynchronously(plugin, runnable, delay, period)
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
+        val task = plugin.server.scheduler.runTaskTimerAsynchronously(plugin, runnable, delayTicks, periodTicks)
         return BukkitLuxTask(task, isAsync = true)
     }
 

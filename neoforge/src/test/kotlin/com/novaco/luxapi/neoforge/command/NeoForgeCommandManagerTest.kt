@@ -177,6 +177,6 @@ class NeoForgeCommandManagerTest {
         whenever(source.hasPermission(4)).thenReturn(true)
         assertTrue(root.canUse(source))
         dispatcher.execute("luxsecured", source)
-        assertSame(player, (command.sender as NeoForgeLuxPlayer).parent)
+        assertSame(player, (command.sender as NeoForgeLuxPlayer).handle)
     }
 }

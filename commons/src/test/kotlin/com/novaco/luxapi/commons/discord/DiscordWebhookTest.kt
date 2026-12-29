@@ -4,18 +4,18 @@ import com.google.gson.JsonObject
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
-class DiscordWebHookTest {
+class DiscordWebhookTest {
 
     @Test
     fun `test webhook payload generation without executing network request`() {
-        val webhook = DiscordWebHook("http://dummy-url.local")
+        val webhook = DiscordWebhook("http://dummy-url.local")
             .setContent("Hello World")
             .setUsername("LuxBot")
             .setAvatarUrl("http://example.com/avatar.png")
             .addEmbed(DiscordEmbed().setTitle("Test Embed"))
 
         // Use reflection to access and test the private buildJsonPayload method
-        val buildMethod = DiscordWebHook::class.java.getDeclaredMethod("buildJsonPayload")
+        val buildMethod = DiscordWebhook::class.java.getDeclaredMethod("buildJsonPayload")
         buildMethod.isAccessible = true
 
         val payload = buildMethod.invoke(webhook) as JsonObject

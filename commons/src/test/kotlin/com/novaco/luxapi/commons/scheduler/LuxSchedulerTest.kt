@@ -38,26 +38,26 @@ class MockLuxScheduler : LuxScheduler {
         return task
     }
 
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask {
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask {
         val task = MockLuxTask(taskIdCounter++, false)
         activeTasks.add(task)
 
         // Simulate Minecraft ticks (1 tick = 50ms)
         Thread {
-            Thread.sleep(delay * 50L)
+            Thread.sleep(delayTicks * 50L)
             if (!task.isCancelled) runnable.run()
         }.start()
 
         return task
     }
 
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = runLater(delay, runnable)
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = runLater(delayTicks, runnable)
 
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask {
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
         throw NotImplementedError("Repeating tasks are not tested in this mock.")
     }
 
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask {
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
         throw NotImplementedError("Repeating tasks are not tested in this mock.")
     }
 

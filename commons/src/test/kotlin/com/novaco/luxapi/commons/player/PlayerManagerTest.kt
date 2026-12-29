@@ -16,7 +16,7 @@ class PlayerManagerTest {
     private open class OldPlayer : LuxPlayer {
         override val name = "Steve"
         override val uniqueId: UUID = UUID.randomUUID()
-        override val parent: Any = this
+        override val handle: Any = this
         override val locale = "en_us"
         override val position = Vector3D(0.0, 0.0, 0.0)
         override fun sendMessage(message: String) = Unit

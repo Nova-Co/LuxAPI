@@ -95,7 +95,7 @@ class FabricGuiTest {
     fun `test gui open triggers native menu provider`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         val gui = FabricGui("Test", 1, emptyMap())
         gui.open(mockLuxPlayer)
@@ -110,7 +110,7 @@ class FabricGuiTest {
         val mockLuxPlayer = mock<FabricLuxPlayer>()
         val mockContainerMenu = mock<AbstractContainerMenu>()
 
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         // Public field mapping for Minecraft 1.21.1
         val menuField = ServerPlayer::class.java.getField("containerMenu")
@@ -140,7 +140,7 @@ class FabricGuiTest {
     fun `test hasViewers reflects open and close`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
         stubContainerMenu(mockServerPlayer)
 
         val gui = FabricGui("Viewer Test", 1, emptyMap())
@@ -157,7 +157,7 @@ class FabricGuiTest {
     fun `test onViewerRemoved untracks a client-initiated close without calling close`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
         stubContainerMenu(mockServerPlayer)
 
         val gui = FabricGui("Viewer Test", 1, emptyMap())
@@ -174,12 +174,12 @@ class FabricGuiTest {
     fun `test refreshAll synchronizes every tracked viewer`() {
         val firstServerPlayer = mock<ServerPlayer>()
         val firstLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(firstLuxPlayer.parent).thenReturn(firstServerPlayer)
+        whenever(firstLuxPlayer.handle).thenReturn(firstServerPlayer)
         val firstContainerMenu = stubContainerMenu(firstServerPlayer)
 
         val secondServerPlayer = mock<ServerPlayer>()
         val secondLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(secondLuxPlayer.parent).thenReturn(secondServerPlayer)
+        whenever(secondLuxPlayer.handle).thenReturn(secondServerPlayer)
         val secondContainerMenu = stubContainerMenu(secondServerPlayer)
 
         val gui = FabricGui("Refresh All Test", 1, emptyMap())

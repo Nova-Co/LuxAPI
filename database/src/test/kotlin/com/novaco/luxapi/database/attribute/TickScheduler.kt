@@ -50,15 +50,15 @@ class TickScheduler : LuxScheduler {
         return Task(runnable)
     }
 
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask =
-        Task(runnable, period).also(repeating::add)
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
+        Task(runnable, periodTicks).also(repeating::add)
 
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask =
-        runRepeating(delay, period, runnable)
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
+        runRepeating(delayTicks, periodTicks, runnable)
 
     override fun runAsync(runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
     override fun cancelAll() {}
 
     /**

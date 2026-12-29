@@ -24,7 +24,7 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
  * one manual entry point instead of an explicit `MenuRegistry.register()` call per menu.
  */
 @ConfigSerializable
-open class ConfigGuiInterface {
+open class ConfigMenu {
 
     enum class FillType { NONE, BLOCK, ALTERNATING, CHECKERED }
 
@@ -75,3 +75,9 @@ open class ConfigGuiInterface {
         }
     }
 }
+
+/**
+ * Old name of [ConfigMenu].
+ */
+@Deprecated("Renamed.", ReplaceWith("ConfigMenu", "com.novaco.luxapi.commons.config.gui.ConfigMenu"))
+typealias ConfigGuiInterface = ConfigMenu

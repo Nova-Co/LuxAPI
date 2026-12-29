@@ -96,7 +96,7 @@ class NeoForgeGuiTest {
     fun `test gui open triggers native menu provider`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         val gui = NeoForgeGui("Test", 1, emptyMap())
         gui.open(mockLuxPlayer)
@@ -111,7 +111,7 @@ class NeoForgeGuiTest {
         val mockLuxPlayer = mock<NeoForgeLuxPlayer>()
         val mockContainerMenu = mock<AbstractContainerMenu>()
 
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         // Use Reflection to safely set the public containerMenu field
         val menuField = ServerPlayer::class.java.getField("containerMenu")
@@ -141,7 +141,7 @@ class NeoForgeGuiTest {
     fun `test hasViewers reflects open and close`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
         stubContainerMenu(mockServerPlayer)
 
         val gui = NeoForgeGui("Viewer Test", 1, emptyMap())
@@ -158,7 +158,7 @@ class NeoForgeGuiTest {
     fun `test onViewerRemoved untracks a client-initiated close without calling close`() {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
         stubContainerMenu(mockServerPlayer)
 
         val gui = NeoForgeGui("Viewer Test", 1, emptyMap())
@@ -175,12 +175,12 @@ class NeoForgeGuiTest {
     fun `test refreshAll synchronizes every tracked viewer`() {
         val firstServerPlayer = mock<ServerPlayer>()
         val firstLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(firstLuxPlayer.parent).thenReturn(firstServerPlayer)
+        whenever(firstLuxPlayer.handle).thenReturn(firstServerPlayer)
         val firstContainerMenu = stubContainerMenu(firstServerPlayer)
 
         val secondServerPlayer = mock<ServerPlayer>()
         val secondLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(secondLuxPlayer.parent).thenReturn(secondServerPlayer)
+        whenever(secondLuxPlayer.handle).thenReturn(secondServerPlayer)
         val secondContainerMenu = stubContainerMenu(secondServerPlayer)
 
         val gui = NeoForgeGui("Refresh All Test", 1, emptyMap())

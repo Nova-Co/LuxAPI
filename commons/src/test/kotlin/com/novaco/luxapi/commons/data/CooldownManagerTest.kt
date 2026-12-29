@@ -31,7 +31,7 @@ class CooldownManagerTest {
 
         // It should be on cooldown immediately
         assertTrue(cooldownManager.isOnCooldown(testPlayerId), "Player should be on cooldown")
-        assertTrue(cooldownManager.getRemainingTime(testPlayerId) > 0, "Remaining time should be greater than 0")
+        assertTrue(cooldownManager.remainingMillis(testPlayerId) > 0, "Remaining time should be greater than 0")
     }
 
     @Test
@@ -44,7 +44,7 @@ class CooldownManagerTest {
 
         // It should no longer be on cooldown
         assertFalse(cooldownManager.isOnCooldown(testPlayerId), "Cooldown should have expired")
-        assertEquals(0L, cooldownManager.getRemainingTime(testPlayerId), "Remaining time should be exactly 0")
+        assertEquals(0L, cooldownManager.remainingMillis(testPlayerId), "Remaining time should be exactly 0")
     }
 
     @Test

@@ -337,7 +337,7 @@ class DialogueBuilder {
      */
     @JvmOverloads
     fun buildAndOpen(player: LuxPlayer, npc: NPCEntity? = null): ActiveDialogue {
-        val serverPlayer = player.parent as ServerPlayer
+        val serverPlayer = player.handle as ServerPlayer
         val dialogue = buildDialogue()
         return if (npc != null) {
             DialogueManager.startDialogue(serverPlayer, npc, dialogue)
@@ -370,7 +370,7 @@ class DialogueBuilder {
         @JvmOverloads
         fun openRegistered(id: String, player: LuxPlayer, npc: NPCEntity? = null): ActiveDialogue? {
             val dialogue = Dialogues.dialogues[ResourceLocation.parse(id)] ?: return null
-            val serverPlayer = player.parent as ServerPlayer
+            val serverPlayer = player.handle as ServerPlayer
             return if (npc != null) {
                 DialogueManager.startDialogue(serverPlayer, npc, dialogue)
             } else {

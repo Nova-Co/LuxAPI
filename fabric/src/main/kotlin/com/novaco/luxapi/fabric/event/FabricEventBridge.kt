@@ -71,7 +71,7 @@ object FabricEventBridge {
             val component = Component.literal(event.getRenderedMessage())
 
             event.recipients.forEach { target ->
-                val targetServerPlayer = target.parent as ServerPlayer
+                val targetServerPlayer = target.handle as ServerPlayer
                 targetServerPlayer.sendSystemMessage(component)
             }
 

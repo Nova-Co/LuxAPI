@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  * [action.OpenMenuClickAction]/[action.BackClickAction]/[action.RefreshMenuClickAction] use — a
  * menu built and opened without going through here (e.g. a command handler's very first
  * `menu.populate(...).build().open(player)`) won't participate in back-navigation or fire
- * [ConfigGuiInterface.onOpen].
+ * [ConfigMenu.onOpen].
  *
  * The back-stack holds the last 32 menus and starts empty again when a menu is opened after the
  * player left the previous one.
@@ -82,14 +82,14 @@ object MenuNavigator {
         clear(event.player)
     }
 
-    private fun find(menuId: String): ConfigGuiInterface? {
+    private fun find(menuId: String): ConfigMenu? {
         val menu = MenuRegistry.get(menuId)
         if (menu == null) logger.warn("Menu '{}' is not registered, so it was not opened", menuId)
         return menu
     }
 
-    private fun show(menu: ConfigGuiInterface, player: LuxPlayer, trail: Trail) {
-        val builder = if (menu is PaginatedConfigGuiInterface) {
+    private fun show(menu: ConfigMenu, player: LuxPlayer, trail: Trail) {
+        val builder = if (menu is PaginatedConfigMenu) {
             menu.populatePaginated(LuxAPI.createPaginatedMenu(), player)
         } else {
             menu.populate(LuxAPI.createMenu(), player)

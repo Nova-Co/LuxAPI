@@ -41,24 +41,24 @@ open class BukkitGui @JvmOverloads constructor(
         surface.setItem(slot, item?.let(::buildItemStack))
     }
 
-    override fun canView(player: LuxPlayer): Boolean = (player.parent as? Player)?.isOnline == true
+    override fun canView(player: LuxPlayer): Boolean = (player.handle as? Player)?.isOnline == true
 
     override fun isShowing(player: LuxPlayer): Boolean {
-        val holder = (player.parent as? Player)?.openInventory?.topInventory?.holder as? LuxGuiHolder
+        val holder = (player.handle as? Player)?.openInventory?.topInventory?.holder as? LuxGuiHolder
         return holder?.gui === this
     }
 
     override fun show(player: LuxPlayer, surface: Inventory) {
-        val bukkitPlayer = player.parent as Player
+        val bukkitPlayer = player.handle as Player
         if (bukkitPlayer.openInventory(surface) == null) viewerLeft(bukkitPlayer)
     }
 
     override fun sync(player: LuxPlayer) {
-        (player.parent as Player).updateInventory()
+        (player.handle as Player).updateInventory()
     }
 
     override fun hide(player: LuxPlayer) {
-        (player.parent as Player).closeInventory()
+        (player.handle as Player).closeInventory()
     }
 
     /**

@@ -18,16 +18,16 @@ import java.net.URL
  *
  * @param webhookUrl The destination URL provided by Discord.
  */
-class DiscordWebHook(private val webhookUrl: String) {
+class DiscordWebhook(private val webhookUrl: String) {
 
     companion object {
         /** Max time to wait while establishing the connection to Discord, in milliseconds. */
         private const val CONNECT_TIMEOUT_MS = 5_000
         /** Max time to wait for Discord's response after the request is sent, in milliseconds. */
         private const val READ_TIMEOUT_MS = 5_000
-        /** Shared, isolated executor for every [DiscordWebHook] request across the JVM. */
+        /** Shared, isolated executor for every [DiscordWebhook] request across the JVM. */
         private val EXECUTOR = AsyncUtils.newExecutor("LuxAPI-Discord")
-        private val logger = LoggerFactory.getLogger(DiscordWebHook::class.java)
+        private val logger = LoggerFactory.getLogger(DiscordWebhook::class.java)
     }
 
     private var content: String? = null
@@ -41,7 +41,7 @@ class DiscordWebHook(private val webhookUrl: String) {
      * @param content The text message.
      * @return This webhook instance for chaining.
      */
-    fun setContent(content: String): DiscordWebHook = apply {
+    fun setContent(content: String): DiscordWebhook = apply {
         this.content = content
     }
 
@@ -51,7 +51,7 @@ class DiscordWebHook(private val webhookUrl: String) {
      * @param username The custom username to display.
      * @return This webhook instance for chaining.
      */
-    fun setUsername(username: String): DiscordWebHook = apply {
+    fun setUsername(username: String): DiscordWebhook = apply {
         this.username = username
     }
 
@@ -61,7 +61,7 @@ class DiscordWebHook(private val webhookUrl: String) {
      * @param avatarUrl The URL of the custom avatar image.
      * @return This webhook instance for chaining.
      */
-    fun setAvatarUrl(avatarUrl: String): DiscordWebHook = apply {
+    fun setAvatarUrl(avatarUrl: String): DiscordWebhook = apply {
         this.avatarUrl = avatarUrl
     }
 
@@ -72,15 +72,21 @@ class DiscordWebHook(private val webhookUrl: String) {
      * @param embed The constructed DiscordEmbed.
      * @return This webhook instance for chaining.
      */
-    fun addEmbed(embed: DiscordEmbed): DiscordWebHook = apply {
+    fun addEmbed(embed: DiscordEmbed): DiscordWebhook = apply {
         this.embeds.add(embed)
     }
 
     /**
-     * Executes the HTTP POST request to Discord asynchronously.
+     * Old name of [send].
+     */
+    @Deprecated("Renamed.", ReplaceWith("send()"))
+    fun executeAsync() = send()
+
+    /**
+     * Sends the message to Discord without blocking the calling thread.
      * Logs an error (via slf4j) if the connection or payload fails.
      */
-    fun executeAsync() {
+    fun send() {
         AsyncUtils.runAsync(EXECUTOR) {
             try {
                 val url = URL(webhookUrl)
@@ -133,3 +139,9 @@ class DiscordWebHook(private val webhookUrl: String) {
         return payload
     }
 }
+
+/**
+ * Old name of [DiscordWebhook].
+ */
+@Deprecated("Renamed.", ReplaceWith("DiscordWebhook", "com.novaco.luxapi.commons.discord.DiscordWebhook"))
+typealias DiscordWebHook = DiscordWebhook

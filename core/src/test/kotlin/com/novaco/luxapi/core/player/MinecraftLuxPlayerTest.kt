@@ -108,11 +108,11 @@ class MinecraftLuxPlayerTest {
         val respawned = nativePlayer()
         `when`(respawned.x).thenReturn(5.0)
         `when`(native.isRemoved).thenReturn(true)
-        assertSame(native, player.parent)
+        assertSame(native, player.handle)
 
         `when`(playerList.getPlayer(uuid)).thenReturn(respawned)
 
-        assertSame(respawned, player.parent)
+        assertSame(respawned, player.handle)
         assertEquals(5.0, player.position.x)
         player.sendMessage("hi")
         verify(respawned).sendSystemMessage(Component.literal("hi"))

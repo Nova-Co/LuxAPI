@@ -24,7 +24,7 @@ class FabricPaginatedGuiTest {
     private fun createMockPlayer(): FabricLuxPlayer {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<FabricLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         // Setup dummy container menu for refresh logic
         val mockContainerMenu = mock<net.minecraft.world.inventory.AbstractContainerMenu>()
@@ -37,15 +37,15 @@ class FabricPaginatedGuiTest {
 
     @Test
     fun `test pagination math and page boundaries`() {
-        // Create 10 global items
-        val globalItems = List(10) { GuiItem("minecraft:stone") }
+        // Create 10 paged items
+        val pagedItems = List(10) { GuiItem("minecraft:stone") }
         // 4 slots available per page
         val contentSlots = listOf(10, 11, 12, 13)
 
         val gui = FabricPaginatedGuiBuilder()
             .title("Paginated")
             .rows(3)
-            .globalItems(globalItems)
+            .pagedItems(pagedItems)
             .contentSlots(contentSlots)
             .build() as FabricPaginatedGui
 
@@ -65,7 +65,7 @@ class FabricPaginatedGuiTest {
 
     @Test
     fun `test slot rendering updates container accurately`() {
-        val globalItems = listOf(
+        val pagedItems = listOf(
             GuiItem("minecraft:apple"),
             GuiItem("minecraft:stick"),
             GuiItem("minecraft:diamond")
@@ -73,7 +73,7 @@ class FabricPaginatedGuiTest {
         // 2 slots per page
         val contentSlots = listOf(0, 1)
 
-        val gui = FabricPaginatedGui("Test", 1, emptyMap(), globalItems, contentSlots)
+        val gui = FabricPaginatedGui("Test", 1, emptyMap(), pagedItems, contentSlots)
         val player = createMockPlayer()
 
         // Page 0 (Items 0 and 1)

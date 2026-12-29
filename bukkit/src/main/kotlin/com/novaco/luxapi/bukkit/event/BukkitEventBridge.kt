@@ -85,7 +85,7 @@ class BukkitEventBridge(private val plugin: Plugin, private val playerManager: B
 
         val renderedText = luxEvent.getRenderedMessage()
         luxEvent.recipients.forEach { recipient ->
-            (recipient.parent as? Player)?.sendMessage(renderedText)
+            (recipient.handle as? Player)?.sendMessage(renderedText)
         }
     }
 }

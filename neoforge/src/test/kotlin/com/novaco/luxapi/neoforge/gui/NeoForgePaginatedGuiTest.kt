@@ -24,7 +24,7 @@ class NeoForgePaginatedGuiTest {
     private fun createMockPlayer(): NeoForgeLuxPlayer {
         val mockServerPlayer = mock<ServerPlayer>()
         val mockLuxPlayer = mock<NeoForgeLuxPlayer>()
-        whenever(mockLuxPlayer.parent).thenReturn(mockServerPlayer)
+        whenever(mockLuxPlayer.handle).thenReturn(mockServerPlayer)
 
         // Setup dummy container menu for refresh logic using Reflection
         val mockContainerMenu = mock<net.minecraft.world.inventory.AbstractContainerMenu>()
@@ -37,13 +37,13 @@ class NeoForgePaginatedGuiTest {
 
     @Test
     fun `test pagination math and page boundaries`() {
-        val globalItems = List(10) { GuiItem("minecraft:stone") }
+        val pagedItems = List(10) { GuiItem("minecraft:stone") }
         val contentSlots = listOf(10, 11, 12, 13) // 4 slots available per page
 
         val gui = NeoForgePaginatedGuiBuilder()
             .title("Paginated")
             .rows(3)
-            .globalItems(globalItems)
+            .pagedItems(pagedItems)
             .contentSlots(contentSlots)
             .build() as NeoForgePaginatedGui
 
@@ -63,14 +63,14 @@ class NeoForgePaginatedGuiTest {
 
     @Test
     fun `test slot rendering updates container accurately`() {
-        val globalItems = listOf(
+        val pagedItems = listOf(
             GuiItem("minecraft:apple"),
             GuiItem("minecraft:stick"),
             GuiItem("minecraft:diamond")
         )
         val contentSlots = listOf(0, 1) // 2 slots per page
 
-        val gui = NeoForgePaginatedGui("Test", 1, emptyMap(), globalItems, contentSlots)
+        val gui = NeoForgePaginatedGui("Test", 1, emptyMap(), pagedItems, contentSlots)
         val player = createMockPlayer()
 
         // Page 0 (Items 0 and 1)

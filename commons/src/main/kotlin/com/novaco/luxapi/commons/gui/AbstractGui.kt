@@ -109,7 +109,7 @@ abstract class AbstractGui<S : Any>(
 
     override fun open(player: LuxPlayer) {
         if (!canView(player)) return
-        val viewer = player.parent
+        val viewer = player.handle
         if (viewer in closingViewers) {
             LuxAPI.getScheduler().run { open(player) }
             return
@@ -135,7 +135,7 @@ abstract class AbstractGui<S : Any>(
     override fun close(player: LuxPlayer) {
         if (!canView(player)) return
         hide(player)
-        viewerLeft(player.parent)
+        viewerLeft(player.handle)
     }
 
     /**
@@ -167,7 +167,7 @@ abstract class AbstractGui<S : Any>(
      * @return True if the platform may let the item move, false if the click must be cancelled.
      */
     fun click(player: LuxPlayer, slot: Int, clickType: ClickType): Boolean {
-        val session = sessions[player.parent] ?: return false
+        val session = sessions[player.handle] ?: return false
         val item = itemFor(session, slot) ?: return false
         val pageBefore = session.page
         val itemPage = if (slot in cells) pageBefore else 0
@@ -186,7 +186,7 @@ abstract class AbstractGui<S : Any>(
         }
 
         val step = pageSteps[slot]
-        if (step != null && sessions[player.parent] === session && session.page == pageBefore) {
+        if (step != null && sessions[player.handle] === session && session.page == pageBefore) {
             setPage(player, pageBefore + step)
         }
         return !item.isAsync && !event.isCancelled
@@ -197,7 +197,7 @@ abstract class AbstractGui<S : Any>(
      * they are not viewing this GUI.
      */
     open fun setPage(player: LuxPlayer, page: Int) {
-        val session = sessions[player.parent] ?: return
+        val session = sessions[player.handle] ?: return
         session.page = page.coerceIn(0, getTotalPages() - 1)
         repaint(session)
         sync(player)
@@ -206,7 +206,7 @@ abstract class AbstractGui<S : Any>(
     /**
      * The page [player] is viewing, counted from 0.
      */
-    open fun getCurrentPage(player: LuxPlayer): Int = sessions[player.parent]?.page ?: 0
+    open fun getCurrentPage(player: LuxPlayer): Int = sessions[player.handle]?.page ?: 0
 
     /**
      * The number of pages of the longest paged pane, at least 1.
@@ -224,13 +224,13 @@ abstract class AbstractGui<S : Any>(
     override fun getItem(slot: Int): GuiItem? = items[slot]
 
     override fun getItem(player: LuxPlayer, slot: Int): GuiItem? {
-        val session = sessions[player.parent] ?: return items[slot]
+        val session = sessions[player.handle] ?: return items[slot]
         return itemFor(session, slot)
     }
 
     override fun refresh(player: LuxPlayer) {
         if (!canView(player)) return
-        val session = sessions[player.parent]
+        val session = sessions[player.handle]
         when {
             session != null -> repaint(session)
             cells.isEmpty() -> paint(primarySurface, 0)
@@ -249,7 +249,7 @@ abstract class AbstractGui<S : Any>(
 
     override fun hasViewers(): Boolean = sessions.isNotEmpty()
 
-    override fun isViewing(player: LuxPlayer): Boolean = sessions.containsKey(player.parent)
+    override fun isViewing(player: LuxPlayer): Boolean = sessions.containsKey(player.handle)
 
     internal fun configure(closeHandlers: List<(LuxPlayer) -> Unit>, pageSteps: Map<Int, Int>) {
         this.closeHandlers.addAll(closeHandlers)

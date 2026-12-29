@@ -84,7 +84,7 @@ class NeoForgePermissionCheckerTest {
         val source = mock<CommandSourceStack>()
         whenever(serverPlayer.createCommandSourceStack()).thenReturn(source)
         whenever(source.hasPermission(4)).thenReturn(isOp)
-        return mock<LuxPlayer>().also { whenever(it.parent).thenReturn(serverPlayer) }
+        return mock<LuxPlayer>().also { whenever(it.handle).thenReturn(serverPlayer) }
     }
 
     @Test

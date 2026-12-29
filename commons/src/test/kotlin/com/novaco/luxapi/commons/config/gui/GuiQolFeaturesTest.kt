@@ -36,7 +36,7 @@ import java.util.UUID
 
 private class QolFakePlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
     override val uniqueId: UUID = UUID.randomUUID()
-    override val parent: Any = Any()
+    override val handle: Any = Any()
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
     override val name: String = "Qol"
@@ -131,10 +131,10 @@ class GuiQolFeaturesTest {
     @Test
     fun `animated item cycles frames on repeated calls, independent of which resolved item supplied them`() {
         val item = ConfigMenuItem().apply {
-            type = "minecraft:stone"
+            material = "minecraft:stone"
             refreshTicks = 20
-            frames.add(MenuItemFrame().apply { type = "minecraft:red_wool" })
-            frames.add(MenuItemFrame().apply { type = "minecraft:blue_wool" })
+            frames.add(MenuItemFrame().apply { material = "minecraft:red_wool" })
+            frames.add(MenuItemFrame().apply { material = "minecraft:blue_wool" })
         }
         val player = QolFakePlayer()
 
@@ -146,8 +146,8 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `MenuNavigator open then back returns to the previous menu, refresh reopens the current one`() {
-        val menuA = ConfigGuiInterface().apply { title = "Menu A" }
-        val menuB = ConfigGuiInterface().apply { title = "Menu B" }
+        val menuA = ConfigMenu().apply { title = "Menu A" }
+        val menuB = ConfigMenu().apply { title = "Menu B" }
         MenuRegistry.register("a", menuA)
         MenuRegistry.register("b", menuB)
 
@@ -163,7 +163,7 @@ class GuiQolFeaturesTest {
     @Test
     fun `onOpen fires through MenuNavigator with a synthesized click event`() {
         val player = QolFakePlayer()
-        val menu = ConfigGuiInterface().apply {
+        val menu = ConfigMenu().apply {
             title = "Welcome"
             onOpen.add(SendMessageClickAction().apply { message = "hello" })
         }
@@ -176,8 +176,8 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `OpenMenuClickAction and BackClickAction drive real navigation through a click event`() {
-        val menuA = ConfigGuiInterface().apply { title = "Menu A" }
-        val menuB = ConfigGuiInterface().apply { title = "Menu B" }
+        val menuA = ConfigMenu().apply { title = "Menu A" }
+        val menuB = ConfigMenu().apply { title = "Menu B" }
         MenuRegistry.register("nav-a", menuA)
         MenuRegistry.register("nav-b", menuB)
 
@@ -196,9 +196,9 @@ class GuiQolFeaturesTest {
     @Test
     fun `CooldownClickAction gates later actions and CooldownDisplayRule reflects the same cooldown`() {
         val player = QolFakePlayer()
-        val onCooldownItem = ConfigMenuItem().apply { type = "minecraft:barrier" }
+        val onCooldownItem = ConfigMenuItem().apply { material = "minecraft:barrier" }
         val item = ConfigMenuItem().apply {
-            type = "minecraft:chest"
+            material = "minecraft:chest"
             displayRules.add(CooldownDisplayRule().apply {
                 cooldownId = "crate"
                 this.onCooldownItem = onCooldownItem
@@ -210,12 +210,12 @@ class GuiQolFeaturesTest {
         }
         val event = GuiClickEvent(player, 0, ClickType.LEFT, QolFakeGui())
 
-        assertEquals("minecraft:chest", item.resolve(player)?.type, "Not on cooldown yet — normal item shows.")
+        assertEquals("minecraft:chest", item.resolve(player)?.material, "Not on cooldown yet — normal item shows.")
 
         item.toGuiItem(player)!!.clickHandler?.invoke(event)
         assertEquals(listOf("opened"), player.messages, "First click: not on cooldown, gate passes, message sent.")
 
-        assertEquals("minecraft:barrier", item.resolve(player)?.type, "Now on cooldown — display rule swaps to onCooldownItem.")
+        assertEquals("minecraft:barrier", item.resolve(player)?.material, "Now on cooldown — display rule swaps to onCooldownItem.")
 
         item.toGuiItem(player)!!.clickHandler?.invoke(event)
         assertEquals(listOf("opened"), player.messages, "Second click: gate blocks, no second message.")
@@ -231,23 +231,23 @@ class GuiQolFeaturesTest {
         val player = QolFakePlayer()
 
         val conditionItem = ConfigMenuItem().apply {
-            type = "minecraft:emerald"
+            material = "minecraft:emerald"
             displayRules.add(PlaceholderConditionDisplayRule().apply {
                 placeholder = "%qol_state%"
-                equals = "true"
-                elseItem = ConfigMenuItem().apply { type = "minecraft:coal" }
+                expected = "true"
+                elseItem = ConfigMenuItem().apply { material = "minecraft:coal" }
             })
         }
-        assertEquals("minecraft:emerald", conditionItem.resolve(player)?.type)
+        assertEquals("minecraft:emerald", conditionItem.resolve(player)?.material)
 
         val toggleItem = ConfigMenuItem().apply {
             displayRules.add(ToggleDisplayRule().apply {
                 placeholder = "%qol_state%"
-                trueItem = ConfigMenuItem().apply { type = "minecraft:lime_dye" }
-                falseItem = ConfigMenuItem().apply { type = "minecraft:gray_dye" }
+                trueItem = ConfigMenuItem().apply { material = "minecraft:lime_dye" }
+                falseItem = ConfigMenuItem().apply { material = "minecraft:gray_dye" }
             })
         }
-        assertEquals("minecraft:lime_dye", toggleItem.resolve(player)?.type)
+        assertEquals("minecraft:lime_dye", toggleItem.resolve(player)?.material)
     }
 
     @Test
@@ -255,7 +255,7 @@ class GuiQolFeaturesTest {
         val player = QolFakePlayer()
         val event = GuiClickEvent(player, 0, ClickType.LEFT, QolFakeGui())
 
-        val giveAction = GiveItemClickAction().apply { item = ConfigItemStack().apply { type = "minecraft:apple"; amount = 3 } }
+        val giveAction = GiveItemClickAction().apply { item = ConfigItemStack().apply { material = "minecraft:apple"; amount = 3 } }
         val soundAction = SoundClickAction().apply { sound = "minecraft:entity.player.levelup" }
 
         assertTrue(giveAction.handle(event)) // no-op, no crash
@@ -270,14 +270,14 @@ class GuiQolFeaturesTest {
         soundAction.handle(event)
 
         assertEquals(1, given.size)
-        assertEquals("minecraft:apple", given[0].type)
+        assertEquals("minecraft:apple", given[0].material)
         assertEquals(3, given[0].amount)
         assertEquals(listOf("minecraft:entity.player.levelup"), playedSounds)
     }
 
     @Test
     fun `a menu with an id self-registers on first populate, so OpenMenuClickAction can find it without a manual register call`() {
-        val target = ConfigGuiInterface().apply { id = "self-reg"; title = "Self Registered" }
+        val target = ConfigMenu().apply { id = "self-reg"; title = "Self Registered" }
         val player = QolFakePlayer()
 
         // Shown once directly by application code — the one manual entry point any id-based
@@ -294,7 +294,7 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `MenuNavigator clears a player's navigation state on quit`() {
-        val menu = ConfigGuiInterface().apply { title = "Quit Test" }
+        val menu = ConfigMenu().apply { title = "Quit Test" }
         MenuRegistry.register("quit-test", menu)
         val player = QolFakePlayer()
 
@@ -309,14 +309,14 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `a configured slot outside the menu is logged and skipped`() {
-        val stone = ConfigMenuItem().apply { type = "minecraft:stone"; positions = mutableListOf(0, 40) }
+        val stone = ConfigMenuItem().apply { material = "minecraft:stone"; positions = mutableListOf(0, 40) }
         val clock = ConfigMenuItem().apply {
-            type = "minecraft:clock"
+            material = "minecraft:clock"
             positions = mutableListOf(1, 41)
             refreshTicks = 20
             frames.add(MenuItemFrame())
         }
-        val menu = PaginatedConfigGuiInterface().apply {
+        val menu = PaginatedConfigMenu().apply {
             rows = 1
             items = mutableListOf(stone, clock)
             nextButtonSlot = 42
@@ -341,7 +341,7 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `the back-stack keeps only the most recent menus`() {
-        listOf("cap-a", "cap-b").forEach { MenuRegistry.register(it, ConfigGuiInterface().apply { title = it }) }
+        listOf("cap-a", "cap-b").forEach { MenuRegistry.register(it, ConfigMenu().apply { title = it }) }
         val player = QolFakePlayer()
         repeat(500) { MenuNavigator.open(player, if (it % 2 == 0) "cap-a" else "cap-b") }
 
@@ -354,7 +354,7 @@ class GuiQolFeaturesTest {
     @Test
     fun `a menu opened after the previous one was closed starts without a back-stack`() {
         LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
-        listOf("old", "new", "next").forEach { MenuRegistry.register(it, ConfigGuiInterface().apply { title = it }) }
+        listOf("old", "new", "next").forEach { MenuRegistry.register(it, ConfigMenu().apply { title = it }) }
         val player = TestPlayer()
 
         MenuNavigator.open(player, "old")
@@ -373,7 +373,7 @@ class GuiQolFeaturesTest {
     @Test
     fun `a screen in between keeps the menu that refresh returns to`() {
         LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
-        MenuRegistry.register("shop", ConfigGuiInterface().apply { title = "shop" })
+        MenuRegistry.register("shop", ConfigMenu().apply { title = "shop" })
         val player = TestPlayer()
 
         MenuNavigator.open(player, "shop")
@@ -400,15 +400,15 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `populate places shown items and lets the filler take the slots of hidden ones`() {
-        fun item(material: String, slot: Int) = ConfigMenuItem().apply { type = material; positions.add(slot) }
-        fun animated(material: String, slot: Int) = item(material, slot).apply {
+        fun item(id: String, slot: Int) = ConfigMenuItem().apply { material = id; positions.add(slot) }
+        fun animated(id: String, slot: Int) = item(id, slot).apply {
             refreshTicks = 20
-            frames.add(MenuItemFrame().apply { type = "minecraft:clock" })
+            frames.add(MenuItemFrame().apply { material = "minecraft:clock" })
         }
-        val menu = ConfigGuiInterface().apply {
+        val menu = ConfigMenu().apply {
             rows = 1
-            fillType = ConfigGuiInterface.FillType.ALTERNATING
-            filler = ConfigMenuItem().apply { type = "minecraft:glass" }
+            fillType = ConfigMenu.FillType.ALTERNATING
+            filler = ConfigMenuItem().apply { material = "minecraft:glass" }
             items.add(item("minecraft:stone", 0))
             items.add(item("minecraft:dirt", 2).apply { enabled = false })
             items.add(animated("minecraft:sand", 4))
@@ -435,7 +435,7 @@ class GuiQolFeaturesTest {
         val animated = ConfigMenuItem().apply {
             positions.add(4)
             refreshTicks = 20
-            frames.add(MenuItemFrame().apply { type = "minecraft:clock" })
+            frames.add(MenuItemFrame().apply { material = "minecraft:clock" })
         }
 
         listOf(shown, hidden, animated).forEach { it.placeInto(builder, QolFakePlayer()) }

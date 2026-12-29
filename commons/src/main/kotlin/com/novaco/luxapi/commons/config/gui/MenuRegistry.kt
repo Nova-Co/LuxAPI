@@ -9,11 +9,11 @@ import com.novaco.luxapi.commons.registry.Registry
  */
 object MenuRegistry {
 
-    private val menus = Registry<String, ConfigGuiInterface>()
+    private val menus = Registry<String, ConfigMenu>()
 
-    fun register(id: String, menu: ConfigGuiInterface) {
+    fun register(id: String, menu: ConfigMenu) {
         menus.register(id, menu)
     }
 
-    fun get(id: String): ConfigGuiInterface? = menus.get(id)
+    fun get(id: String): ConfigMenu? = menus.get(id)
 }

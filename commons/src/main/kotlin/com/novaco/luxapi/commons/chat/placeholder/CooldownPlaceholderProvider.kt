@@ -32,7 +32,7 @@ class CooldownPlaceholderProvider(private val timeGate: TimeGateManager<UUID>) :
      */
     override fun onPlaceholderRequest(player: LuxPlayer?, params: String): String? {
         val uuid = player?.uniqueId ?: return null
-        val remainingMillis = timeGate.getRemainingTime(category = params, key = uuid)
+        val remainingMillis = timeGate.remainingMillis(category = params, key = uuid)
         return TimeFormatUtils.formatDuration(remainingMillis, player)
     }
 }

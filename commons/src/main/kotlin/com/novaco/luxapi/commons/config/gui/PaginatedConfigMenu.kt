@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.config.gui
 
+import com.novaco.luxapi.commons.config.annotation.OldKey
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.PaginatedGuiBuilder
 import com.novaco.luxapi.commons.player.LuxPlayer
@@ -7,18 +8,29 @@ import org.slf4j.LoggerFactory
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 /**
- * [ConfigGuiInterface] extended with a paginated content pool and navigation buttons, converting
+ * [ConfigMenu] extended with a paginated content pool and navigation buttons, converting
  * into a [PaginatedGuiBuilder] via [populatePaginated].
  */
 @ConfigSerializable
-class PaginatedConfigGuiInterface : ConfigGuiInterface() {
+class PaginatedConfigMenu : ConfigMenu() {
 
     var contentPositions: MutableList<Int> = mutableListOf()
-    var globalItems: MutableList<ConfigMenuItem> = mutableListOf()
+    @OldKey("global-items")
+    var pagedItems: MutableList<ConfigMenuItem> = mutableListOf()
     var nextButtonSlot: Int = -1
     var nextButtonItem: ConfigMenuItem? = null
     var previousButtonSlot: Int = -1
     var previousButtonItem: ConfigMenuItem? = null
+
+    /**
+     * Old name of [pagedItems].
+     */
+    @Deprecated("Renamed.", ReplaceWith("pagedItems"))
+    var globalItems: MutableList<ConfigMenuItem>
+        get() = pagedItems
+        set(value) {
+            pagedItems = value
+        }
 
     @Transient
     private var warnedAboutButtons: Boolean = false
@@ -31,9 +43,9 @@ class PaginatedConfigGuiInterface : ConfigGuiInterface() {
         populate(builder, player)
         builder.contentSlots(contentPositions)
 
-        val globalGuiItems = globalItems.mapNotNull { it.toGuiItem(player) }
-        if (globalGuiItems.isNotEmpty()) {
-            builder.globalItems(globalGuiItems)
+        val pagedGuiItems = pagedItems.mapNotNull { it.toGuiItem(player) }
+        if (pagedGuiItems.isNotEmpty()) {
+            builder.pagedItems(pagedGuiItems)
         }
 
         val buttonSlots = listOf(nextButtonSlot, previousButtonSlot).filter { it >= 0 }
@@ -52,6 +64,12 @@ class PaginatedConfigGuiInterface : ConfigGuiInterface() {
         if (builder.hasSlot(slot)) item?.toGuiItem(player) else null
 
     private companion object {
-        val logger = LoggerFactory.getLogger(PaginatedConfigGuiInterface::class.java)
+        val logger = LoggerFactory.getLogger(PaginatedConfigMenu::class.java)
     }
 }
+
+/**
+ * Old name of [PaginatedConfigMenu].
+ */
+@Deprecated("Renamed.", ReplaceWith("PaginatedConfigMenu", "com.novaco.luxapi.commons.config.gui.PaginatedConfigMenu"))
+typealias PaginatedConfigGuiInterface = PaginatedConfigMenu

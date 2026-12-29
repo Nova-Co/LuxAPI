@@ -42,18 +42,18 @@ class CapturingScheduler : LuxScheduler {
 
     override fun run(runnable: Runnable): LuxTask = MockLuxTask(idCounter++, false)
     override fun runAsync(runnable: Runnable): LuxTask = MockLuxTask(idCounter++, true)
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, false)
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, true)
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, false)
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, true)
 
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask {
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
         val task = MockLuxTask(idCounter++, false)
-        capturedRepeats.add(Captured(delay, period, false, runnable, task))
+        capturedRepeats.add(Captured(delayTicks, periodTicks, false, runnable, task))
         return task
     }
 
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask {
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
         val task = MockLuxTask(idCounter++, true)
-        capturedRepeats.add(Captured(delay, period, true, runnable, task))
+        capturedRepeats.add(Captured(delayTicks, periodTicks, true, runnable, task))
         return task
     }
 
@@ -199,7 +199,7 @@ class GuiBuilderAnimationTest {
         val gui = TestPagedBuilder().rows(1)
             .setAnimatedItem(0, 20L) { GuiItem("clock") }
             .contentSlots(listOf(1))
-            .globalItems(listOf(GuiItem("a"), GuiItem("b")))
+            .pagedItems(listOf(GuiItem("a"), GuiItem("b")))
             .build()
 
         assertEquals(2, gui.getTotalPages())

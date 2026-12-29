@@ -37,22 +37,22 @@ open class NeoForgeGui @JvmOverloads constructor(
     }
 
     override fun canView(player: LuxPlayer): Boolean =
-        (player.parent as? ServerPlayer)?.hasDisconnected() == false
+        (player.handle as? ServerPlayer)?.hasDisconnected() == false
 
     override fun isShowing(player: LuxPlayer): Boolean =
-        ((player.parent as? ServerPlayer)?.containerMenu as? NeoForgeMenu)?.gui === this
+        ((player.handle as? ServerPlayer)?.containerMenu as? NeoForgeMenu)?.gui === this
 
     override fun show(player: LuxPlayer, surface: SimpleContainer) {
         val provider = NeoForgeMenuProvider(TextUtils.format(title)) { id, inventory -> NeoForgeMenu(id, inventory, this, surface) }
-        (player.parent as ServerPlayer).openMenu(provider)
+        (player.handle as ServerPlayer).openMenu(provider)
     }
 
     override fun sync(player: LuxPlayer) {
-        (player.parent as ServerPlayer).containerMenu.sendAllDataToRemote()
+        (player.handle as ServerPlayer).containerMenu.sendAllDataToRemote()
     }
 
     override fun hide(player: LuxPlayer) {
-        (player.parent as ServerPlayer).closeContainer()
+        (player.handle as ServerPlayer).closeContainer()
     }
 
     /**

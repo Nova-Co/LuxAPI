@@ -52,7 +52,7 @@ class NeoForgePlayerManagerTest {
         val found = manager.getPlayer("ValidForgePlayer")
 
         assertNotNull(found)
-        assertEquals(mockPlayer, found?.parent)
+        assertEquals(mockPlayer, found?.handle)
 
         val notFound = manager.getPlayer("OfflinePlayer")
         assertNull(notFound)
@@ -122,6 +122,6 @@ class NeoForgePlayerManagerTest {
 
         assertEquals(3, onlinePlayers.size)
         assertTrue(onlinePlayers.all { it is NeoForgeLuxPlayer })
-        assertEquals(nativePlayers[0], onlinePlayers[0].parent)
+        assertEquals(nativePlayers[0], onlinePlayers[0].handle)
     }
 }

@@ -58,7 +58,7 @@ object PokemonSpawner {
      * @return The spawned [PokemonEntity], or null.
      */
     fun spawnFromSpec(player: LuxPlayer, specString: String): PokemonEntity? {
-        val serverPlayer = player.parent as ServerPlayer
+        val serverPlayer = player.handle as ServerPlayer
         val serverLevel = serverPlayer.serverLevel()
         val lookVector = serverPlayer.lookAngle
         val spawnPos = serverPlayer.position().add(lookVector.scale(2.0))

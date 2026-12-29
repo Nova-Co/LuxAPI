@@ -40,13 +40,13 @@ class TimeGateManagerTest {
         timeGate.cleanUp()
 
         // Cooldown should be gone and safely return 0
-        assertEquals(0L, timeGate.getRemainingTime("daily", playerOne))
+        assertEquals(0L, timeGate.remainingMillis("daily", playerOne))
     }
 
     @Test
     fun `reading an unknown category stores nothing`() {
         assertFalse(timeGate.isOnCooldown("unknown_a", playerOne))
-        assertEquals(0L, timeGate.getRemainingTime("unknown_b", playerOne))
+        assertEquals(0L, timeGate.remainingMillis("unknown_b", playerOne))
 
         val gates = TimeGateManager::class.java.getDeclaredField("gates").apply { isAccessible = true }
         assertTrue((gates.get(timeGate) as Map<*, *>).isEmpty())

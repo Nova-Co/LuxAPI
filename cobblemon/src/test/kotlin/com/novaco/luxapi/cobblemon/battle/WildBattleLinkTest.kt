@@ -45,7 +45,7 @@ class WildBattleLinkTest {
         serverPlayer = mock()
         whenever(serverPlayer.uuid).thenReturn(UUID.randomUUID())
         player = mock()
-        whenever(player.parent).thenReturn(serverPlayer)
+        whenever(player.handle).thenReturn(serverPlayer)
         wildPokemon = mock()
         doAnswer { steps += "link"; null }.whenever(wildPokemon).state = any()
         wildEntity = mock()

@@ -105,7 +105,7 @@ class FabricGuiFlowTest {
     fun `paged items and page buttons react to real clicks`() {
         val clicked = mutableListOf<Int>()
         val gui = FabricPaginatedGuiBuilder().rows(1)
-            .globalItems(List(5) { index -> GuiItem("minecraft:stone").onClick { clicked += index } })
+            .pagedItems(List(5) { index -> GuiItem("minecraft:stone").onClick { clicked += index } })
             .contentSlots(listOf(0, 1))
             .nextButton(8, GuiItem("minecraft:arrow"))
             .build() as FabricPaginatedGui

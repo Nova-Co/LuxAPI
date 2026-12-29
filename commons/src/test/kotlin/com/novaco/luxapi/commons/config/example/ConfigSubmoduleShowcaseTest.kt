@@ -7,10 +7,10 @@ import com.novaco.luxapi.commons.config.annotation.Config
 import com.novaco.luxapi.commons.config.annotation.ScalarSerializers
 import com.novaco.luxapi.commons.config.exception.ConfigException
 import com.novaco.luxapi.commons.config.gui.CommandDispatcher
-import com.novaco.luxapi.commons.config.gui.ConfigGuiInterface
+import com.novaco.luxapi.commons.config.gui.ConfigMenu
 import com.novaco.luxapi.commons.config.gui.ConfigGuiRegistries
 import com.novaco.luxapi.commons.config.gui.ConfigMenuItem
-import com.novaco.luxapi.commons.config.gui.PaginatedConfigGuiInterface
+import com.novaco.luxapi.commons.config.gui.PaginatedConfigMenu
 import com.novaco.luxapi.commons.config.gui.action.CloseMenuClickAction
 import com.novaco.luxapi.commons.config.gui.action.ExecuteCommandsClickAction
 import com.novaco.luxapi.commons.config.gui.rule.RequiresPermissionDisplayRule
@@ -134,27 +134,27 @@ class ArenaConfig : LuxConfig() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Config-driven menu: PaginatedConfigGuiInterface, ConfigMenuItem, ClickAction/ItemDisplayRule
+// Config-driven menu: PaginatedConfigMenu, ConfigMenuItem, ClickAction/ItemDisplayRule
 // built-ins (CloseMenuClickAction, ExecuteCommandsClickAction, RequiresPermissionDisplayRule).
 // ---------------------------------------------------------------------------------------------
 
-fun buildDailyRewardsMenuConfig(): PaginatedConfigGuiInterface = PaginatedConfigGuiInterface().apply {
+fun buildDailyRewardsMenuConfig(): PaginatedConfigMenu = PaginatedConfigMenu().apply {
     title = "Daily Rewards"
     rows = 3
-    fillType = ConfigGuiInterface.FillType.BLOCK
+    fillType = ConfigMenu.FillType.BLOCK
     filler = ConfigMenuItem().apply {
-        type = "minecraft:gray_stained_glass_pane"
+        material = "minecraft:gray_stained_glass_pane"
         name = " "
     }
 
     items.add(ConfigMenuItem().apply {
-        type = "minecraft:chest"
+        material = "minecraft:chest"
         name = "&aClaim Reward"
         positions.add(13)
         displayRules.add(RequiresPermissionDisplayRule().apply {
             permission = "luxapi.dailyrewards.claim"
             elseItem = ConfigMenuItem().apply {
-                type = "minecraft:barrier"
+                material = "minecraft:barrier"
                 name = "&cNo permission"
                 positions.add(13)
             }
@@ -165,7 +165,7 @@ fun buildDailyRewardsMenuConfig(): PaginatedConfigGuiInterface = PaginatedConfig
     })
 
     items.add(ConfigMenuItem().apply {
-        type = "minecraft:barrier"
+        material = "minecraft:barrier"
         name = "&cClose"
         positions.add(22)
         clickActions.add(CloseMenuClickAction())
@@ -215,23 +215,23 @@ class HubConfig : LuxConfig() {
     var rewardTiers: MutableList<RewardTier> = mutableListOf(ItemReward(), CommandReward())
 
     @Comment("The hub menu, entirely config-driven, embedded in this same file.")
-    var menu: PaginatedConfigGuiInterface = PaginatedConfigGuiInterface().apply {
+    var menu: PaginatedConfigMenu = PaginatedConfigMenu().apply {
         title = "Hub Menu"
         rows = 3
-        fillType = ConfigGuiInterface.FillType.CHECKERED
+        fillType = ConfigMenu.FillType.CHECKERED
         filler = ConfigMenuItem().apply {
-            type = "minecraft:gray_stained_glass_pane"
+            material = "minecraft:gray_stained_glass_pane"
             name = " "
         }
 
         items.add(ConfigMenuItem().apply {
-            type = "minecraft:chest"
+            material = "minecraft:chest"
             name = "&aOpen Crate"
             positions.add(13)
             displayRules.add(RequiresPermissionDisplayRule().apply {
                 permission = "luxapi.hub.crate"
                 elseItem = ConfigMenuItem().apply {
-                    type = "minecraft:barrier"
+                    material = "minecraft:barrier"
                     name = "&cLocked"
                     positions.add(13)
                 }
@@ -242,7 +242,7 @@ class HubConfig : LuxConfig() {
         })
 
         items.add(ConfigMenuItem().apply {
-            type = "minecraft:barrier"
+            material = "minecraft:barrier"
             name = "&cClose"
             positions.add(22)
             clickActions.add(CloseMenuClickAction())
@@ -257,7 +257,7 @@ class HubConfig : LuxConfig() {
 
 private class FakeLuxPlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
     override val uniqueId: UUID = UUID.randomUUID()
-    override val parent: Any = Any()
+    override val handle: Any = Any()
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
     override val name: String = "Showcase"

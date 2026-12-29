@@ -29,7 +29,7 @@ object PokedexManager {
      */
     fun hasCaught(player: LuxPlayer, species: String): Boolean {
         val speciesId = resolveSpeciesId(species) ?: return false
-        return hasCaughtCore((player.parent as ServerPlayer).pokedex(), speciesId)
+        return hasCaughtCore((player.handle as ServerPlayer).pokedex(), speciesId)
     }
 
     /**
@@ -37,7 +37,7 @@ object PokedexManager {
      */
     fun hasSeen(player: LuxPlayer, species: String): Boolean {
         val speciesId = resolveSpeciesId(species) ?: return false
-        return hasSeenCore((player.parent as ServerPlayer).pokedex(), speciesId)
+        return hasSeenCore((player.handle as ServerPlayer).pokedex(), speciesId)
     }
 
     /**
@@ -46,7 +46,7 @@ object PokedexManager {
      */
     fun getKnowledgeForSpecies(player: LuxPlayer, species: String): PokedexEntryProgress {
         val speciesId = resolveSpeciesId(species) ?: return PokedexEntryProgress.UNREGISTERED
-        return (player.parent as ServerPlayer).pokedex().getKnowledgeForSpecies(speciesId)
+        return (player.handle as ServerPlayer).pokedex().getKnowledgeForSpecies(speciesId)
     }
 
     /**
@@ -54,7 +54,7 @@ object PokedexManager {
      * counted across every species Cobblemon knows about.
      */
     fun getCaughtCount(player: LuxPlayer, dexId: ResourceLocation? = null): Int {
-        return getCaughtCountCore((player.parent as ServerPlayer).pokedex(), dexId)
+        return getCaughtCountCore((player.handle as ServerPlayer).pokedex(), dexId)
     }
 
     /**
@@ -62,7 +62,7 @@ object PokedexManager {
      * given, otherwise counted across every species Cobblemon knows about.
      */
     fun getSeenCount(player: LuxPlayer, dexId: ResourceLocation? = null): Int {
-        return getSeenCountCore((player.parent as ServerPlayer).pokedex(), dexId)
+        return getSeenCountCore((player.handle as ServerPlayer).pokedex(), dexId)
     }
 
     /**
@@ -71,7 +71,7 @@ object PokedexManager {
      * species total — this reads Cobblemon's own real entry count.
      */
     fun getCompletionPercentage(player: LuxPlayer, dexId: ResourceLocation? = null): Double {
-        return getCompletionPercentageCore((player.parent as ServerPlayer).pokedex(), dexId)
+        return getCompletionPercentageCore((player.handle as ServerPlayer).pokedex(), dexId)
     }
 
     /**

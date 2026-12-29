@@ -134,7 +134,7 @@ class BukkitLuxPlayerTest {
         assertSame(steve, manager.getPlayer("steve"))
 
         manager.logout(uuid)
-        assertSame(native, manager.getPlayer(uuid)?.parent)
+        assertSame(native, manager.getPlayer(uuid)?.handle)
         whenever(native.isOnline).thenReturn(false)
         bukkit.`when`<Any> { Bukkit.getPlayer(uuid) }.thenReturn(null)
 

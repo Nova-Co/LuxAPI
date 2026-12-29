@@ -141,7 +141,7 @@ class NPCBuilder(private val spawner: LuxPlayer) {
      * @return The spawned [NPCEntity], or null if spawning failed.
      */
     fun spawn(): NPCEntity? {
-        val serverPlayer = spawner.parent as ServerPlayer
+        val serverPlayer = spawner.handle as ServerPlayer
         val serverLevel = serverPlayer.serverLevel()
 
         val flatLookVector = Vec3.directionFromRotation(0.0f, serverPlayer.yRot)

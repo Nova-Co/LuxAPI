@@ -44,7 +44,7 @@ class FabricPermissionCheckerTest {
         val source = mock<CommandSourceStack>()
         whenever(serverPlayer.createCommandSourceStack()).thenReturn(source)
         whenever(source.hasPermission(4)).thenReturn(opLevel4)
-        return mock<LuxPlayer>().also { whenever(it.parent).thenReturn(serverPlayer) }
+        return mock<LuxPlayer>().also { whenever(it.handle).thenReturn(serverPlayer) }
     }
 
     private fun consoleSender(opLevel2: Boolean): MinecraftCommandSender {

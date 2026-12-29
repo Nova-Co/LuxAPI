@@ -46,7 +46,7 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
     override val uniqueId: UUID
         get() = current.uuid
 
-    override val parent: Any
+    override val handle: Any
         get() = serverPlayer
 
     override val locale: String

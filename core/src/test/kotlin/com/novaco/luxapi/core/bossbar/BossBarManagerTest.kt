@@ -40,16 +40,16 @@ class BossBarManagerTest {
 
         fun tick() = tasks.filterNot { it.isCancelled }.forEach { it.action.run() }
 
-        override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask =
+        override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
             RepeatingTask(runnable).also(tasks::add)
 
         override fun cancelAll() = tasks.forEach { it.cancel() }
 
         override fun run(runnable: Runnable): LuxTask = throw UnsupportedOperationException()
         override fun runAsync(runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runLater(delay: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask =
+        override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
+        override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
+        override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
             throw UnsupportedOperationException()
     }
 

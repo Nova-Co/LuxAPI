@@ -34,13 +34,13 @@ private class CapturingScheduler : LuxScheduler {
 
     override fun run(runnable: Runnable): LuxTask = throw NotImplementedError()
     override fun runAsync(runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask {
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
         repeatingAction = { runnable.run() }
         return task
     }
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
     override fun cancelAll() {}
 
     fun tick() = repeatingAction?.invoke()

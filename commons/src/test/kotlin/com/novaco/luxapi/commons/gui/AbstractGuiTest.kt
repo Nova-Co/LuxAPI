@@ -24,7 +24,7 @@ class NativeScreen {
 
 /** A player whose wrapper can be re-created around the same [NativeScreen], as platforms do on every click. */
 class TestPlayer(val screen: NativeScreen = NativeScreen(), override val uniqueId: UUID = UUID.randomUUID()) : LuxPlayer {
-    override val parent: Any = screen
+    override val handle: Any = screen
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
     override val name: String = "Tester"
@@ -55,10 +55,10 @@ class TestGui(title: String, rows: Int, items: Map<Int, GuiItem>, panes: List<Gu
     override fun draw(surface: MutableMap<Int, GuiItem>, slot: Int, item: GuiItem?) {
         if (item == null) surface.remove(slot) else surface[slot] = item
     }
-    override fun canView(player: LuxPlayer): Boolean = (player.parent as NativeScreen).online
-    override fun isShowing(player: LuxPlayer): Boolean = (player.parent as NativeScreen).current === this
+    override fun canView(player: LuxPlayer): Boolean = (player.handle as NativeScreen).online
+    override fun isShowing(player: LuxPlayer): Boolean = (player.handle as NativeScreen).current === this
     override fun show(player: LuxPlayer, surface: MutableMap<Int, GuiItem>) {
-        val screen = player.parent as NativeScreen
+        val screen = player.handle as NativeScreen
         val previous = screen.current
         previous?.viewerLeft(screen)
         showCount++
@@ -82,11 +82,11 @@ class ManualScheduler : LuxScheduler {
 
     override fun run(runnable: Runnable): LuxTask = MockLuxTaskStub(ids++, false).also { nextTick += runnable }
     override fun runAsync(runnable: Runnable): LuxTask = MockLuxTaskStub(ids++, true).also { async += runnable }
-    override fun runLater(delay: Long, runnable: Runnable): LuxTask = run(runnable)
-    override fun runLaterAsync(delay: Long, runnable: Runnable): LuxTask = runAsync(runnable)
-    override fun runRepeating(delay: Long, period: Long, runnable: Runnable): LuxTask =
+    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = run(runnable)
+    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = runAsync(runnable)
+    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
         MockLuxTaskStub(ids++, false).also { repeating += runnable to it }
-    override fun runRepeatingAsync(delay: Long, period: Long, runnable: Runnable): LuxTask =
+    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
         MockLuxTaskStub(ids++, true).also { repeating += runnable to it }
     override fun cancelAll() {}
 
@@ -121,7 +121,7 @@ class AbstractGuiTest {
 
     private fun paged(count: Int, onClick: (Int) -> Unit = {}): TestGui = TestPagedBuilder()
         .rows(2)
-        .globalItems(List(count) { index -> GuiItem("item_$index").onClick { onClick(index) } })
+        .pagedItems(List(count) { index -> GuiItem("item_$index").onClick { onClick(index) } })
         .contentSlots(listOf(0, 1))
         .nextButton(17, GuiItem("next"))
         .previousButton(9, GuiItem("previous"))
@@ -157,7 +157,7 @@ class AbstractGuiTest {
 
     @Test
     fun `a button that already changes the page itself does not skip a page`() {
-        val gui = TestPagedBuilder().rows(1).globalItems(List(6) { GuiItem("item_$it") }).contentSlots(listOf(0))
+        val gui = TestPagedBuilder().rows(1).pagedItems(List(6) { GuiItem("item_$it") }).contentSlots(listOf(0))
             .nextButton(8, GuiItem("next").onClick { event ->
                 val menu = event.gui as PaginatedGui
                 menu.setPage(event.player, menu.getCurrentPage(event.player) + 1)

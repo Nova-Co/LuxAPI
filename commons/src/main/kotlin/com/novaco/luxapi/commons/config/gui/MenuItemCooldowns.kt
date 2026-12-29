@@ -31,8 +31,14 @@ object MenuItemCooldowns {
     /**
      * The milliseconds left of the cooldown [cooldownId] for [player], or 0 if it is not running.
      */
-    fun getRemainingMillis(player: LuxPlayer, cooldownId: String): Long =
-        manager.getRemainingTime(player.uniqueId to cooldownId)
+    fun remainingMillis(player: LuxPlayer, cooldownId: String): Long =
+        manager.remainingMillis(player.uniqueId to cooldownId)
+
+    /**
+     * Old name of [remainingMillis].
+     */
+    @Deprecated("Renamed.", ReplaceWith("remainingMillis(player, cooldownId)"))
+    fun getRemainingMillis(player: LuxPlayer, cooldownId: String): Long = remainingMillis(player, cooldownId)
 
     /**
      * Removes the expired cooldowns of all players. Running ones stay, so leaving and joining

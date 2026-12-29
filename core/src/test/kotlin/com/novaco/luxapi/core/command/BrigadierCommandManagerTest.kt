@@ -148,7 +148,7 @@ class BrigadierCommandManagerTest {
         `when`(players.players).thenReturn(listOf(steve))
         `when`(players.getPlayerByName("Steve")).thenReturn(steve)
         `when`(steve.scoreboardName).thenReturn("Steve")
-        `when`(luxPlayer.parent).thenReturn(steve)
+        `when`(luxPlayer.handle).thenReturn(steve)
         val injector = ServerPlayerInjector(server)
 
         assertSame(steve, injector.instantiate(luxPlayer, arrayOf("Steve"), 0))

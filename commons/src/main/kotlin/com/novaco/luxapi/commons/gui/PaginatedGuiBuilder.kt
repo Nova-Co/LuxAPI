@@ -8,7 +8,15 @@ import com.novaco.luxapi.commons.player.LuxPlayer
  */
 abstract class PaginatedGuiBuilder : GuiBuilder() {
 
-    protected val globalItemList = mutableListOf<GuiItem>()
+    protected val pagedItemList = mutableListOf<GuiItem>()
+
+    /**
+     * Old name of [pagedItemList].
+     */
+    @Deprecated("Renamed.", ReplaceWith("pagedItemList"))
+    protected val globalItemList: MutableList<GuiItem>
+        get() = pagedItemList
+
     protected val contentSlotList = mutableListOf<Int>()
     protected var nextButtonSlot: Int = -1
     protected var previousButtonSlot: Int = -1
@@ -84,21 +92,27 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
     }
 
     /**
-     * Every paged area of this GUI, including the one made from [globalItems] and [contentSlots].
+     * Every paged area of this GUI, including the one made from [pagedItems] and [contentSlots].
      */
     protected fun contentPanes(): List<GuiPane> =
-        if (contentSlotList.isEmpty()) panes.toList() else panes + GuiPane.of(contentSlotList.toList(), globalItemList)
+        if (contentSlotList.isEmpty()) panes.toList() else panes + GuiPane.of(contentSlotList.toList(), pagedItemList)
 
     /**
      * Adds a list of items to be distributed across pages.
      */
-    fun globalItems(items: List<GuiItem>): PaginatedGuiBuilder {
-        this.globalItemList.addAll(items)
+    fun pagedItems(items: List<GuiItem>): PaginatedGuiBuilder {
+        this.pagedItemList.addAll(items)
         return this
     }
 
     /**
-     * Defines the specific slots where the global items should be displayed.
+     * Old name of [pagedItems].
+     */
+    @Deprecated("Renamed.", ReplaceWith("pagedItems(items)"))
+    fun globalItems(items: List<GuiItem>): PaginatedGuiBuilder = pagedItems(items)
+
+    /**
+     * Defines the specific slots where the paged items should be displayed.
      */
     fun contentSlots(slots: List<Int>): PaginatedGuiBuilder {
         this.contentSlotList.addAll(slots)

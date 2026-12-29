@@ -1,5 +1,6 @@
 package com.novaco.luxapi.commons.config.type
 
+import com.novaco.luxapi.commons.config.annotation.OldKey
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 
 /**
@@ -10,8 +11,19 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
  */
 @ConfigSerializable
 class ConfigItemStack {
-    var type: String = "minecraft:stone"
+    @OldKey("type")
+    var material: String = "minecraft:stone"
     var amount: Int = 1
     var name: String = ""
     var lore: MutableList<String> = mutableListOf()
+
+    /**
+     * Old name of [material].
+     */
+    @Deprecated("Renamed.", ReplaceWith("material"))
+    var type: String
+        get() = material
+        set(value) {
+            material = value
+        }
 }

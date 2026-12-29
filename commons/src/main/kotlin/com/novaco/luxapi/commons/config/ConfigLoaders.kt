@@ -1,11 +1,14 @@
 package com.novaco.luxapi.commons.config
 
+import com.novaco.luxapi.commons.config.annotation.OldKey
 import com.novaco.luxapi.commons.config.annotation.ScalarSerializers
 import com.novaco.luxapi.commons.config.exception.ConfigException
 import com.novaco.luxapi.commons.config.serializer.ConfigTypeSerializerRegistry
 import org.spongepowered.configurate.objectmapping.ObjectMapper
+import org.spongepowered.configurate.objectmapping.meta.NodeResolver
 import org.spongepowered.configurate.serialize.TypeSerializer
 import org.spongepowered.configurate.serialize.TypeSerializerCollection
+import org.spongepowered.configurate.util.NamingSchemes
 import org.spongepowered.configurate.yaml.NodeStyle
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader
 import java.lang.reflect.ParameterizedType
@@ -15,6 +18,21 @@ import java.nio.file.Path
  * Builds the YAML loaders of [ConfigService], including the serializers each config class needs.
  */
 internal object ConfigLoaders {
+
+    /**
+     * Configurate's default object mapper, which also reads the keys named by [OldKey].
+     */
+    private val mappers = ObjectMapper.factoryBuilder()
+        .addNodeResolver { name, field ->
+            field.getAnnotation(OldKey::class.java)?.let { oldKey ->
+                val key = NamingSchemes.LOWER_CASE_DASHED.coerce(name)
+                NodeResolver { parent ->
+                    val old = parent.node(oldKey.value)
+                    if (parent.node(key).virtual() && !old.virtual()) old else parent.node(key)
+                }
+            }
+        }
+        .build()
 
     /**
      * Configures and builds a YAML loader with standardized settings, folding in any
@@ -40,7 +58,8 @@ internal object ConfigLoaders {
                         resolveScalarSerializers(clazz).forEach { (type, serializer) ->
                             registerErased<Any>(builder, type, serializer)
                         }
-                        registerErased<Any>(builder, clazz, ObjectMapper.factory().asTypeSerializer())
+                        registerErased<Any>(builder, clazz, mappers.asTypeSerializer())
+                        builder.registerAnnotatedObjects(mappers)
                     }
             }
             .build()

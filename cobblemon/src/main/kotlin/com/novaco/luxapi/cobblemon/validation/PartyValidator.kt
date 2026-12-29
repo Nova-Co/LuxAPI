@@ -26,7 +26,7 @@ object PartyValidator {
      * @return ValidationResult indicating success or the first failure reason.
      */
     fun validate(player: LuxPlayer, rules: List<PartyRule>): ValidationResult {
-        val serverPlayer = player.parent as ServerPlayer
+        val serverPlayer = player.handle as ServerPlayer
         val party = serverPlayer.party()
 
         val activeRoster = party.filterNotNull().filter { it.currentHealth > 0 }

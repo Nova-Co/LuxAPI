@@ -37,7 +37,7 @@ class BukkitPlayerInjector : ArgumentInjector<Player> {
             ?: throw PlayerMessages.missing(sender)
 
         if (targetName == PlayerMessages.SELF) {
-            return (sender as? LuxPlayer)?.parent as? Player ?: throw PlayerMessages.notAPlayer(sender)
+            return (sender as? LuxPlayer)?.handle as? Player ?: throw PlayerMessages.notAPlayer(sender)
         }
 
         val player = Bukkit.getPlayerExact(targetName)

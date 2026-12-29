@@ -16,7 +16,7 @@ object BattleManager {
     private val logger = LoggerFactory.getLogger(BattleManager::class.java)
 
     fun getActiveBattle(player: LuxPlayer): PokemonBattle? {
-        val serverPlayer = player.parent as ServerPlayer
+        val serverPlayer = player.handle as ServerPlayer
         return Cobblemon.battleRegistry.getBattleByParticipatingPlayer(serverPlayer)
     }
 
@@ -26,7 +26,7 @@ object BattleManager {
 
     fun forceSpectate(spectator: LuxPlayer, target: LuxPlayer): Boolean {
         val targetBattle = getActiveBattle(target) ?: return false
-        val spectatorPlayer = spectator.parent as ServerPlayer
+        val spectatorPlayer = spectator.handle as ServerPlayer
 
         targetBattle.spectators.add(spectatorPlayer.uuid)
         return true

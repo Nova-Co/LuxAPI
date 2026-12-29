@@ -28,7 +28,7 @@ internal const val MAX_PARTY_SIZE = 6
  * @return The PlayerPartyStore instance for the player.
  */
 fun LuxPlayer.getParty(): PlayerPartyStore {
-    return Cobblemon.storage.getParty(this.parent as ServerPlayer)
+    return Cobblemon.storage.getParty(this.handle as ServerPlayer)
 }
 
 /**
@@ -37,7 +37,7 @@ fun LuxPlayer.getParty(): PlayerPartyStore {
  * @return The PCStore containing all Pokémon boxes for the player.
  */
 fun LuxPlayer.getPC(): PCStore {
-    return Cobblemon.storage.getPC(this.parent as ServerPlayer)
+    return Cobblemon.storage.getPC(this.handle as ServerPlayer)
 }
 
 /**

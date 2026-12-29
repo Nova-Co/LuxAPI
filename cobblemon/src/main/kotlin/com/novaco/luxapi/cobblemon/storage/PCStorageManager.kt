@@ -38,7 +38,7 @@ object PCStorageManager {
      * @return The [PCStore] instance associated with the player.
      */
     fun getPC(player: LuxPlayer): PCStore {
-        val serverPlayer = player.parent as ServerPlayer
+        val serverPlayer = player.handle as ServerPlayer
         return Cobblemon.storage.getPC(serverPlayer)
     }
 

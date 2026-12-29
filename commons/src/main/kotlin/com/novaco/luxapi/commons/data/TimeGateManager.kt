@@ -1,6 +1,6 @@
 package com.novaco.luxapi.commons.data
 
-import com.novaco.luxapi.commons.type.ExpiringMap
+import com.novaco.luxapi.commons.type.ExpiringSet
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class TimeGateManager<T> {
 
-    private val gates = ConcurrentHashMap<String, ExpiringMap<T>>()
+    private val gates = ConcurrentHashMap<String, ExpiringSet<T>>()
 
     /**
      * Sets a cooldown for the specified key within a category.
@@ -21,7 +21,7 @@ class TimeGateManager<T> {
      * @param durationMillis The duration of the cooldown in milliseconds.
      */
     fun setCooldown(category: String, key: T, durationMillis: Long) {
-        gates.getOrPut(category) { ExpiringMap() }.set(key, durationMillis)
+        gates.getOrPut(category) { ExpiringSet() }.set(key, durationMillis)
     }
 
     /**
@@ -41,7 +41,13 @@ class TimeGateManager<T> {
      * @param key The identifier to check.
      * @return The remaining time in milliseconds, or 0 if the cooldown has expired.
      */
-    fun getRemainingTime(category: String, key: T): Long = gates[category]?.remaining(key) ?: 0L
+    fun remainingMillis(category: String, key: T): Long = gates[category]?.remainingMillis(key) ?: 0L
+
+    /**
+     * Old name of [remainingMillis].
+     */
+    @Deprecated("Renamed.", ReplaceWith("remainingMillis(category, key)"))
+    fun getRemainingTime(category: String, key: T): Long = remainingMillis(category, key)
 
     /**
      * Clears the cooldown for a specific key manually.

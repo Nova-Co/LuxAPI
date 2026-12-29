@@ -1,6 +1,7 @@
 package com.novaco.luxapi.commons.config.gui
 
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
+import com.novaco.luxapi.commons.config.annotation.OldKey
 import com.novaco.luxapi.commons.gui.GuiBuilder
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.player.LuxPlayer
@@ -20,7 +21,8 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 class ConfigMenuItem {
 
     var enabled: Boolean = true
-    var type: String = "minecraft:stone"
+    @OldKey("type")
+    var material: String = "minecraft:stone"
     var name: String = ""
     var lore: MutableList<String> = mutableListOf()
     var customModelData: Int = 0
@@ -40,6 +42,16 @@ class ConfigMenuItem {
 
     /** Additional visual frames cycled through when [isAnimated] — this item's own fields are frame 0. */
     var frames: MutableList<MenuItemFrame> = mutableListOf()
+
+    /**
+     * Old name of [material].
+     */
+    @Deprecated("Renamed.", ReplaceWith("material"))
+    var type: String
+        get() = material
+        set(value) {
+            material = value
+        }
 
     @Transient
     private var frameIndex: Int = 0
@@ -71,7 +83,7 @@ class ConfigMenuItem {
         val (inside, outside) = effectivePositions().partition(builder::hasSlot)
         if (outside.isNotEmpty() && !warnedAboutSlots) {
             warnedAboutSlots = true
-            logger.warn("Menu item '{}' ({}) has slots outside its menu, which were skipped: {}", name, type, outside)
+            logger.warn("Menu item '{}' ({}) has slots outside its menu, which were skipped: {}", name, material, outside)
         }
         return inside
     }
@@ -124,7 +136,7 @@ class ConfigMenuItem {
 
     private fun buildGuiItem(player: LuxPlayer, frame: MenuItemFrame? = null): GuiItem {
         val guiItem = GuiItem(
-            material = frame?.type ?: type,
+            material = frame?.material ?: material,
             displayName = PlaceholderManager.replace(player, frame?.name ?: name),
             lore = PlaceholderManager.replaceLines(player, frame?.lore ?: lore),
             customModelData = frame?.customModelData ?: customModelData

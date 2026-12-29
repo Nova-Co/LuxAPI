@@ -82,7 +82,7 @@ class BattleStartResultTest {
     private fun builder(player: ServerPlayer) = LuxBattleBuilder(luxPlayer(player))
 
     private fun luxPlayer(player: ServerPlayer): LuxPlayer =
-        mock<LuxPlayer>().also { whenever(it.parent).thenReturn(player) }
+        mock<LuxPlayer>().also { whenever(it.handle).thenReturn(player) }
 
     private fun <R> withParties(block: () -> R): R {
         val constructions = listOf(

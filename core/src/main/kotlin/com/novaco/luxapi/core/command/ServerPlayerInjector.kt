@@ -28,7 +28,7 @@ class ServerPlayerInjector(private val server: MinecraftServer) : CompletingInje
     override fun instantiate(sender: CommandSender, args: Array<String>, index: Int): ServerPlayer? {
         val name = args.getOrNull(index) ?: return null
         if (name == PlayerMessages.SELF) {
-            return (sender as? LuxPlayer)?.parent as? ServerPlayer ?: throw PlayerMessages.notAPlayer(sender)
+            return (sender as? LuxPlayer)?.handle as? ServerPlayer ?: throw PlayerMessages.notAPlayer(sender)
         }
         return server.playerList.getPlayerByName(name) ?: throw PlayerMessages.notFound(sender, name)
     }

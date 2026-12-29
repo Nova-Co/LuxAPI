@@ -22,8 +22,20 @@ interface LuxPlayer : CommandSender {
      * We use [Any] here because the commons module doesn't know about Minecraft classes.
      * Read it again when needed instead of keeping it: the platform can replace the object, for
      * example after a respawn.
+     *
+     * Every implementation must override this. It only has a default so that classes which still
+     * override [parent] keep working until 2.0.
      */
+    @Suppress("DEPRECATION")
+    val handle: Any
+        get() = parent
+
+    /**
+     * Old name of [handle].
+     */
+    @Deprecated("Renamed.", ReplaceWith("handle"))
     val parent: Any
+        get() = handle
 
     /**
      * The client language code of the player (e.g., "en_us", "th_th").

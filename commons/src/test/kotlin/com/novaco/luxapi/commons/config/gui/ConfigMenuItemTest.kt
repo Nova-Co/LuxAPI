@@ -13,7 +13,7 @@ import java.util.UUID
 
 private class FakeLuxPlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
     override val uniqueId: UUID = UUID.randomUUID()
-    override val parent: Any = Any()
+    override val handle: Any = Any()
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
     override val name: String = "Fake"
@@ -49,9 +49,9 @@ class ConfigMenuItemTest {
 
     @Test
     fun `RequiresPermissionDisplayRule hides the item for a player lacking permission`() {
-        val elseItem = ConfigMenuItem().apply { type = "minecraft:barrier" }
+        val elseItem = ConfigMenuItem().apply { material = "minecraft:barrier" }
         val item = ConfigMenuItem().apply {
-            type = "minecraft:diamond_sword"
+            material = "minecraft:diamond_sword"
             displayRules.add(RequiresPermissionDisplayRule().apply {
                 permission = "lux.admin"
                 this.elseItem = elseItem
@@ -61,8 +61,8 @@ class ConfigMenuItemTest {
         val withoutPermission = FakeLuxPlayer()
         val withPermission = FakeLuxPlayer(setOf("lux.admin"))
 
-        assertEquals("minecraft:barrier", item.resolve(withoutPermission)?.type)
-        assertEquals("minecraft:diamond_sword", item.resolve(withPermission)?.type)
+        assertEquals("minecraft:barrier", item.resolve(withoutPermission)?.material)
+        assertEquals("minecraft:diamond_sword", item.resolve(withPermission)?.material)
     }
 
     @Test

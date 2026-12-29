@@ -80,7 +80,7 @@ object NeoForgeEventBridge {
             val component = Component.literal(luxEvent.getRenderedMessage())
 
             luxEvent.recipients.forEach { target ->
-                val targetServerPlayer = target.parent as ServerPlayer
+                val targetServerPlayer = target.handle as ServerPlayer
                 targetServerPlayer.sendSystemMessage(component)
             }
         }

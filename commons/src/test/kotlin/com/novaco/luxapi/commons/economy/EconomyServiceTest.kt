@@ -20,7 +20,7 @@ class DummyEconomyPlayer(override val uniqueId: UUID) : LuxPlayer {
     override fun isPlayer(): Boolean = true
 
     // --- LuxPlayer Properties & Methods ---
-    override val parent: Any = Any() // Just a dummy object to satisfy the 'Any' requirement
+    override val handle: Any = Any() // Just a dummy object to satisfy the 'Any' requirement
     override val locale: String = "en_us"
     override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
 

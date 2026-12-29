@@ -53,7 +53,7 @@ class FabricLuxPlayerTest {
 
         assertEquals("FabricTester", luxPlayer.name)
         assertEquals(playerUuid, luxPlayer.uniqueId)
-        assertEquals(mockPlayer, luxPlayer.parent)
+        assertEquals(mockPlayer, luxPlayer.handle)
         assertEquals("en_gb", luxPlayer.locale)
         assertEquals(150.5, luxPlayer.position.x)
         assertEquals(64.0, luxPlayer.position.y)

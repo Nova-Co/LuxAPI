@@ -1,6 +1,6 @@
 package com.novaco.luxapi.commons.data
 
-import com.novaco.luxapi.commons.type.ExpiringMap
+import com.novaco.luxapi.commons.type.ExpiringSet
 
 /**
  * A generic, thread-safe manager for handling cooldowns.
@@ -10,7 +10,7 @@ import com.novaco.luxapi.commons.type.ExpiringMap
  */
 class CooldownManager<T> {
 
-    private val cooldowns = ExpiringMap<T>()
+    private val cooldowns = ExpiringSet<T>()
 
     /**
      * Sets a cooldown for the specified key.
@@ -36,7 +36,13 @@ class CooldownManager<T> {
      * @param key The identifier to check.
      * @return The remaining time in milliseconds, or 0 if the cooldown has expired.
      */
-    fun getRemainingTime(key: T): Long = cooldowns.remaining(key)
+    fun remainingMillis(key: T): Long = cooldowns.remainingMillis(key)
+
+    /**
+     * Old name of [remainingMillis].
+     */
+    @Deprecated("Renamed.", ReplaceWith("remainingMillis(key)"))
+    fun getRemainingTime(key: T): Long = remainingMillis(key)
 
     /**
      * Clears the cooldown for a specific key manually.
