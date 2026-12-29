@@ -1,7 +1,20 @@
 package com.novaco.luxapi.cobblemon.dialogue
 
-import com.cobblemon.mod.common.api.dialogue.*
-import com.cobblemon.mod.common.api.dialogue.input.*
+import com.cobblemon.mod.common.api.dialogue.ActiveDialogue
+import com.cobblemon.mod.common.api.dialogue.ArtificialDialogueFaceProvider
+import com.cobblemon.mod.common.api.dialogue.Dialogue
+import com.cobblemon.mod.common.api.dialogue.DialogueGibber
+import com.cobblemon.mod.common.api.dialogue.DialogueManager
+import com.cobblemon.mod.common.api.dialogue.DialoguePage
+import com.cobblemon.mod.common.api.dialogue.DialogueSpeaker
+import com.cobblemon.mod.common.api.dialogue.Dialogues
+import com.cobblemon.mod.common.api.dialogue.FunctionDialogueAction
+import com.cobblemon.mod.common.api.dialogue.FunctionDialogueText
+import com.cobblemon.mod.common.api.dialogue.PlayerDialogueFaceProvider
+import com.cobblemon.mod.common.api.dialogue.ReferenceDialogueFaceProvider
+import com.cobblemon.mod.common.api.dialogue.input.DialogueAutoContinueInput
+import com.cobblemon.mod.common.api.dialogue.input.DialogueNoInput
+import com.cobblemon.mod.common.api.dialogue.input.DialogueTimeout
 import com.cobblemon.mod.common.api.text.text
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.commons.player.LuxPlayer
@@ -123,30 +136,12 @@ class DialogueBuilder {
         onTimeout: ((ActiveDialogue) -> Unit)? = null,
         escapeAction: ((ActiveDialogue) -> Unit)? = null
     ): DialogueBuilder {
-        val input = DialogueNoInput().apply {
-            action = FunctionDialogueAction { dialogue, _ ->
-                onEnter?.invoke(dialogue)
-                val nextPage = dialogue.dialogueReference.pages.find { it.id == nextPageId }
-                if (nextPage != null) {
-                    dialogue.setPage(nextPage)
-                } else {
-                    dialogue.close()
-                }
-            }
-            if (timeoutSeconds != null && timeoutSeconds > 0) {
-                timeout = DialogueTimeout(
-                    duration = timeoutSeconds,
-                    action = onTimeout?.let { cb -> FunctionDialogueAction { dialogue, _ -> cb(dialogue) } }
-                        ?: FunctionDialogueAction { dialogue, _ -> dialogue.close() }
-                )
-            }
-        }
         pages.add(
             DialoguePage.of(
                 id = id,
                 speaker = speakerId,
                 lines = listOf(text.text()),
-                input = input,
+                input = textPageInput(nextPageId, timeoutSeconds, onEnter, onTimeout),
                 escapeAction = escapeAction
             )
         )
@@ -177,30 +172,12 @@ class DialogueBuilder {
         onTimeout: ((ActiveDialogue) -> Unit)? = null,
         escapeAction: ((ActiveDialogue) -> Unit)? = null
     ): DialogueBuilder {
-        val input = DialogueNoInput().apply {
-            action = FunctionDialogueAction { dialogue, _ ->
-                onEnter?.invoke(dialogue)
-                val nextPage = dialogue.dialogueReference.pages.find { it.id == nextPageId }
-                if (nextPage != null) {
-                    dialogue.setPage(nextPage)
-                } else {
-                    dialogue.close()
-                }
-            }
-            if (timeoutSeconds != null && timeoutSeconds > 0) {
-                timeout = DialogueTimeout(
-                    duration = timeoutSeconds,
-                    action = onTimeout?.let { cb -> FunctionDialogueAction { dialogue, _ -> cb(dialogue) } }
-                        ?: FunctionDialogueAction { dialogue, _ -> dialogue.close() }
-                )
-            }
-        }
         pages.add(
             DialoguePage(
                 id = id,
                 speaker = speakerId,
                 lines = mutableListOf(FunctionDialogueText { ad -> textProvider(ad).text() }),
-                input = input,
+                input = textPageInput(nextPageId, timeoutSeconds, onEnter, onTimeout),
                 escapeAction = escapeAction?.let { cb -> FunctionDialogueAction { ad, _ -> cb(ad) } }
             )
         )
@@ -310,6 +287,35 @@ class DialogueBuilder {
     fun onEscape(action: (ActiveDialogue) -> Unit): DialogueBuilder {
         this.escapeActionCallback = action
         return this
+    }
+
+    /**
+     * Builds the input of a text page: a click goes to [nextPageId], or closes the dialogue if there is no such page.
+     */
+    private fun textPageInput(
+        nextPageId: String?,
+        timeoutSeconds: Float?,
+        onEnter: ((ActiveDialogue) -> Unit)?,
+        onTimeout: ((ActiveDialogue) -> Unit)?
+    ): DialogueNoInput {
+        return DialogueNoInput().apply {
+            action = FunctionDialogueAction { dialogue, _ ->
+                onEnter?.invoke(dialogue)
+                val nextPage = dialogue.dialogueReference.pages.find { it.id == nextPageId }
+                if (nextPage != null) {
+                    dialogue.setPage(nextPage)
+                } else {
+                    dialogue.close()
+                }
+            }
+            if (timeoutSeconds != null && timeoutSeconds > 0) {
+                timeout = DialogueTimeout(
+                    duration = timeoutSeconds,
+                    action = onTimeout?.let { cb -> FunctionDialogueAction { dialogue, _ -> cb(dialogue) } }
+                        ?: FunctionDialogueAction { dialogue, _ -> dialogue.close() }
+                )
+            }
+        }
     }
 
     private fun buildDialogue(): Dialogue {

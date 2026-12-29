@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.fx
 
+import com.cobblemon.mod.common.api.net.NetworkPacket
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.net.messages.client.effect.SpawnSnowstormEntityParticlePacket
 import com.cobblemon.mod.common.net.messages.client.animation.PlayPosableAnimationPacket
@@ -11,6 +12,7 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundSource
+import net.minecraft.world.entity.Entity
 
 /**
  * A centralized wrapper for triggering cinematic visual, auditory, and animation effects.
@@ -85,13 +87,7 @@ object BossFxWrapper {
             emptyList()
         )
 
-        packet.sendToPlayersAround(
-            entity.x,
-            entity.y,
-            entity.z,
-            64.0,
-            level.dimension()
-        )
+        packet.sendNear(entity, level)
     }
 
     /**
@@ -105,42 +101,17 @@ object BossFxWrapper {
      * Plays a specific sound from the Cobblemon sound registry.
      */
     fun playCobblemonSound(entity: PokemonEntity, soundKey: String, volume: Float = 1.0f, pitch: Float = 1.0f) {
-        val level = entity.level() as? ServerLevel ?: return
         val soundEventId = ResourceLocation.fromNamespaceAndPath("cobblemon", soundKey)
         val soundEvent = BuiltInRegistries.SOUND_EVENT.get(soundEventId) ?: return
 
-        level.playSound(
-            null,
-            entity.x,
-            entity.y,
-            entity.z,
-            soundEvent,
-            SoundSource.HOSTILE,
-            volume,
-            pitch
-        )
+        playSound(entity, soundEvent, volume, pitch)
     }
 
     /**
      * Spawns a complex Cobblemon Snowstorm (Molang) particle effect around the entity using Enums.
      */
-    fun playSnowstormEffect(entity: PokemonEntity, effect: SnowstormEffect, tags: List<String> = listOf("middle")) {
-        val level = entity.level() as? ServerLevel ?: return
-
-        val packet = SpawnSnowstormEntityParticlePacket(
-            cobblemonResource(effect.resourceName),
-            entity.id,
-            tags
-        )
-
-        packet.sendToPlayersAround(
-            entity.x,
-            entity.y,
-            entity.z,
-            64.0,
-            level.dimension()
-        )
-    }
+    fun playSnowstormEffect(entity: PokemonEntity, effect: SnowstormEffect, tags: List<String> = listOf("middle")) =
+        playSnowstorm(entity, effect.resourceName, tags)
 
     /**
      * Plays a localized standard sound effect at the exact position of the entity.
@@ -188,23 +159,8 @@ object BossFxWrapper {
     /**
      * Spawns a complex Cobblemon Snowstorm (Molang) particle effect using Move Enums.
      */
-    fun playMoveParticle(entity: PokemonEntity, particle: MoveParticle, tags: List<String> = listOf("middle")) {
-        val level = entity.level() as? ServerLevel ?: return
-
-        val packet = SpawnSnowstormEntityParticlePacket(
-            cobblemonResource(particle.resourceName),
-            entity.id,
-            tags
-        )
-
-        packet.sendToPlayersAround(
-            entity.x,
-            entity.y,
-            entity.z,
-            64.0,
-            level.dimension()
-        )
-    }
+    fun playMoveParticle(entity: PokemonEntity, particle: MoveParticle, tags: List<String> = listOf("middle")) =
+        playSnowstorm(entity, particle.resourceName, tags)
 
     /**
      * Invokes an entity-specific animation or status event for the client to render using Enums.
@@ -217,9 +173,26 @@ object BossFxWrapper {
             entity.x,
             entity.y,
             entity.z,
-            64.0,
+            EFFECT_RADIUS,
             level.dimension(),
             packet
         )
     }
+
+    private fun playSnowstorm(entity: PokemonEntity, resourceName: String, tags: List<String>) {
+        val level = entity.level() as? ServerLevel ?: return
+        SpawnSnowstormEntityParticlePacket(cobblemonResource(resourceName), entity.id, tags).sendNear(entity, level)
+    }
+}
+
+/**
+ * How close a player must be to an entity, in blocks, to receive its effects.
+ */
+internal const val EFFECT_RADIUS = 64.0
+
+/**
+ * Sends this packet to the players within [EFFECT_RADIUS] of [entity].
+ */
+internal fun NetworkPacket<*>.sendNear(entity: Entity, level: ServerLevel) {
+    sendToPlayersAround(entity.x, entity.y, entity.z, EFFECT_RADIUS, level.dimension())
 }

@@ -1,5 +1,6 @@
 package com.novaco.luxapi.cobblemon.util
 
+import com.cobblemon.mod.common.api.pokemon.stats.Stats
 import com.cobblemon.mod.common.pokemon.Pokemon
 
 /**
@@ -51,12 +52,13 @@ object PokemonInfoUtils {
      * @return A formatted string displaying all EVs.
      */
     fun getEvSummary(pokemon: Pokemon): String {
-        val evs = pokemon.evs
-        return "HP: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.HP)} | " +
-                "ATK: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.ATTACK)} | " +
-                "DEF: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.DEFENCE)} | " +
-                "SP.ATK: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_ATTACK)} | " +
-                "SP.DEF: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_DEFENCE)} | " +
-                "SPD: ${evs.getOrDefault(com.cobblemon.mod.common.api.pokemon.stats.Stats.SPEED)}"
+        return listOf(
+            "HP" to Stats.HP,
+            "ATK" to Stats.ATTACK,
+            "DEF" to Stats.DEFENCE,
+            "SP.ATK" to Stats.SPECIAL_ATTACK,
+            "SP.DEF" to Stats.SPECIAL_DEFENCE,
+            "SPD" to Stats.SPEED
+        ).joinToString(" | ") { (label, stat) -> "$label: ${pokemon.evs.getOrDefault(stat)}" }
     }
 }

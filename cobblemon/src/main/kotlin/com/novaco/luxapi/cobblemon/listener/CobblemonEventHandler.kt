@@ -6,7 +6,9 @@ import com.cobblemon.mod.common.battles.actor.PlayerBattleActor
 import com.novaco.luxapi.cobblemon.hooks.HookManager
 import com.novaco.luxapi.cobblemon.listener.CobblemonEventHandler.register
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.PlayerManager
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,14 +38,7 @@ object CobblemonEventHandler {
      */
     private fun registerCapturePipeline() {
         CobblemonEvents.POKEMON_CAPTURED.subscribe { event: PokemonCapturedEvent ->
-            val player = event.player
-            val pokemon = event.pokemon
-
-            val playerManager = LuxAPI.getService<PlayerManager>()
-            val luxPlayer = playerManager?.getPlayer(player.uuid)
-            if (luxPlayer != null) {
-                HookManager.broadcastCatch(luxPlayer, pokemon)
-            }
+            onlinePlayer(event.player.uuid)?.let { HookManager.broadcastCatch(it, event.pokemon) }
         }
     }
 
@@ -52,18 +47,10 @@ object CobblemonEventHandler {
      */
     private fun registerBattleVictoryPipeline() {
         CobblemonEvents.BATTLE_VICTORY.subscribe { event ->
-            val winners = event.winners
+            event.winners
                 .filterIsInstance<PlayerBattleActor>()
                 .mapNotNull { it.entity }
-
-            val playerManager = LuxAPI.getService<PlayerManager>()
-
-            for (serverPlayer in winners) {
-                val luxPlayer = playerManager?.getPlayer(serverPlayer.uuid)
-                if (luxPlayer != null) {
-                    HookManager.broadcastDefeat(luxPlayer, event)
-                }
-            }
+                .forEach { winner -> onlinePlayer(winner.uuid)?.let { HookManager.broadcastDefeat(it, event) } }
         }
     }
 
@@ -71,31 +58,22 @@ object CobblemonEventHandler {
      * Handles standard development lifecycles for internal translation.
      */
     private fun registerLifecyclePipelines() {
-        // Level Up Pipeline
         CobblemonEvents.LEVEL_UP_EVENT.subscribe { event ->
-            val ownerUUID = event.pokemon.getOwnerUUID() ?: return@subscribe
-            val luxPlayer = LuxAPI.getService<PlayerManager>()?.getPlayer(ownerUUID)
-            if (luxPlayer != null) {
-                HookManager.broadcastLevelUp(luxPlayer, event)
-            }
+            onlinePlayer(event.pokemon.getOwnerUUID())?.let { HookManager.broadcastLevelUp(it, event) }
         }
 
-        // Evolution Pipeline
         CobblemonEvents.EVOLUTION_COMPLETE.subscribe { event ->
-            val ownerUUID = event.pokemon.getOwnerUUID() ?: return@subscribe
-            val luxPlayer = LuxAPI.getService<PlayerManager>()?.getPlayer(ownerUUID)
-            if (luxPlayer != null) {
-                HookManager.broadcastEvolution(luxPlayer, event)
-            }
+            onlinePlayer(event.pokemon.getOwnerUUID())?.let { HookManager.broadcastEvolution(it, event) }
         }
 
-        // Hatching Pipeline
         CobblemonEvents.HATCH_EGG_POST.subscribe { event ->
-            val ownerUUID = event.pokemon.getOwnerUUID() ?: return@subscribe
-            val luxPlayer = LuxAPI.getService<PlayerManager>()?.getPlayer(ownerUUID)
-            if (luxPlayer != null) {
-                HookManager.broadcastEggHatch(luxPlayer, event)
-            }
+            onlinePlayer(event.pokemon.getOwnerUUID())?.let { HookManager.broadcastEggHatch(it, event) }
         }
     }
+
+    /**
+     * Returns the player with this UUID, or null if there is no UUID or no such player online.
+     */
+    private fun onlinePlayer(uuid: UUID?): LuxPlayer? =
+        uuid?.let { LuxAPI.getService<PlayerManager>()?.getPlayer(it) }
 }

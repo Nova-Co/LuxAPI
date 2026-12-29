@@ -96,7 +96,7 @@ object MoLangCinematicAPI {
     fun runClientMoLang(entity: Entity, vararg expressions: String) {
         val level = entity.level() as? ServerLevel ?: return
         val packet = RunPosableMoLangPacket(entity.id, expressions.toSet())
-        packet.sendToPlayersAround(entity.x, entity.y, entity.z, 64.0, level.dimension())
+        packet.sendNear(entity, level)
     }
 
     private fun buildRuntime(users: List<Entity>, targets: List<Entity>, queries: Map<String, MoValue>): MoLangRuntime {

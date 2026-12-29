@@ -164,28 +164,13 @@ open class PartySummaryFormatter {
      * @return Formatted string detailing the stats.
      */
     open fun buildStatsText(pokemon: Pokemon): String {
-        val hpIv = pokemon.ivs.getOrDefault(Stats.HP)
-        val atkIv = pokemon.ivs.getOrDefault(Stats.ATTACK)
-        val defIv = pokemon.ivs.getOrDefault(Stats.DEFENCE)
-        val spaIv = pokemon.ivs.getOrDefault(Stats.SPECIAL_ATTACK)
-        val spdIv = pokemon.ivs.getOrDefault(Stats.SPECIAL_DEFENCE)
-        val speIv = pokemon.ivs.getOrDefault(Stats.SPEED)
+        fun entry(label: String, stat: Stats) =
+            "&7$label: &a${pokemon.ivs.getOrDefault(stat)} &8(&e${pokemon.evs.getOrDefault(stat)}&8)"
 
-        val hpEv = pokemon.evs.getOrDefault(Stats.HP)
-        val atkEv = pokemon.evs.getOrDefault(Stats.ATTACK)
-        val defEv = pokemon.evs.getOrDefault(Stats.DEFENCE)
-        val spaEv = pokemon.evs.getOrDefault(Stats.SPECIAL_ATTACK)
-        val spdEv = pokemon.evs.getOrDefault(Stats.SPECIAL_DEFENCE)
-        val speEv = pokemon.evs.getOrDefault(Stats.SPEED)
-
-        return buildString {
-            append("&7HP: &a$hpIv &8(&e$hpEv&8)  ")
-            append("&7Atk: &a$atkIv &8(&e$atkEv&8)  ")
-            append("&7Def: &a$defIv &8(&e$defEv&8)\n")
-            append("&7SpA: &a$spaIv &8(&e$spaEv&8)  ")
-            append("&7SpD: &a$spdIv &8(&e$spdEv&8)  ")
-            append("&7Spe: &a$speIv &8(&e$speEv&8)")
-        }
+        return listOf(
+            listOf(entry("HP", Stats.HP), entry("Atk", Stats.ATTACK), entry("Def", Stats.DEFENCE)),
+            listOf(entry("SpA", Stats.SPECIAL_ATTACK), entry("SpD", Stats.SPECIAL_DEFENCE), entry("Spe", Stats.SPEED))
+        ).joinToString("\n") { it.joinToString("  ") }
     }
 
     /**

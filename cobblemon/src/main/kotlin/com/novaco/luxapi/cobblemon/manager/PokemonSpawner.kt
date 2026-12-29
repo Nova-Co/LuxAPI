@@ -35,12 +35,6 @@ object PokemonSpawner {
         isShiny: Boolean = false,
         form: String? = null
     ): PokemonEntity? {
-        val serverPlayer = player.parent as ServerPlayer
-        val serverLevel = serverPlayer.serverLevel()
-
-        val lookVector = serverPlayer.lookAngle
-        val spawnPos = serverPlayer.position().add(lookVector.scale(2.0))
-
         val propertiesBuilder = StringBuilder(species)
         propertiesBuilder.append(" level=$level")
 
@@ -52,15 +46,7 @@ object PokemonSpawner {
             propertiesBuilder.append(" form=$form")
         }
 
-        val pokemon = PokemonProperties.parse(propertiesBuilder.toString()).create()
-
-        val pokemonEntity = CobblemonEntities.POKEMON.create(serverLevel) ?: return null
-        pokemonEntity.pokemon = pokemon
-        pokemonEntity.setPos(spawnPos.x, spawnPos.y, spawnPos.z)
-
-        val success = addToWorld(serverLevel, pokemonEntity)
-
-        return if (success) pokemonEntity else null
+        return spawnFromSpec(player, propertiesBuilder.toString())
     }
 
     /**
