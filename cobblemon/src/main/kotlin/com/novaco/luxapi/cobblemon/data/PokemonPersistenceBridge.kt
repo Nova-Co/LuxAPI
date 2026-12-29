@@ -25,7 +25,19 @@ object PokemonPersistenceBridge {
     fun setInt(pokemon: Pokemon, key: String, value: Int) { pokemon.persistentData.putInt(key, value) }
     fun getInt(pokemon: Pokemon, key: String): Int? = if (!hasKey(pokemon, key)) null else pokemon.persistentData.getInt(key)
     fun setBoolean(pokemon: Pokemon, key: String, value: Boolean) { pokemon.persistentData.putBoolean(key, value) }
-    fun getBoolean(pokemon: Pokemon, key: String): Boolean = if (!hasKey(pokemon, key)) false else pokemon.persistentData.getBoolean(key)
+
+    /**
+     * Reads a boolean stored with [setBoolean].
+     *
+     * @return The stored value, or null if [key] was never set.
+     */
+    fun getBooleanOrNull(pokemon: Pokemon, key: String): Boolean? = if (!hasKey(pokemon, key)) null else pokemon.persistentData.getBoolean(key)
+
+    /**
+     * Reads a boolean, and returns false if [key] was never set. [getBooleanOrNull] tells the two apart.
+     */
+    @Deprecated("Cannot tell false from not set.", ReplaceWith("getBooleanOrNull(pokemon, key) ?: false"))
+    fun getBoolean(pokemon: Pokemon, key: String): Boolean = getBooleanOrNull(pokemon, key) ?: false
 
     /**
      * Saves a Pokemon through the registered [DataStore], e.g. the one from the `database` module.
