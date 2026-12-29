@@ -214,9 +214,9 @@ fun endRound(player: LuxPlayer) {
 Messages, titles and sounds work from any thread. Everything else must run on the main thread.
 
 <details>
-<summary><b>Details: parent player, inventory snapshots, colors</b></summary>
+<summary><b>Details: platform player, inventory snapshots, colors</b></summary>
 
-- `LuxPlayer.parent` is the platform player (`ServerPlayer`, or `Player` on Bukkit). Read it again when you need it instead of keeping it: Minecraft creates a new `ServerPlayer` on respawn. The `LuxPlayer` itself can be kept while the player is online.
+- `LuxPlayer.handle` is the platform player (`ServerPlayer`, or `Player` on Bukkit). Read it again when you need it instead of keeping it: Minecraft creates a new `ServerPlayer` on respawn. The `LuxPlayer` itself can be kept while the player is online.
 - `teleport` returns false for an unknown world or a cancelled teleport. Use `player.teleport(other)` to go to another player.
 - `runCommand` runs as the player, with the player's own permissions.
 - `restoreInventory` replaces the whole inventory (main slots, armour, offhand). A damaged snapshot throws `IllegalArgumentException` and changes nothing. A snapshot from Fabric or NeoForge cannot be restored on Bukkit, nor the other way round.

@@ -309,15 +309,15 @@
 ### 27.3 Public names and API shape (deprecate now, remove in 2.0)
 | Module | Now | Better | Why |
 |---|---|---|---|
-| commons | `ConfigGuiInterface`, `PaginatedConfigGuiInterface` | `ConfigMenu`, `PaginatedConfigMenu` | A class, not an interface; the package already says "menu" |
-| commons | `type` in `ConfigMenuItem`, `ConfigItemStack`, `MenuItemFrame` | `material` | Same value as `GuiItem.material`; keep reading the old config key |
-| commons | `DiscordWebHook.executeAsync` | `DiscordWebhook.send` | Usual spelling and verb |
-| commons | `LuxPlayer.parent` | `handle` | It is the native player, not a parent |
-| commons | `ExpiringMap` | `ExpiringSet` | It holds no values |
-| commons | `globalItems` in paginated GUIs | `pagedItems` | They are split over pages, not shown on all |
-| commons | `PlaceholderConditionDisplayRule.equals` | `expected` | Reads like the `equals` method |
-| commons | `getRemainingTime`, `getRemainingMillis`, `remaining` | `remainingMillis` | One name and unit for one value |
-| commons | `delay`, `period` in `LuxScheduler` | `delayTicks`, `periodTicks` | States the unit; also change the overrides |
+| ~~commons~~ | `ConfigGuiInterface`, `PaginatedConfigGuiInterface` | `ConfigMenu`, `PaginatedConfigMenu` | **Done 2026-12-29:** the old names are type aliases, so `ConfigGuiInterface.FillType` must become `ConfigMenu.FillType` |
+| ~~commons~~ | `type` in `ConfigMenuItem`, `ConfigItemStack`, `MenuItemFrame` | `material` | **Done 2026-12-29:** `ConfigService` reads the old key and saves the new one |
+| ~~commons~~ | `DiscordWebHook.executeAsync` | `DiscordWebhook.send` | **Done 2026-12-29:** the old class name is a type alias |
+| ~~commons~~ | `LuxPlayer.parent` | `handle` | **Done 2026-12-29:** make `handle` abstract in 2.0 |
+| ~~commons~~ | `ExpiringMap` | `ExpiringSet` | **Done 2026-12-29:** the old name is a type alias |
+| ~~commons~~ | `globalItems` in paginated GUIs | `pagedItems` | **Done 2026-12-29:** also the config key, read like `type` |
+| ~~commons~~ | `PlaceholderConditionDisplayRule.equals` | `expected` | **Done 2026-12-29:** also the config key, read like `type` |
+| ~~commons~~ | `getRemainingTime`, `getRemainingMillis`, `remaining` | `remainingMillis` | **Done 2026-12-29** |
+| ~~commons~~ | `delay`, `period` in `LuxScheduler` | `delayTicks`, `periodTicks` | **Done 2026-12-29:** parameter names cannot be deprecated, so named arguments must change now |
 | ~~core~~ | `ScoreboardManager.createScoreboard` | `getOrCreateScoreboard` | **Done 2026-12-29** |
 | ~~core~~ | `TextUtils.formatHex` | `format` | **Done 2026-12-29** |
 | ~~core~~ | `LootTable` | `WeightedLootTable` | **Done 2026-12-29:** the old name is a type alias |
