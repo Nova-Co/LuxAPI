@@ -9,6 +9,8 @@ import java.sql.Connection
  * @param apply Runs inside a transaction; throwing any exception rolls back that migration and
  *   aborts startup. H2, MySQL and MariaDB cannot undo table changes such as `CREATE TABLE`, so put
  *   each one in its own migration there.
+ *   SQLite foreign keys are off while it runs, so a table can be dropped and rebuilt. `ON DELETE CASCADE`
+ *   does nothing then, so delete child rows yourself. A migration that leaves broken references fails.
  */
 data class Migration(
     val version: Int,

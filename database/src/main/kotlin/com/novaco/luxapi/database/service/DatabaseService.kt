@@ -45,7 +45,10 @@ interface DatabaseService {
 
     /**
      * Registers migrations for [module]. Call before [com.novaco.luxapi.database.LuxDatabase.init]
-     * runs so they're picked up on startup.
+     * runs so they're picked up on startup. Registering the same version and description again
+     * replaces the migration.
+     *
+     * @throws IllegalArgumentException If a version is already taken by a migration with another description.
      */
     fun registerMigrations(module: String, vararg migrations: Migration) {
         MigrationRunner.register(module, *migrations)

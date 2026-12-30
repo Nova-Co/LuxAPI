@@ -7,29 +7,37 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.sql.Connection
 import java.sql.SQLException
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 open class MigrationRunnerTest {
 
     protected open val databaseType = "SQLITE"
 
     protected lateinit var service: DatabaseService
+    private lateinit var folder: File
 
     @BeforeEach
     fun setUp(@TempDir tempDir: File) {
         MigrationRunner.reset()
-
-        val config = DatabaseConfig().apply {
-            type = databaseType
-            databaseName = "migration_runner_test"
-        }
-        service = HikariDatabaseProvider(config, tempDir)
+        folder = tempDir
+        service = openService()
     }
+
+    private fun openService() = HikariDatabaseProvider(DatabaseConfig().apply {
+        type = databaseType
+        databaseName = "migration_runner_test"
+    }, folder)
 
     @AfterEach
     fun tearDown() {
@@ -134,6 +142,126 @@ open class MigrationRunnerTest {
         assertSame(failure, thrown)
         assertEquals(listOf(rollbackFailure), thrown.suppressed.toList())
         assertEquals(0, count("t"))
+    }
+
+    @Test
+    fun `registering again replaces the step`() {
+        val applied = mutableListOf<String>()
+        MigrationRunner.register("economy", Migration(1, "create table") { applied += "old" })
+        MigrationRunner.register("economy", Migration(1, "create table") { applied += "new" })
+
+        MigrationRunner.applyPending(service)
+
+        assertEquals(listOf("new"), applied)
+    }
+
+    @Test
+    fun `a version with another description is refused`() {
+        val applied = mutableListOf<String>()
+        MigrationRunner.register("economy", Migration(1, "a") { applied += "a" })
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            MigrationRunner.register(
+                "economy",
+                Migration(2, "b") { applied += "b" },
+                Migration(1, "c") { applied += "c" }
+            )
+        }
+        MigrationRunner.applyPending(service)
+
+        assertTrue(error.message!!.contains("economy") && error.message!!.contains("1"), error.message)
+        assertEquals(listOf("a"), applied)
+    }
+
+    @Test
+    fun `modules run in the order they were registered`() {
+        val applied = mutableListOf<String>()
+        MigrationRunner.register("zeta", Migration(1, "first") { applied += "zeta" })
+        MigrationRunner.register("alpha", Migration(1, "first") { applied += "alpha" })
+        MigrationRunner.register("zeta", Migration(1, "first") { applied += "zeta" })
+
+        MigrationRunner.applyPending(service)
+
+        assertEquals(listOf("zeta", "alpha"), applied)
+    }
+
+    @Test
+    fun `modules can register at the same time`() {
+        val applied = AtomicInteger()
+        together(8) { thread ->
+            repeat(100) { MigrationRunner.register("module-$thread-$it", Migration(1, "first") { applied.incrementAndGet() }) }
+        }
+
+        MigrationRunner.applyPending(service)
+
+        assertEquals(800, applied.get())
+        assertEquals(800, count("schema_migrations"))
+    }
+
+    @Test
+    fun `two starts at the same time run each step once`() {
+        val applied = AtomicInteger()
+        MigrationRunner.register("economy", Migration(1, "slow") {
+            applied.incrementAndGet()
+            Thread.sleep(100)
+        })
+
+        together(2) { MigrationRunner.applyPending(service) }
+
+        assertEquals(1, applied.get())
+    }
+
+    @Test
+    fun `a migration can register another one`() {
+        MigrationRunner.register("economy", Migration(1, "first") {
+            MigrationRunner.register("late", Migration(1, "first") {})
+        })
+        MigrationRunner.register("shop", Migration(1, "first") {})
+
+        MigrationRunner.applyPending(service)
+        assertEquals(2, count("schema_migrations"))
+
+        MigrationRunner.applyPending(service)
+        assertEquals(3, count("schema_migrations"))
+    }
+
+    @Test
+    fun `a fixed migration continues after a restart`() {
+        val applied = mutableListOf<Int>()
+        val create = Migration(1, "table") { conn ->
+            applied += 1
+            conn.createStatement().use { it.execute("CREATE TABLE t (id INTEGER)") }
+        }
+        MigrationRunner.register("economy", create, Migration(2, "broken") { throw SQLException("simulated failure") })
+        assertThrows(SQLException::class.java) { MigrationRunner.applyPending(service) }
+
+        service.close()
+        MigrationRunner.reset()
+        service = openService()
+        MigrationRunner.register("economy", create, Migration(2, "fixed") { applied += 2 })
+        MigrationRunner.applyPending(service)
+
+        assertEquals(listOf(1, 2), applied)
+    }
+
+    /**
+     * Runs [work] on several threads that start at the same moment, and passes on what they throw.
+     */
+    private fun together(threads: Int, work: (Int) -> Unit) {
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val results = List(threads) { thread ->
+                pool.submit(Callable {
+                    start.await()
+                    work(thread)
+                })
+            }
+            start.countDown()
+            results.forEach { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     private fun registerFailingInsert(failure: Exception) {
