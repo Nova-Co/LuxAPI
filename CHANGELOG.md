@@ -33,6 +33,8 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Cobblemon hooks for battle end, catch rate, shiny chance, experience, EVs, release, send out and held items.
 - `subscribeSafely` for any Cobblemon event, a priority on every event hook, and `isCanceled` on the events that can be canceled.
 - `GlobalTradeManager.getActiveListings()`.
+- A `testing` module with a fake server, players, scheduler and GUIs for the unit tests of your mod.
+- `EventBus.subscribe`, which listens to an event with a function.
 - Battle starts and turns that return what went wrong, and a configurable boss damage scoreboard and minion size.
 
 ### Fixed

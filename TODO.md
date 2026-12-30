@@ -179,12 +179,12 @@
 - [x] **Attribute schema versioning:** verify `PersistentAttribute` payloads can carry a version and be upgraded on read; if not, add a version field plus per-attribute upgrade steps that reuse `MigrationRunner`'s ordering rules. **Done 2026-12-30:** `PersistentAttribute` has no payload of its own, only the consumer's tables, which `MigrationRunner` handles. The versions went to `Attributes` instead, with `AttributeMigration`.
 - [x] **Docs:** README section for registering module migrations and backends.
 
-## 🟡 Phase 21: Testing Support Module
+## 🟢 Phase 21: Testing Support Module (Completed 2026-12-30)
 *Audit 2026-11-03. No testing artifact exists (`settings.gradle.kts` has no such module, no `java-test-fixtures` usage). Consumers cannot unit-test code that takes a `LuxPlayer`, `LuxScheduler`, or `EconomyService` without a live server.*
-- [ ] **New module `testing`** (pure Kotlin, depends only on `commons`, consumed as `testImplementation`).
-- [ ] `FakeLuxPlayer` (configurable name/uuid/permissions, records sent messages and titles), `ManualScheduler` (advance ticks by hand, assert on scheduled/cancelled tasks), `InMemoryEconomyService`, `InMemoryDatabaseService`, `RecordingEventBus` helper.
-- [ ] Migrate duplicated hand-rolled fakes in existing module tests onto it where they exist; dogfooding proves the API.
-- [ ] README "Testing your mod" section.
+- [x] **New module `testing`** (pure Kotlin, depends only on `commons`, consumed as `testImplementation`). **Done 2026-12-30:** no test framework in it, and usable from Java. `LuxTestServer` installs all fakes and removes them on `close()`.
+- [x] `FakeLuxPlayer` (configurable name/uuid/permissions, records sent messages and titles), `ManualScheduler` (advance ticks by hand, assert on scheduled/cancelled tasks), `InMemoryEconomyService`, `InMemoryDatabaseService`, `RecordingEventBus` helper. **Done 2026-12-30**, with two changes. There is no `InMemoryDatabaseService`: the interface hands out JDBC connections, so a fake would need a database anyway, and SQLite in a temporary folder does the job. `InMemoryDataStore` covers `Attributes`. `LuxTestServer.record` stands for `RecordingEventBus`, because `EventBus` is an object. It uses the new `EventBus.subscribe`.
+- [x] Migrate duplicated hand-rolled fakes in existing module tests onto it where they exist; dogfooding proves the API. **Done 2026-12-30** in `commons`, `core`, `database` and `cobblemon`. Fakes that test something of their own stay, such as an economy service without the `UUID` methods.
+- [x] README "Testing your mod" section. **Done 2026-12-30:** `ReadmeExamplesTest` and `ReadmeTestingExamplesTest` run its examples.
 
 ## 🟡 Phase 22: Cobblemon Event Surface
 *Audit 2026-11-03. Cobblemon events are wrapped per-feature (`SpawnInterceptor`, `TradeInterceptor`, `RidingInterceptor`, `DropInterceptor`, `StarterInterceptor`, `FishingInterceptor`, `HabitatBlockInterceptor`, `BattleInterceptor`, `HookManager`) and `listener/CobblemonEventHandler` handles a few directly, but there is no single catalogue.*
