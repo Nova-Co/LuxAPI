@@ -5,6 +5,7 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.function.Consumer
 
 /**
  * The central dispatcher for the cross-platform event system.
@@ -12,8 +13,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object EventBus {
 
+    private class Handler(val owner: Any, val method: Method?, val name: String, val call: (LuxEvent) -> Unit)
+
     private val logger = LoggerFactory.getLogger(EventBus::class.java)
-    private val listeners = ConcurrentHashMap<Class<out LuxEvent>, MutableList<Pair<Any, Method>>>()
+    private val listeners = ConcurrentHashMap<Class<out LuxEvent>, MutableList<Handler>>()
 
     /**
      * Registers an object containing methods annotated with @Subscribe. Each method needs exactly
@@ -37,20 +40,48 @@ object EventBus {
             }
 
             method.isAccessible = true
-            listeners.compute(eventType.asSubclass(LuxEvent::class.java)) { _, current ->
-                val list = current ?: CopyOnWriteArrayList()
-                if (list.none { it.first === listener && it.second == method }) list.add(Pair(listener, method))
-                list
+            val handler = Handler(listener, method, "${listener::class.simpleName}.${method.name}") { event ->
+                try {
+                    method.invoke(listener, event)
+                } catch (e: InvocationTargetException) {
+                    throw e.targetException
+                }
             }
+            add(eventType.asSubclass(LuxEvent::class.java), handler)
         }
     }
+
+    /**
+     * Calls [listener] for every event of exactly the class [type], not of subclasses.
+     *
+     * Functions and @Subscribe methods run in the order they were registered. An error thrown by
+     * [listener] is only logged, and the other listeners still run.
+     *
+     * @return A handle that stops the calls.
+     */
+    fun <T : LuxEvent> subscribe(type: Class<T>, listener: Consumer<T>): EventSubscription {
+        val handler = Handler(listener, null, listener.javaClass.name) { listener.accept(type.cast(it)) }
+        add(type, handler)
+        return EventSubscription { listeners[type]?.remove(handler) }
+    }
+
+    /**
+     * Calls [listener] for every event of exactly the class [T], not of subclasses.
+     *
+     * Functions and @Subscribe methods run in the order they were registered. An error thrown by
+     * [listener] is only logged, and the other listeners still run.
+     *
+     * @return A handle that stops the calls.
+     */
+    inline fun <reified T : LuxEvent> subscribe(noinline listener: (T) -> Unit): EventSubscription =
+        subscribe(T::class.java, Consumer { listener(it) })
 
     /**
      * Unregisters a specific listener object from all events.
      */
     fun unregister(listener: Any) {
         listeners.values.forEach { list ->
-            list.removeIf { it.first == listener }
+            list.removeIf { it.owner == listener }
         }
     }
 
@@ -59,15 +90,11 @@ object EventBus {
      */
     fun fire(event: LuxEvent) {
         val eventClass = event.javaClass
-        listeners[eventClass]?.forEach { (instance, method) ->
+        listeners[eventClass]?.forEach { handler ->
             try {
-                method.invoke(instance, event)
-            } catch (e: InvocationTargetException) {
-                logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e.targetException)
-            } catch (e: IllegalAccessException) {
-                logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e)
-            } catch (e: IllegalArgumentException) {
-                logger.error("Listener '{}.{}' threw while handling {}", instance::class.simpleName, method.name, eventClass.simpleName, e)
+                handler.call(event)
+            } catch (e: Throwable) {
+                logger.error("Listener '{}' threw while handling {}", handler.name, eventClass.simpleName, e)
             }
         }
     }
@@ -78,5 +105,15 @@ object EventBus {
      */
     fun clear() {
         listeners.clear()
+    }
+
+    private fun add(type: Class<out LuxEvent>, handler: Handler) {
+        listeners.compute(type) { _, current ->
+            val list = current ?: CopyOnWriteArrayList()
+            val known = handler.method != null &&
+                list.any { it.owner === handler.owner && it.method == handler.method }
+            if (!known) list.add(handler)
+            list
+        }
     }
 }

@@ -59,6 +59,15 @@ class ThrowingListener {
     }
 }
 
+class OtherEvent : LuxEvent
+
+class RecordingListener(private val action: () -> Unit) {
+    @Subscribe
+    fun onDummyEvent(event: DummyEvent) {
+        action()
+    }
+}
+
 class EventBusTest {
 
     @BeforeEach
@@ -166,5 +175,87 @@ class EventBusTest {
 
         assertTrue("IllegalStateException: boom" in logs, logs)
         assertFalse("InvocationTargetException" in logs, logs)
+    }
+
+    @Test
+    fun `a subscribed function receives only events of exactly its class`() {
+        val dummies = mutableListOf<DummyEvent>()
+        val others = mutableListOf<OtherEvent>()
+        EventBus.subscribe<DummyEvent> { dummies += it }
+        EventBus.subscribe(OtherEvent::class.java) { others += it }
+
+        val event = DummyEvent()
+        EventBus.fire(event)
+
+        assertEquals(listOf(event), dummies)
+        assertTrue(others.isEmpty())
+    }
+
+    @Test
+    fun `functions and annotated listeners run in the order they were registered`() {
+        val order = mutableListOf<Int>()
+        EventBus.subscribe<DummyEvent> { order += 1 }
+        EventBus.register(RecordingListener { order += 2 })
+        EventBus.subscribe<DummyEvent> { order += 3 }
+
+        EventBus.fire(DummyEvent())
+
+        assertEquals(listOf(1, 2, 3), order)
+    }
+
+    @Test
+    fun `an unsubscribed function gets no more events, and unsubscribing twice is safe`() {
+        var first = 0
+        var second = 0
+        val subscription = EventBus.subscribe<DummyEvent> { first++ }
+        EventBus.subscribe<DummyEvent> { second++ }
+        EventBus.fire(DummyEvent())
+
+        subscription.unsubscribe()
+        subscription.unsubscribe()
+        EventBus.fire(DummyEvent())
+
+        assertEquals(1, first)
+        assertEquals(2, second)
+    }
+
+    @Test
+    fun `a function can unsubscribe itself while handling an event`() {
+        var first = 0
+        var second = 0
+        lateinit var subscription: EventSubscription
+        subscription = EventBus.subscribe<DummyEvent> {
+            first++
+            subscription.unsubscribe()
+        }
+        EventBus.subscribe<DummyEvent> { second++ }
+
+        repeat(2) { EventBus.fire(DummyEvent()) }
+
+        assertEquals(1, first)
+        assertEquals(2, second)
+    }
+
+    @Test
+    fun `a function that throws is logged and does not stop the others`() {
+        var count = 0
+        EventBus.subscribe<DummyEvent> { throw AssertionError("boom") }
+        EventBus.subscribe<DummyEvent> { count++ }
+
+        val logs = captureLogs { EventBus.fire(DummyEvent()) }
+
+        assertEquals(1, count)
+        assertTrue("AssertionError: boom" in logs, logs)
+    }
+
+    @Test
+    fun `clear removes subscribed functions too`() {
+        var count = 0
+        EventBus.subscribe<DummyEvent> { count++ }
+
+        EventBus.clear()
+        EventBus.fire(DummyEvent())
+
+        assertEquals(0, count)
     }
 }
