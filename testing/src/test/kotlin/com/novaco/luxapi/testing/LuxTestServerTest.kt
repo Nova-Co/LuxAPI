@@ -1,6 +1,7 @@
 package com.novaco.luxapi.testing
 
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.config.gui.MenuItemCooldowns
 import com.novaco.luxapi.commons.data.DataStore
 import com.novaco.luxapi.commons.economy.EconomyService
 import com.novaco.luxapi.commons.event.EventBus
@@ -96,6 +97,28 @@ class LuxTestServerTest {
         assertNull(ash.screen)
         assertFalse(ash.isOnline)
         assertNull(PlayerManager.getPlayer("Ash"))
+    }
+
+    @Test
+    fun `a gui opened by a quit listener is closed when the player is gone`() = LuxTestServer().use { server ->
+        val closed = mutableListOf<LuxPlayer>()
+        val menu = LuxAPI.createMenu().onClose { closed += it }.build()
+        val ash = server.join("Ash")
+        EventBus.subscribe<PlayerQuitEvent> { menu.open(it.player) }
+
+        server.quit(ash)
+
+        assertNull(ash.screen)
+        assertFalse(menu.hasViewers())
+        assertEquals(listOf<LuxPlayer>(ash), closed)
+    }
+
+    @Test
+    fun `a new server starts without the menu cooldowns of the old one`() {
+        val uuid = UUID.randomUUID()
+        LuxTestServer().use { MenuItemCooldowns.start(it.join("Ash", uuid), "daily", 60_000) }
+
+        LuxTestServer().use { assertFalse(MenuItemCooldowns.isOnCooldown(it.join("Ash", uuid), "daily")) }
     }
 
     @Test

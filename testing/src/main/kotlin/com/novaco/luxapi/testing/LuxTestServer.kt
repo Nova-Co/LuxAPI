@@ -10,9 +10,7 @@ import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.permission.PermissionChecker
-import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.LuxPlayer
-import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.commons.service.ServiceManager
 import java.util.UUID
@@ -105,7 +103,6 @@ class LuxTestServer : AutoCloseable {
             "${player.name} (${player.uniqueId}) is already online"
         }
         knownPlayers[player.name.lowercase()] = player.uniqueId
-        ServiceManager.get(PlayerLookupService::class.java)?.record(player.uniqueId, player.name)
 
         player.isOnline = true
         player.onKick = { leave(player) }
@@ -115,8 +112,8 @@ class LuxTestServer : AutoCloseable {
     }
 
     /**
-     * Lets [player] leave: closes their screen, fires [PlayerQuitEvent] and then removes them. A kick
-     * does the same.
+     * Lets [player] leave: closes their screen, fires [PlayerQuitEvent] and then removes them. A
+     * screen that a listener opened meanwhile is closed too. A kick does the same.
      *
      * @throws IllegalArgumentException If the player is not online.
      */
@@ -163,7 +160,6 @@ class LuxTestServer : AutoCloseable {
         LuxAPI.guiProvider = { FakeGuiBuilder() }
         LuxAPI.paginatedGuiProvider = { FakePaginatedGuiBuilder() }
         ServiceManager.register(PlayerManager::class.java, OnlinePlayers())
-        ServiceManager.register(PlayerLookupService::class.java, InMemoryPlayerLookupService())
         ServiceManager.register(PermissionChecker::class.java, SenderPermissions)
         ServiceManager.register(EconomyService::class.java, economy)
         ServiceManager.register(DataStore::class.java, dataStore)
@@ -180,15 +176,21 @@ class LuxTestServer : AutoCloseable {
 
     private fun leave(player: FakeLuxPlayer) {
         if (!leaving.add(player)) return
-        try {
-            player.closeInventory()
-        } finally {
-            EventBus.fire(PlayerQuitEvent(player))
-            online -= player
-            player.isOnline = false
-            player.onKick = null
-            leaving -= player
-        }
+        runAll(
+            listOf(
+                player::closeInventory,
+                { EventBus.fire(PlayerQuitEvent(player)) },
+                { remove(player) },
+                player::closeInventory
+            )
+        )
+    }
+
+    private fun remove(player: FakeLuxPlayer) {
+        online -= player
+        player.isOnline = false
+        player.onKick = null
+        leaving -= player
     }
 
     private fun requireOpen() = check(!closed.get()) { "This LuxTestServer is closed" }

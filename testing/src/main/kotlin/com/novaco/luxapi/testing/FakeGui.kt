@@ -35,5 +35,5 @@ open class FakeGui @JvmOverloads constructor(
 
     override fun sync(player: LuxPlayer) = Unit
 
-    override fun hide(player: LuxPlayer) = player.closeInventory()
+    override fun hide(player: LuxPlayer) = (player.handle as FakeLuxPlayer).closeInventory()
 }

@@ -233,6 +233,20 @@ class FakeGuiTest {
     }
 
     @Test
+    fun `a gui closes for a wrapper that cannot close screens itself`() {
+        val wrapper = object : LuxPlayer by ash {
+            override fun closeInventory() = throw UnsupportedOperationException("closeInventory")
+        }
+        val menu = oneItem(GuiItem("a"))
+        menu.open(wrapper)
+
+        menu.close(wrapper)
+
+        assertNull(ash.screen)
+        assertFalse(menu.hasViewers())
+    }
+
+    @Test
     fun `an offline player cannot open a gui`() {
         ash.isOnline = false
         val menu = oneItem(GuiItem("a"))
