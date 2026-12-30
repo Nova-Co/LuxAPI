@@ -44,6 +44,8 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Bosses gave no reward when killed outside battle or fought in the tick they spawned, and a one-hit knockout skipped their remaining phases.
 - Battles could freeze on the first turn or trap players after a crashed turn.
 - `PersistentAttribute` could lose player data.
+- Changes were lost when your own `DatabaseService` has auto-commit off.
+- `OfflinePlayer` arguments did not find players who had only joined, and a registered `PlayerLookupService` was ignored.
 - One slow query blocked every other query on SQLite, and a migration that was registered twice ran twice.
 - A failed migration could be saved half done, and async database futures could stay incomplete forever.
 - `InventoryUtils.consumeItem` duplicated items when given a negative amount, and the trade system accepted invalid prices.

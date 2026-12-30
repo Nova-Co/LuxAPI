@@ -268,6 +268,7 @@ class ShopCommand {
 
 - **Sender:** the first parameter. `LuxPlayer` for player-only commands, `CommandSender` to allow the console too.
 - **Arguments:** `Int`, `Long`, `Double`, `Float`, `Boolean`, `String`, enums, `LuxPlayer`, `OfflinePlayer` and the platform's own player type. Add your own type with `InjectorRegistry.register`. Without `@Arg` an argument is required.
+- **Offline players:** an `OfflinePlayer` argument accepts everyone who joined since the server started. To find players after a restart too, register your own `PlayerLookupService` with `ServiceManager.register`.
 - **Typing:** `"two words"` counts as one argument and `@s` means the sender. Wrong, missing or extra arguments show the usage line.
 - **Suggestions:** `@TabComplete(OtherPlayers::class)` suggests everyone online except the sender. For your own list, implement `TabHandler`.
 - **Nested names:** put spaces in the name (`"stats reload"`). The longest matching name wins, and `""` runs when no sub-command is typed.
@@ -1011,7 +1012,7 @@ fun `the player with the most wins is best`() {
 - Only one `LuxTestServer` can be open at a time, so do not run these tests in parallel in one process.
 - An assertion inside an event listener does not fail the test, because `EventBus` only logs it. Record the event and check it afterwards.
 - Asynchronous tasks run on the test's own thread. A task that waits for another task, for example with `join()`, therefore never ends. Use `thenAccept` in the task, or `server.scheduler.await(future)` in the test.
-- `EconomyService`, `DataStore` and `PlayerLookupService` always exist in `LuxTestServer`. On a real server they only exist if something registers them, as `LuxDatabase.init` does for `DataStore`.
+- `EconomyService` and `DataStore` always exist in `LuxTestServer`. On a real server they only exist if something registers them, as `LuxDatabase.init` does for `DataStore`.
 - Cooldowns of GUI items and menus use the real clock. Ticks do not shorten them.
 - Register an attribute once, for example in an `object`. A second registration of the same id throws.
 - With `LuxTestServer`, `Attributes` stay in memory even after `LuxDatabase.init(config, folder)`. To store them in SQLite, first call `ServiceManager.unregister(DataStore::class.java)`.
