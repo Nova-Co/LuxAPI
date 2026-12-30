@@ -10,10 +10,10 @@ import java.util.UUID
  * (and back) regardless of online status, so commands like `/pay <offline player>`
  * can target someone who isn't on the server right now.
  *
- * The default [InMemoryPlayerLookupService] only remembers players seen since this
- * process started. A platform module wanting resolution across restarts should
- * register a persistence-backed implementation (e.g. via the `database` module)
- * through the same [com.novaco.luxapi.commons.service.ServiceManager] slot instead.
+ * The default [InMemoryPlayerLookupService] only remembers players who joined since this
+ * process started. To find players after a restart too, register an implementation that
+ * stores them with [com.novaco.luxapi.commons.service.ServiceManager]. It replaces the default,
+ * and joins and commands use it from then on.
  */
 interface PlayerLookupService {
 
@@ -28,9 +28,9 @@ interface PlayerLookupService {
     fun resolveName(uuid: UUID): String?
 
     /**
-     * Records a name/UUID pair as seen. Call this whenever a player is confirmed
-     * online (e.g. from a join listener, or opportunistically when a command
-     * resolves an online player) so future offline lookups can find them.
+     * Records a name/UUID pair as seen, so future offline lookups can find the player. LuxAPI
+     * calls this for every join and for every player named in a command, usually on the server
+     * thread, so an implementation that stores to disk should do that in the background.
      */
     fun record(uuid: UUID, name: String)
 }

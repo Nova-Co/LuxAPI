@@ -6,6 +6,7 @@ import com.novaco.luxapi.commons.command.sender.CommandSender
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
+import com.novaco.luxapi.commons.service.ServiceManager
 
 /**
  * An [ArgumentInjector] responsible for parsing a player's name from a command string
@@ -13,8 +14,9 @@ import com.novaco.luxapi.commons.player.PlayerManager
  * taking a [LuxPlayer] parameter gets tab-completion over online player names for free.
  *
  * @param playerManager The service used to look up players by their name or UUID.
- * @param lookupService Optional cache to record successful resolutions in, so a later
+ * @param lookupService Cache to record successful resolutions in, so a later
  * [OfflinePlayerInjector] lookup for the same player can succeed even after they log off.
+ * Null uses the one registered with [ServiceManager].
  */
 class PlayerInjector(
     private val playerManager: PlayerManager,
@@ -46,7 +48,8 @@ class PlayerInjector(
             playerManager.getPlayer(targetName) ?: throw PlayerMessages.notFound(sender, targetName)
         }
 
-        lookupService?.record(resolved.uniqueId, resolved.name)
+        (lookupService ?: ServiceManager.get(PlayerLookupService::class.java))
+            ?.record(resolved.uniqueId, resolved.name)
         return resolved
     }
 

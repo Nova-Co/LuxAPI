@@ -17,7 +17,6 @@ import com.novaco.luxapi.fabric.init.FabricInitializerRunner
 import com.novaco.luxapi.fabric.gui.FabricGuiBuilder
 import com.novaco.luxapi.fabric.gui.FabricPaginatedGuiBuilder
 import com.novaco.luxapi.fabric.player.FabricPlayerManager
-import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.fabric.scheduler.FabricLuxScheduler
@@ -48,7 +47,14 @@ class LuxFabricInitializer : ModInitializer {
         var playerManager: FabricPlayerManager? = null
             private set
 
-        val playerLookupService: PlayerLookupService = InMemoryPlayerLookupService()
+        /**
+         * The registered [PlayerLookupService], used to find players who are offline.
+         *
+         * @throws IllegalStateException If LuxAPI has not started yet.
+         */
+        val playerLookupService: PlayerLookupService
+            get() = LuxAPI.getService<PlayerLookupService>()
+                ?: error("LuxAPI has not started yet")
 
         private var started = false
     }
@@ -90,8 +96,8 @@ class LuxFabricInitializer : ModInitializer {
             val manager = FabricPlayerManager(server)
             playerManager = manager
             ServiceManager.register(PlayerManager::class.java, manager)
-            InjectorRegistry.registerPlayerInjector(manager, playerLookupService)
-            InjectorRegistry.registerOfflinePlayerInjector(manager, playerLookupService)
+            InjectorRegistry.registerPlayerInjector(manager)
+            InjectorRegistry.registerOfflinePlayerInjector(manager)
             InjectorRegistry.register(ServerPlayerInjector(server))
 
             logger.info("LuxAPI Player Injector (Fabric) registered successfully!")

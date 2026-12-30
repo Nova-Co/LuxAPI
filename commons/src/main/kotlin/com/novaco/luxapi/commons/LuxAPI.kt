@@ -9,6 +9,9 @@ import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.gui.GuiBuilder
 import com.novaco.luxapi.commons.gui.PaginatedGuiBuilder
 import com.novaco.luxapi.commons.metadata.PlayerMetadataManager
+import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerLookupRecorder
+import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
 import com.novaco.luxapi.commons.service.ServiceManager
 
@@ -101,10 +104,13 @@ object LuxAPI {
     }
 
     /**
-     * Initializes core LuxAPI services.
+     * Initializes core LuxAPI services. A [PlayerLookupService] that is already registered stays,
+     * otherwise players are remembered in memory.
      * Must be called during server startup by the platform implementation.
      */
     fun init() {
+        if (!hasService<PlayerLookupService>()) registerService<PlayerLookupService>(InMemoryPlayerLookupService())
+        EventBus.register(PlayerLookupRecorder)
         EventBus.register(PlayerMetadataManager)
         EventBus.register(MenuNavigator)
         EventBus.register(MenuItemCooldowns)

@@ -74,8 +74,8 @@ object InjectorRegistry {
      * Registers the platform-dependent PlayerInjector.
      *
      * @param playerManager The active platform implementation of PlayerManager.
-     * @param lookupService Optional; when provided, successful online resolutions are recorded
-     * so a later [OfflinePlayerInjector] lookup for the same player can still succeed offline.
+     * @param lookupService Records successful online resolutions, so a later [OfflinePlayerInjector]
+     * lookup for the same player can still succeed offline. Null uses the registered service.
      */
     fun registerPlayerInjector(playerManager: PlayerManager, lookupService: PlayerLookupService? = null) {
         register(PlayerInjector(playerManager, lookupService))
@@ -86,9 +86,10 @@ object InjectorRegistry {
      * arguments whether or not the target is currently online.
      *
      * @param playerManager The active platform implementation of PlayerManager.
-     * @param lookupService The name/UUID cache used to resolve targets that are not online.
+     * @param lookupService The name/UUID cache used to resolve targets that are not online. Null
+     * uses the registered service.
      */
-    fun registerOfflinePlayerInjector(playerManager: PlayerManager, lookupService: PlayerLookupService) {
+    fun registerOfflinePlayerInjector(playerManager: PlayerManager, lookupService: PlayerLookupService? = null) {
         register(OfflinePlayerInjector(playerManager, lookupService))
     }
 }

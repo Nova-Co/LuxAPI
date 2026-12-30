@@ -8,6 +8,7 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.OfflinePlayer
 import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
+import com.novaco.luxapi.commons.service.ServiceManager
 
 /**
  * An [ArgumentInjector] that resolves a player's name into an [OfflinePlayer], succeeding
@@ -15,17 +16,22 @@ import com.novaco.luxapi.commons.player.PlayerManager
  * only makes sense for an online player (e.g. it needs to send them a message directly).
  * `@s` means the player who typed the command.
  * Also a [CompletingInjector]; suggestions only cover currently-online players since
- * [lookupService] has no enumeration, so an offline target still resolves on submit even
+ * [PlayerLookupService] has no enumeration, so an offline target still resolves on submit even
  * though tab-complete won't surface it.
  *
  * @param playerManager Checked first, so a currently-online player always resolves even if
  * they haven't been recorded in [lookupService] yet.
  * @param lookupService Cache of previously-seen name/UUID pairs, used when the target isn't online.
+ * Null uses the one registered with [ServiceManager].
  */
 class OfflinePlayerInjector(
     private val playerManager: PlayerManager,
-    private val lookupService: PlayerLookupService
+    lookupService: PlayerLookupService? = null
 ) : CompletingInjector<OfflinePlayer> {
+
+    private val fixedLookup = lookupService
+    private val lookup: PlayerLookupService?
+        get() = fixedLookup ?: ServiceManager.get(PlayerLookupService::class.java)
 
     override val convertedClass: Class<OfflinePlayer> = OfflinePlayer::class.java
 
@@ -39,11 +45,11 @@ class OfflinePlayerInjector(
         }
 
         playerManager.getPlayer(targetName)?.let { online ->
-            lookupService.record(online.uniqueId, online.name)
+            lookup?.record(online.uniqueId, online.name)
             return OfflinePlayer(online.uniqueId, online.name)
         }
 
-        val uuid = lookupService.resolveUuid(targetName)
+        val uuid = lookup?.resolveUuid(targetName)
             ?: throw CommandParseException(
                 CommandMessages.get(
                     sender, "player_never_joined", "§cError: '{player}' has never joined this server.",
@@ -51,7 +57,7 @@ class OfflinePlayerInjector(
                 )
             )
 
-        return OfflinePlayer(uuid, lookupService.resolveName(uuid) ?: targetName)
+        return OfflinePlayer(uuid, lookup?.resolveName(uuid) ?: targetName)
     }
 
     override fun getSuggestions(sender: CommandSender, args: Array<String>, index: Int): List<String> =

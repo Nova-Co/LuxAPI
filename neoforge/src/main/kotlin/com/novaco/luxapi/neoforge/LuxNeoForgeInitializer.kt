@@ -17,7 +17,6 @@ import com.novaco.luxapi.neoforge.init.NeoForgeInitScanner
 import com.novaco.luxapi.neoforge.gui.NeoForgeGuiBuilder
 import com.novaco.luxapi.neoforge.gui.NeoForgePaginatedGuiBuilder
 import com.novaco.luxapi.neoforge.player.NeoForgePlayerManager
-import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerLookupService
 import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.neoforge.scheduler.NeoForgeLuxScheduler
@@ -58,7 +57,14 @@ class LuxNeoForgeInitializer(modEventBus: IEventBus) {
         var playerManager: NeoForgePlayerManager? = null
             private set
 
-        val playerLookupService: PlayerLookupService = InMemoryPlayerLookupService()
+        /**
+         * The registered [PlayerLookupService], used to find players who are offline.
+         *
+         * @throws IllegalStateException If LuxAPI has not started yet.
+         */
+        val playerLookupService: PlayerLookupService
+            get() = LuxAPI.getService<PlayerLookupService>()
+                ?: error("LuxAPI has not started yet")
 
         private var started = false
     }
@@ -118,8 +124,8 @@ class LuxNeoForgeInitializer(modEventBus: IEventBus) {
         val manager = NeoForgePlayerManager(server)
         playerManager = manager
         ServiceManager.register(PlayerManager::class.java, manager)
-        InjectorRegistry.registerPlayerInjector(manager, playerLookupService)
-        InjectorRegistry.registerOfflinePlayerInjector(manager, playerLookupService)
+        InjectorRegistry.registerPlayerInjector(manager)
+        InjectorRegistry.registerOfflinePlayerInjector(manager)
         InjectorRegistry.register(ServerPlayerInjector(server))
 
         logger.info("LuxAPI Player Injector (NeoForge) registered successfully!")
