@@ -79,19 +79,26 @@ class DatabaseDialectsTest {
 
     @Test
     fun `H2 keeps a save when the process is killed right after it`() {
+        assertSurvivesKill("H2")
+        assertFalse(File(folder, "lux_data.trace.db").exists())
+    }
+
+    @Test
+    fun `SQLite keeps a save when the process is killed right after it`() = assertSurvivesKill("SQLITE")
+
+    private fun assertSurvivesKill(type: String) {
         val process = ProcessBuilder(
             ProcessHandle.current().info().command().get(),
-            "-cp", System.getProperty("java.class.path"), SaveAndDie::class.java.name, folder.absolutePath
+            "-cp", System.getProperty("java.class.path"), SaveAndDie::class.java.name, folder.absolutePath, type
         ).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         assertEquals(SaveAndDie.EXIT_CODE, process.waitFor(), output)
 
-        assertEquals("${SaveAndDie.SAVES - 1}", SqlDataStore(provider("H2")).load("a", "key").join())
-        assertFalse(File(folder, "lux_data.trace.db").exists())
+        assertEquals("${SaveAndDie.SAVES - 1}", SqlDataStore(provider(type)).load("a", "key").join())
     }
 
     /**
-     * Saves to H2 and ends the process without any cleanup.
+     * Saves to a local database and ends the process without any cleanup.
      */
     object SaveAndDie {
         const val SAVES = 200
@@ -99,7 +106,8 @@ class DatabaseDialectsTest {
 
         @JvmStatic
         fun main(args: Array<String>) {
-            val store = SqlDataStore(HikariDatabaseProvider(DatabaseConfig().apply { type = "H2" }, File(args[0])))
+            val config = DatabaseConfig().apply { type = args[1] }
+            val store = SqlDataStore(HikariDatabaseProvider(config, File(args[0])))
             repeat(SAVES) { store.save("a", "key", "$it").join() }
             Runtime.getRuntime().halt(EXIT_CODE)
         }

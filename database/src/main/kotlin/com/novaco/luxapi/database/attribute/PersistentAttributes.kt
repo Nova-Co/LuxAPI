@@ -6,6 +6,7 @@ import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.database.DatabaseTasks
+import com.novaco.luxapi.database.LuxDatabase
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -84,18 +85,22 @@ object PersistentAttributes {
      * Internal listener triggered when the server stops. Saves everything before returning.
      */
     @Subscribe
-    internal fun onServerStop(event: ServerStopEvent) = stop()
+    internal fun onServerStop(event: ServerStopEvent) {
+        if (stop()) LuxDatabase.checkpoint()
+    }
 
     /**
      * Saves everything, lets go of all players, and waits until the database has it.
+     *
+     * @return False if work was still left after the time limit.
      */
-    internal fun stop() {
+    internal fun stop(): Boolean {
         online.clear()
         activeData.keys.forEach { uuid -> activeData.remove(uuid)?.let(::release) }
         Attributes.stop()
-        if (!DatabaseTasks.finish(STOP_TIMEOUT_MILLIS)) {
-            logger.error("Some player data was not saved within {} seconds", STOP_TIMEOUT_MILLIS / 1000)
-        }
+        val finished = DatabaseTasks.finish(STOP_TIMEOUT_MILLIS)
+        if (!finished) logger.error("Some player data was not saved within {} seconds", STOP_TIMEOUT_MILLIS / 1000)
+        return finished
     }
 
     /**

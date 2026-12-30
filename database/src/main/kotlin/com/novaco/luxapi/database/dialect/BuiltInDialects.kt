@@ -4,11 +4,19 @@ import com.novaco.luxapi.database.config.DatabaseConfig
 import java.io.File
 
 /**
- * SQLite in a local file. Only one connection, because SQLite allows one writer at a time.
+ * SQLite in a local file. Reads run at the same time, and writes wait for each other. Transactions
+ * take the write lock when they begin, because one that reads first and writes later can fail. There is
+ * a connection for every database thread, so slow queries do not hold up player data.
  */
 internal object SqliteDialect : DatabaseDialect("SQLITE", "org.sqlite.JDBC", "org.xerial:sqlite-jdbc") {
     override val isLocalFile = true
-    override val poolSize = 1
+    override val poolSize = 8
+    override val driverProperties = mapOf(
+        "journal_mode" to "WAL",
+        "transaction_mode" to "IMMEDIATE",
+        "foreign_keys" to "true",
+        "busy_timeout" to "10000"
+    )
 
     override fun url(config: DatabaseConfig, dataFolder: File) =
         "jdbc:sqlite:${File(dataFolder, "${config.databaseName}.db").absolutePath}"

@@ -21,7 +21,7 @@ import java.io.File
 object LuxDatabase {
 
     private val logger = LoggerFactory.getLogger(LuxDatabase::class.java)
-    private var ownService: DatabaseService? = null
+    private var ownService: HikariDatabaseProvider? = null
     private var ownRedis: RedisDataStore? = null
 
     /**
@@ -89,6 +89,13 @@ object LuxDatabase {
         stopAttributes()
         closeDatabase()
         closeRedis()
+    }
+
+    /**
+     * Completes the SQLite file that [init] with a config opened. See [HikariDatabaseProvider.checkpoint].
+     */
+    internal fun checkpoint() {
+        ownService?.checkpoint()
     }
 
     private fun startAttributes() {
