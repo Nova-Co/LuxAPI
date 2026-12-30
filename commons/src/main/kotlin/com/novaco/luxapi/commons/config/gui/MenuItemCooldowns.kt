@@ -3,6 +3,7 @@ package com.novaco.luxapi.commons.config.gui
 import com.novaco.luxapi.commons.data.CooldownManager
 import com.novaco.luxapi.commons.event.Subscribe
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
 import java.util.UUID
 
@@ -13,7 +14,8 @@ import java.util.UUID
  */
 object MenuItemCooldowns {
 
-    private val manager = CooldownManager<Pair<UUID, String>>()
+    @Volatile
+    private var manager = CooldownManager<Pair<UUID, String>>()
 
     /**
      * Puts [player] on the cooldown [cooldownId] for [durationMillis], replacing a running one.
@@ -47,5 +49,13 @@ object MenuItemCooldowns {
     @Subscribe
     internal fun onPlayerQuit(event: PlayerQuitEvent) {
         manager.cleanUp()
+    }
+
+    /**
+     * Ends all cooldowns, so another world opened in the same game starts without them.
+     */
+    @Subscribe
+    internal fun onServerStop(event: ServerStopEvent) {
+        manager = CooldownManager()
     }
 }

@@ -18,7 +18,9 @@ import com.novaco.luxapi.commons.config.gui.rule.CooldownDisplayRule
 import com.novaco.luxapi.commons.config.gui.rule.PlaceholderConditionDisplayRule
 import com.novaco.luxapi.commons.config.gui.rule.ToggleDisplayRule
 import com.novaco.luxapi.commons.config.type.ConfigItemStack
+import com.novaco.luxapi.commons.event.EventBus
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.event.server.ServerStopEvent
 import com.novaco.luxapi.commons.gui.ClickType
 import com.novaco.luxapi.commons.gui.Gui
 import com.novaco.luxapi.commons.gui.GuiBuilder
@@ -380,6 +382,17 @@ class GuiQolFeaturesTest {
         val keys = trackedKeys(manager as CooldownManager<*>)
         assertFalse((other.uniqueId to "expired") in keys)
         assertTrue((leaving.uniqueId to "running") in keys)
+    }
+
+    @Test
+    fun `item cooldowns end when the server stops`() {
+        val player = FakeLuxPlayer()
+        LuxAPI.init()
+        MenuItemCooldowns.start(player, "daily", 60_000)
+
+        EventBus.fire(ServerStopEvent())
+
+        assertFalse(MenuItemCooldowns.isOnCooldown(player, "daily"))
     }
 
     @Test
