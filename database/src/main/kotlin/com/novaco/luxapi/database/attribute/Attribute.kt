@@ -2,7 +2,10 @@ package com.novaco.luxapi.database.attribute
 
 import com.google.gson.GsonBuilder
 import com.google.gson.InstanceCreator
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.data.DataStore
@@ -25,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class Attribute<K : Any, T : Any> internal constructor(
     val id: String,
     type: Type,
+    migrations: List<AttributeMigration>,
     private val default: () -> T,
     private val keyOf: (LuxPlayer) -> K?
 ) {
@@ -45,6 +49,7 @@ class Attribute<K : Any, T : Any> internal constructor(
     }
 
     private val logger = LoggerFactory.getLogger(Attribute::class.java)
+    private val migrator = AttributeMigrator(migrations)
     private val valueType: Type = TypeToken.get(type).type
     private val gson = GsonBuilder()
         .disableHtmlEscaping()
@@ -96,7 +101,7 @@ class Attribute<K : Any, T : Any> internal constructor(
             value.change()
             changed = true
         } finally {
-            if (!changed) entry.value = decode(before)
+            if (!changed) entry.value = decode(before).first
         }
         save(name, entry).thenApply { value }
     }
@@ -196,9 +201,9 @@ class Attribute<K : Any, T : Any> internal constructor(
         val stored = store?.load(id, name)
             ?: CompletableFuture.failedFuture(IllegalStateException("No DataStore is registered. Call LuxDatabase.init first."))
         val loaded = stored.thenApplyAsync({ json ->
-            val value = if (json == null) default() else decode(json)
+            val (value, isUpgraded) = if (json == null) default() to false else decode(json)
             entry.isStored = json != null
-            entry.savedJson = encode(value)
+            entry.savedJson = if (isUpgraded) null else encode(value)
             entry.value = value
             value
         }, DatabaseTasks.main)
@@ -232,8 +237,33 @@ class Attribute<K : Any, T : Any> internal constructor(
         return DatabaseTasks.track(saved)
     }
 
-    private fun encode(value: T): String = gson.toJson(value, valueType)
+    /**
+     * Fails if this attribute has upgrade steps but its default value is not stored as a JSON object.
+     */
+    internal fun requireUpgradable() {
+        if (migrator.hasSteps) encode(default())
+    }
 
-    private fun decode(json: String): T =
-        gson.fromJson<T>(json, valueType) ?: throw JsonParseException("The stored value is empty")
+    private fun encode(value: T): String {
+        if (!migrator.hasSteps) return gson.toJson(value, valueType)
+        val root = requireObject(gson.toJsonTree(value, valueType))
+        migrator.writeVersion(root)
+        return gson.toJson(root)
+    }
+
+    /**
+     * @return The value, and whether upgrade steps changed it.
+     */
+    private fun decode(json: String): Pair<T, Boolean> {
+        if (!migrator.hasSteps && !migrator.mayHaveVersion(json)) return notEmpty(gson.fromJson<T>(json, valueType)) to false
+
+        val root = JsonParser.parseString(json)
+        val isUpgraded = (migrator.hasSteps || root is JsonObject) && migrator.upgrade(requireObject(root))
+        return notEmpty(gson.fromJson<T>(root, valueType)) to isUpgraded
+    }
+
+    private fun notEmpty(value: T?): T = value ?: throw JsonParseException("The stored value is empty")
+
+    private fun requireObject(json: JsonElement): JsonObject = json as? JsonObject
+        ?: throw JsonParseException("Attribute '$id' has migrations, so its value must be stored as a JSON object, not as a list or a single value")
 }

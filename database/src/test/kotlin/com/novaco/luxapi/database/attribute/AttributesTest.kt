@@ -414,6 +414,198 @@ open class AttributesTest {
         assertNull(guilds["blue"])
     }
 
+    private fun store() = ServiceManager.get(DataStore::class.java)!!
+
+    private fun stored(id: String = "test:wallet", key: String = player.uniqueId.toString()): String? =
+        store().load(id, key).join()
+
+    private fun put(json: String, id: String = "test:wallet", key: String = player.uniqueId.toString()) {
+        store().save(id, key, json).join()
+    }
+
+    private fun walletsWith(vararg migrations: AttributeMigration) =
+        Attributes.player("test:wallet", migrations.toList()) { Wallet() }
+
+    private fun renameMoney(onRun: () -> Unit = {}) = AttributeMigration(1, "rename money") { json ->
+        onRun()
+        json.add("coins", json.remove("money"))
+    }
+
+    private fun failure(future: CompletableFuture<*>): String {
+        scheduler.tickUntil { future.isDone }
+        return assertThrows(CompletionException::class.java) { future.join() }.cause!!.message!!
+    }
+
+    @Test
+    fun `an old value is upgraded and saved with its version`() {
+        put("""{"money":5}""")
+        val wallets = walletsWith(renameMoney())
+        join()
+        assertEquals(5, wallets.loaded().coins)
+        quit()
+
+        val json = stored()!!
+        assertTrue(json.contains("\"coins\":5") && json.contains("\"luxapi:version\":1"), json)
+        assertFalse(json.contains("money"), json)
+    }
+
+    @Test
+    fun `steps run in version order from the stored version`() {
+        put("""{"coins":5,"luxapi:version":1}""")
+        val applied = mutableListOf<Int>()
+        var keys = emptySet<String>()
+        val wallets = walletsWith(
+            AttributeMigration(3, "third") { applied += 3 },
+            AttributeMigration(1, "first") { applied += 1 },
+            AttributeMigration(2, "second") {
+                applied += 2
+                keys = it.keySet().toSet()
+            }
+        )
+        assertEquals(5, scheduler.await(wallets.read(player.uniqueId)).coins)
+        assertEquals(listOf(2, 3), applied)
+        assertEquals(setOf("coins"), keys)
+    }
+
+    @Test
+    fun `a new value starts at the current version`() {
+        var runs = 0
+        val wallets = walletsWith(AttributeMigration(1, "first") { runs++ }, AttributeMigration(2, "second") { runs++ })
+        join()
+        wallets.loaded()
+        quit()
+        assertTrue(stored()!!.contains("\"luxapi:version\":2"), stored())
+
+        join()
+        wallets.loaded()
+        assertEquals(0, runs)
+    }
+
+    @Test
+    fun `an upgrade is saved once for an offline player`() {
+        put("""{"money":5}""")
+        var runs = 0
+        val wallets = walletsWith(renameMoney { runs++ })
+        repeat(2) { assertEquals(5, scheduler.await(wallets.read(player.uniqueId)).coins) }
+        assertEquals(1, runs)
+        assertTrue(stored()!!.contains("\"luxapi:version\":1"), stored())
+    }
+
+    @Test
+    fun `a value that cannot be upgraded stays untouched`() {
+        val broken = AttributeMigration(1, "broken step") { error("simulated failure") }
+        val fine = AttributeMigration(1, "fine") {}
+        val cases = listOf(
+            Triple(broken, """{"money":5}""", "broken step"),
+            Triple(fine, """{"coins":5,"luxapi:version":9}""", "9"),
+            Triple(fine, """{"coins":5,"luxapi:version":"1"}""", "whole number"),
+            Triple(fine, """{"coins":5,"luxapi:version":1.5}""", "whole number"),
+            Triple(fine, """{"coins":5,"luxapi:version":-1}""", "whole number"),
+            Triple(fine, "[1]", "JSON object")
+        )
+        cases.forEachIndexed { index, (_, json, _) -> put(json, "test:bad-$index") }
+        val attributes = cases.mapIndexed { index, (step, _, _) ->
+            Attributes.player("test:bad-$index", listOf(step)) { Wallet() }
+        }
+        join()
+        cases.zip(attributes).forEach { (case, attribute) ->
+            val message = failure(attribute.read(player.uniqueId))
+            assertTrue(message.contains(case.third), message)
+            assertNull(attribute[player])
+        }
+        quit()
+        cases.forEachIndexed { index, (_, json, _) -> assertEquals(json, stored("test:bad-$index")) }
+    }
+
+    @Test
+    fun `a version without steps in the code is refused`() {
+        val json = """{"coins":5,"luxapi:version":1}"""
+        put(json)
+        val wallets = wallets()
+        join()
+        assertTrue(failure(wallets.read(player.uniqueId)).contains("version 1"))
+        quit()
+        assertEquals(json, stored())
+    }
+
+    @Test
+    fun `a text that contains the version key is not a version`() {
+        val wallets = wallets()
+        scheduler.await(wallets.edit(player.uniqueId) {
+            note = "luxapi:version"
+            tags += "\"luxapi:version\""
+        })
+        val expected = Wallet(0, "luxapi:version", mutableListOf("\"luxapi:version\""))
+        assertEquals(expected, scheduler.await(wallets.read(player.uniqueId)))
+    }
+
+    @Test
+    fun `a map never contains the version`() {
+        fun levels() = Attributes.player("test:levels", listOf(AttributeMigration(1, "nothing") {})) { mutableMapOf<String, Int>() }
+        put("""{"a":1}""", "test:levels")
+        val levels = levels()
+        join()
+        assertEquals(mapOf("a" to 1), levels.loaded())
+        quit()
+        assertTrue(stored("test:levels")!!.contains("luxapi:version"))
+
+        restart()
+        val again = levels()
+        join()
+        assertEquals(mapOf("a" to 1), again.loaded())
+    }
+
+    @Test
+    fun `edit that throws keeps an upgraded value`() {
+        put("""{"money":5}""")
+        val wallets = walletsWith(renameMoney())
+        join()
+        wallets.loaded()
+        failure(wallets.edit(player.uniqueId) {
+            coins = 0
+            error("not allowed")
+        })
+        assertEquals(5, wallets.loaded().coins)
+    }
+
+    @Test
+    fun `steps need a type stored as an object`() {
+        val steps = listOf(AttributeMigration(1, "nothing") {})
+        assertThrows(IllegalArgumentException::class.java) { Attributes.player("test:list", steps) { mutableListOf<String>() } }
+        assertThrows(IllegalArgumentException::class.java) { Attributes.player("test:number", steps) { 0L } }
+        Attributes.player("test:list") { mutableListOf<String>() }
+        Attributes.player("test:number") { 0L }
+    }
+
+    @Test
+    fun `versions must be 1 or higher and unique`() {
+        assertThrows(IllegalArgumentException::class.java) { AttributeMigration(0, "zero") {} }
+        assertThrows(IllegalArgumentException::class.java) {
+            walletsWith(AttributeMigration(1, "a") {}, AttributeMigration(1, "b") {})
+        }
+    }
+
+    @Test
+    fun `shared values are upgraded too`() {
+        put("""{"money":5}""", "test:guild", "red")
+        val guilds = Attributes.shared("test:guild", { null as String? }, listOf(renameMoney())) { Wallet() }
+        assertEquals(5, scheduler.await(guilds.read("red")).coins)
+    }
+
+    @Test
+    fun `nulls and special numbers survive with steps`() {
+        val rates = Attributes.player("test:rates", listOf(AttributeMigration(1, "nothing") {})) { mutableMapOf<String, Double?>() }
+        val expected = mapOf("none" to null, "nan" to Double.NaN, "big" to Double.POSITIVE_INFINITY)
+        scheduler.await(rates.edit(player.uniqueId) { putAll(expected) })
+        assertEquals(expected, scheduler.await(rates.read(player.uniqueId)))
+    }
+
+    @Test
+    fun `an attribute without steps stores the same JSON as before`() {
+        scheduler.await(wallets().edit(player.uniqueId) { coins = 5 })
+        assertEquals("""{"coins":5,"note":"new","tags":[]}""", stored())
+    }
+
     @Test
     fun `initializing twice does not load twice`() {
         LuxDatabase.init()
