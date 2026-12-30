@@ -632,6 +632,28 @@ guilds.refresh(player)
 </details>
 
 <details>
+<summary><b>Changing saved data</b></summary>
+
+A new field needs nothing. For any other change, such as a renamed field, add an upgrade step:
+
+```kotlin
+data class Wallet(var balance: Long = 0)
+
+val wallets = Attributes.player("mymod:wallet", listOf(
+    AttributeMigration(1, "rename coins") { json -> json.add("balance", json.remove("coins")) }
+)) { Wallet() }
+```
+
+- Each value is upgraded when it loads, from the lowest version up. New values start at the highest version. `Attributes.shared` takes the same list.
+- The version is stored in the JSON as `luxapi:version`. Keep old steps, and do not remove the list again: a value with a version does not load without it.
+- If a step throws, the error is logged, the value stays `null`, and the stored data is not changed.
+- Steps cannot be undone, and an older version of your mod cannot load newer data. Tell server owners to back up the database before they update.
+- Steps work for classes and for maps with simple keys, not for lists and single values.
+- `json` is a Gson `JsonObject`. Minecraft includes Gson. If your build does not find it, add `compileOnly("com.google.code.gson:gson:2.10.1")`.
+
+</details>
+
+<details>
 <summary><b>Your own SQL tables</b></summary>
 
 Use `PersistentAttribute` when data must be queried by column, for example for a ranking. Create its table with `registerMigrations`.
@@ -646,7 +668,9 @@ class PlayerWallet(uuid: UUID) : PersistentAttribute(uuid) {
     }
 
     override fun saveData(service: DatabaseService) {
-        service.update("REPLACE INTO wallets (uuid, coins) VALUES (?, ?)").bind(uuid, coins).execute()
+        service.update(
+            "INSERT INTO wallets (uuid, coins) VALUES (?, ?) ON CONFLICT (uuid) DO UPDATE SET coins = excluded.coins"
+        ).bind(uuid, coins).execute()
     }
 
     override fun onLoaded() { }
@@ -657,7 +681,22 @@ PersistentAttributes.registerAttribute(PlayerWallet::class.java)
 val wallet = luxPlayer.getAttribute<PlayerWallet>()
 ```
 
+- `ON CONFLICT` is for SQLite and needs `uuid` to be the primary key. H2 and MySQL use `ON DUPLICATE KEY UPDATE`.
+- Do not use `REPLACE INTO` for a table that others reference: it deletes the row first, and with it every child row that uses `ON DELETE CASCADE`.
+- On SQLite, foreign keys are off while a migration runs, so you can rebuild a table. `ON DELETE CASCADE` does nothing there. A migration that leaves broken references is rolled back.
+
 To store other text by key, use the `DataStore` service from `commons`. `LuxDatabase.init` registers an SQL implementation, and you can register your own.
+
+</details>
+
+<details>
+<summary><b>SQLite</b></summary>
+
+- While the server runs, the newest data is in `lux_data.db-wal`, so do not copy the files then: the copy can be incomplete or broken. To back up, stop the server first, or run the SQL `VACUUM INTO 'backup.db'`, which is safe at any time.
+- Keep the file on a local disk, not on a network drive.
+- Reads run at the same time, and writes wait for each other. Inside a transaction, use the same connection for everything: a write on a second one waits for the first and fails after 10 seconds.
+- Never relocate `org.sqlite` when you shade LuxAPI. Its native library only works under the original package name.
+- If several mods share one copy of LuxAPI, only one may call `LuxDatabase.init(config, dataFolder)`. A second call closes the database of the first.
 
 </details>
 

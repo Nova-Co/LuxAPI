@@ -16,6 +16,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Commands reject extra arguments, and `&` color codes are translated in every text.
 - Chat stays with the server unless a `PlayerChatEvent` listener changes or cancels the message.
 - SQL errors in `loadData` and `saveData` now throw, and an unknown database `type` is an error.
+- SQLite enforces foreign keys and keeps its newest data in a `-wal` file while the server runs.
 - `GuiBuilder.setItem` throws for a slot outside the GUI, and `LuxConfig.save` and `reload` throw for a config without a file.
 - API with fixed messages, prices or rule sets is deprecated: `startAgainstNPC`, `forceBattleNPC`, `executeCrashSafeTurn`, `PokemonPriceCalculator`, `SMOGON_OU_RULES` and `DRAFT_LEAGUE_RULES`. The trade system only gets fixes and becomes an optional module in 2.0.
 - Names in `core`, `commons`, `cobblemon`, `discord` and `database` have changed, such as `LuxPlayer.parent` to `handle`, `ConfigGuiInterface` to `ConfigMenu` and `BossFxWrapper` to `PokemonEffects`. The old ones are deprecated. Menu files are saved with new keys when they load.
@@ -26,6 +27,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 
 - A shared GUI engine with a `gui(...) { }` DSL, panes and ready-made `GuiScreens`.
 - `Attributes`, which saves plain Kotlin classes without SQL, plus H2, Redis and custom database dialects.
+- Upgrade steps for the saved data of `Attributes`.
 - Nested sub-commands, `@Arg`, `@Async`, more argument types and translatable messages.
 - Teleports, titles, sounds, inventory snapshots and more on `LuxPlayer`, on every platform.
 - Cobblemon hooks for battle end, catch rate, shiny chance, experience, EVs, release, send out and held items.
@@ -40,6 +42,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Bosses gave no reward when killed outside battle or fought in the tick they spawned, and a one-hit knockout skipped their remaining phases.
 - Battles could freeze on the first turn or trap players after a crashed turn.
 - `PersistentAttribute` could lose player data.
+- One slow query blocked every other query on SQLite, and a migration that was registered twice ran twice.
 - A failed migration could be saved half done, and async database futures could stay incomplete forever.
 - `InventoryUtils.consumeItem` duplicated items when given a negative amount, and the trade system accepted invalid prices.
 - LuxAPI replaced all server chat, delivered messages that a mute plugin had blocked, and let players run placeholders through chat.
