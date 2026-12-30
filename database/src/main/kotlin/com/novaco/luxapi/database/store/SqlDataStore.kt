@@ -5,6 +5,7 @@ import com.novaco.luxapi.database.DatabaseTasks
 import com.novaco.luxapi.database.dialect.DatabaseDialects
 import com.novaco.luxapi.database.dialect.MySqlDialect
 import com.novaco.luxapi.database.service.DatabaseService
+import com.novaco.luxapi.database.service.commitChanges
 import com.novaco.luxapi.database.service.impl.HikariDatabaseProvider
 import java.util.concurrent.CompletableFuture
 
@@ -24,6 +25,7 @@ class SqlDataStore(private val service: DatabaseService) : DataStore {
                 ?: DatabaseDialects.find(connection.metaData.databaseProductName)
                 ?: MySqlDialect
             connection.createStatement().use { it.execute(dialect.createDataTable) }
+            connection.commitChanges()
             saveData = dialect.saveData
         }
     }
@@ -51,6 +53,7 @@ class SqlDataStore(private val service: DatabaseService) : DataStore {
                     statement.setLong(4, System.currentTimeMillis())
                     statement.executeUpdate()
                 }
+                connection.commitChanges()
             }
         }.thenRun {}
 

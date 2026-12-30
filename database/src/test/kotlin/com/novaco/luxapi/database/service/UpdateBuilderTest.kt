@@ -43,6 +43,18 @@ class UpdateBuilderTest {
     }
 
     @Test
+    fun `changes are kept when auto-commit is off`(@TempDir folder: File) {
+        ManualCommitService("SQLITE", folder).use { manual ->
+            manual.update("CREATE TABLE wallets (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT)").execute()
+            assertEquals(1, manual.update("INSERT INTO wallets (uuid) VALUES (?)").bind("a").execute())
+            assertEquals(2L, manual.update("INSERT INTO wallets (uuid) VALUES (?)").bind("b").executeInsert())
+        }
+        ManualCommitService("SQLITE", folder).use { manual ->
+            assertEquals(listOf("a", "b"), manual.query("SELECT uuid FROM wallets ORDER BY id").map { it.getString(1) }.execute())
+        }
+    }
+
+    @Test
     fun `test execute returns rows affected`() {
         val inserted = service.update("INSERT INTO wallets (uuid, balance) VALUES (?, ?)")
             .bind("a-uuid", 50.0)

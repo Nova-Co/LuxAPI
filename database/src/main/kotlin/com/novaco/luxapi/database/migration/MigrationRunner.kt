@@ -1,6 +1,7 @@
 package com.novaco.luxapi.database.migration
 
 import com.novaco.luxapi.database.service.DatabaseService
+import com.novaco.luxapi.database.service.commitChanges
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.sql.SQLException
@@ -84,7 +85,7 @@ object MigrationRunner {
                     """.trimIndent()
                 )
             }
-            if (!connection.autoCommit) connection.commit()
+            connection.commitChanges()
         }
     }
 
