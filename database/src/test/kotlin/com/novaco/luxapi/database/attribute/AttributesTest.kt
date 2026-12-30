@@ -11,6 +11,8 @@ import com.novaco.luxapi.database.DatabaseTasks
 import com.novaco.luxapi.database.LuxDatabase
 import com.novaco.luxapi.database.config.DatabaseConfig
 import com.novaco.luxapi.database.service.DatabaseService
+import com.novaco.luxapi.testing.FakeLuxPlayer
+import com.novaco.luxapi.testing.ManualScheduler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -39,13 +41,13 @@ open class AttributesTest {
     @TempDir
     lateinit var folder: File
 
-    private lateinit var scheduler: TickScheduler
-    protected val player = DummyDatabasePlayer(UUID.randomUUID())
+    private lateinit var scheduler: ManualScheduler
+    protected val player = FakeLuxPlayer()
     private val previousScheduler = LuxAPI.schedulerProvider
 
     @BeforeEach
     fun setUp() {
-        scheduler = TickScheduler()
+        scheduler = ManualScheduler()
         LuxAPI.schedulerProvider = { scheduler }
         start()
     }
@@ -84,12 +86,14 @@ open class AttributesTest {
         start()
     }
 
-    private fun join(who: DummyDatabasePlayer = player) = EventBus.fire(PlayerJoinEvent(who))
-    private fun quit(who: DummyDatabasePlayer = player) = EventBus.fire(PlayerQuitEvent(who))
+    private fun join(who: FakeLuxPlayer = player) = EventBus.fire(PlayerJoinEvent(who))
+    private fun quit(who: FakeLuxPlayer = player) = EventBus.fire(PlayerQuitEvent(who))
+
+    private fun repeating() = scheduler.tasks.filter { it.period > 0 }
 
     private fun wallets() = Attributes.player("test:wallet") { Wallet() }
 
-    private fun <T : Any> Attribute<UUID, T>.loaded(who: DummyDatabasePlayer = player): T {
+    private fun <T : Any> Attribute<UUID, T>.loaded(who: FakeLuxPlayer = player): T {
         scheduler.tickUntil { this[who] != null }
         return this[who]!!
     }
@@ -318,13 +322,13 @@ open class AttributesTest {
         val wallets = wallets()
         join()
         wallets.loaded()
-        val task = scheduler.repeating.single()
+        val task = repeating().single()
         assertEquals(6000, task.period)
 
-        task.runnable.run()
+        scheduler.tick(6000)
         scheduler.tickUntil { rows() == 1 }
         wallets.loaded().coins = 12
-        task.runnable.run()
+        scheduler.tick(6000)
 
         val stored = ServiceManager.get(DataStore::class.java)!!.load("test:wallet", player.uniqueId.toString()).join()
         assertTrue(stored!!.contains("\"coins\":12"))
@@ -332,7 +336,7 @@ open class AttributesTest {
         Attributes.autoSaveTicks = 100
         try {
             assertTrue(task.isCancelled)
-            assertEquals(100, scheduler.repeating.last().period)
+            assertEquals(100, repeating().last().period)
         } finally {
             Attributes.autoSaveTicks = 6000
         }
@@ -366,8 +370,8 @@ open class AttributesTest {
 
     @Test
     fun `shared value is one object for all members`() {
-        val other = DummyDatabasePlayer(UUID.randomUUID())
-        val loner = DummyDatabasePlayer(UUID.randomUUID())
+        val other = FakeLuxPlayer()
+        val loner = FakeLuxPlayer()
         val guildOf = mutableMapOf<UUID, String?>(player.uniqueId to "red", other.uniqueId to "red")
         val greeted = mutableListOf<UUID>()
         val guilds = Attributes.shared("test:guild", { guildOf[it.uniqueId] }) { Wallet() }

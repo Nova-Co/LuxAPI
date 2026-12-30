@@ -3,34 +3,17 @@ package com.novaco.luxapi.commons.event.player
 import com.novaco.luxapi.commons.chat.placeholder.DefaultPlayerProvider
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderManager
 import com.novaco.luxapi.commons.chat.placeholder.PlaceholderProvider
-import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import java.util.UUID
-
-/**
- * A dummy player strictly for testing the chat event.
- */
-class DummyChatPlayer(override val name: String) : LuxPlayer {
-    override val uniqueId: UUID = UUID.randomUUID()
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = true
-    override fun isPlayer(): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
 
 class PlayerChatEventTest {
 
     @Test
     fun `test message rendering replaces message placeholder`() {
         PlaceholderManager.register(DefaultPlayerProvider())
-        val player = DummyChatPlayer("Novaco")
+        val player = FakeLuxPlayer("Novaco")
         val rawMessage = "Hello server!"
         val format = "<%player_name%> %message%"
 
@@ -48,7 +31,7 @@ class PlayerChatEventTest {
 
     @Test
     fun `test event cancellation state`() {
-        val event = PlayerChatEvent(DummyChatPlayer("Tester"), "Test", "<%player_name%> %message%", mutableSetOf())
+        val event = PlayerChatEvent(FakeLuxPlayer("Tester"), "Test", "<%player_name%> %message%", mutableSetOf())
 
         assertFalse(event.isCancelled, "Chat events should default to not cancelled.")
 
@@ -62,14 +45,14 @@ class PlayerChatEventTest {
             override fun identifier() = "chattest"
             override fun onPlaceholderRequest(player: LuxPlayer?, params: String) = "resolved-$params"
         })
-        val event = PlayerChatEvent(DummyChatPlayer("Ann"), "%chattest_text%", "[%chattest_format%] %message%", mutableSetOf())
+        val event = PlayerChatEvent(FakeLuxPlayer("Ann"), "%chattest_text%", "[%chattest_format%] %message%", mutableSetOf())
 
         assertEquals("[resolved-format] %chattest_text%", event.getRenderedMessage())
     }
 
     @Test
     fun `only a real change counts as modified`() {
-        val ann = DummyChatPlayer("Ann")
+        val ann = FakeLuxPlayer("Ann")
         val event = PlayerChatEvent(ann, "hi", recipients = mutableSetOf(ann))
         assertFalse(event.isModified)
 
@@ -88,7 +71,7 @@ class PlayerChatEventTest {
             override fun identifier() = "chatnick"
             override fun onPlaceholderRequest(player: LuxPlayer?, params: String) = "%message%"
         })
-        val event = PlayerChatEvent(DummyChatPlayer("Ann"), "hi", "%chatnick_name%: %message%", mutableSetOf())
+        val event = PlayerChatEvent(FakeLuxPlayer("Ann"), "hi", "%chatnick_name%: %message%", mutableSetOf())
 
         assertEquals("%message%: hi", event.getRenderedMessage())
     }

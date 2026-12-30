@@ -14,10 +14,10 @@ import com.novaco.luxapi.commons.discord.DiscordWebHook
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.TestGui
 import com.novaco.luxapi.commons.gui.TestPagedBuilder
-import com.novaco.luxapi.commons.gui.TestPlayer
 import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.type.ExpiringMap
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -50,10 +50,10 @@ class DeprecatedNamesTest {
     @Test
     fun `handle and parent give the same native player`() {
         val native = Any()
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         assertSame(native, OldPlayer(native).handle)
-        assertSame(player.screen, player.parent)
+        assertSame(player, player.parent)
     }
 
     @Test
@@ -82,17 +82,17 @@ class DeprecatedNamesTest {
 
     @Test
     fun `globalItems fills the pages`() {
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         val gui = TestPagedBuilder().rows(1).globalItems(listOf(GuiItem("paged"))).contentSlots(listOf(3)).build() as TestGui
         gui.open(player)
 
-        assertEquals("paged", gui.shownTo.getValue(player.screen)[3]?.material)
+        assertEquals("paged", gui.shownTo.getValue(player)[3]?.material)
     }
 
     @Test
     fun `the old names for the time left still work`() {
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         val entries = ExpiringMap<String>().apply { set("key", 60_000L) }
         val cooldowns = CooldownManager<String>().apply { setCooldown("key", 60_000L) }
         val gates = TimeGateManager<String>().apply { setCooldown("kit", "key", 60_000L) }

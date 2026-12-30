@@ -9,6 +9,8 @@ import com.novaco.luxapi.commons.service.ServiceManager
 import com.novaco.luxapi.database.LuxDatabase
 import com.novaco.luxapi.database.config.DatabaseConfig
 import com.novaco.luxapi.database.service.DatabaseService
+import com.novaco.luxapi.testing.FakeLuxPlayer
+import com.novaco.luxapi.testing.ManualScheduler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -47,14 +49,14 @@ class PersistentAttributeSqliteTest {
     @TempDir
     lateinit var folder: File
 
-    private lateinit var scheduler: TickScheduler
+    private lateinit var scheduler: ManualScheduler
     private lateinit var service: DatabaseService
-    private val player = DummyDatabasePlayer(UUID.randomUUID())
+    private val player = FakeLuxPlayer()
     private val previousScheduler = LuxAPI.schedulerProvider
 
     @BeforeEach
     fun setUp() {
-        scheduler = TickScheduler()
+        scheduler = ManualScheduler()
         LuxAPI.schedulerProvider = { scheduler }
         LuxDatabase.init(DatabaseConfig(), folder)
         PersistentAttributes.registerAttribute(SqlWallet::class.java)
@@ -122,7 +124,7 @@ class PersistentAttributeSqliteTest {
     fun `quit stops the attribute's own auto save`() {
         join()
         loaded().enableAutoSave(20)
-        val task = scheduler.repeating.single()
+        val task = scheduler.tasks.single { it.period > 0 }
         quit()
         assertTrue(task.isCancelled)
     }

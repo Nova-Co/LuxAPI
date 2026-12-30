@@ -1,36 +1,19 @@
 package com.novaco.luxapi.commons.chat.placeholder
 
-import com.novaco.luxapi.commons.math.Vector3D
-import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.UUID
-
-/**
- * A dummy LuxPlayer implementation to provide mock data.
- */
-class DummyPlaceholderPlayer(override val uniqueId: UUID, override val name: String) : LuxPlayer {
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = true
-    override fun isPlayer(): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
 
 class DefaultPlayerProviderTest {
 
     private lateinit var provider: DefaultPlayerProvider
-    private lateinit var dummyPlayer: DummyPlaceholderPlayer
+    private lateinit var dummyPlayer: FakeLuxPlayer
 
     @BeforeEach
     fun setup() {
         provider = DefaultPlayerProvider()
-        dummyPlayer = DummyPlaceholderPlayer(UUID.randomUUID(), "NovacoAdmin")
+        dummyPlayer = FakeLuxPlayer("NovacoAdmin")
     }
 
     @Test

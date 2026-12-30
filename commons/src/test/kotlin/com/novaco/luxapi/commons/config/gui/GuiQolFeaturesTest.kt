@@ -1,6 +1,5 @@
 package com.novaco.luxapi.commons.config.gui
 
-import com.novaco.luxapi.commons.gui.TestPlayer
 import com.novaco.luxapi.commons.gui.TestGui
 import com.novaco.luxapi.commons.data.trackedKeys
 import com.novaco.luxapi.commons.data.CooldownManager
@@ -27,26 +26,11 @@ import com.novaco.luxapi.commons.gui.GuiClickEvent
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.PaginatedGui
 import com.novaco.luxapi.commons.gui.PaginatedGuiBuilder
-import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.UUID
-
-private class QolFakePlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
-    override val uniqueId: UUID = UUID.randomUUID()
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override val name: String = "Qol"
-    val messages = mutableListOf<String>()
-
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-    override fun sendMessage(message: String) { messages.add(message) }
-    override fun hasPermission(permission: String): Boolean = permission in permissions
-}
 
 private class QolFakeGui : Gui {
     var closedFor: LuxPlayer? = null
@@ -136,7 +120,7 @@ class GuiQolFeaturesTest {
             frames.add(MenuItemFrame().apply { material = "minecraft:red_wool" })
             frames.add(MenuItemFrame().apply { material = "minecraft:blue_wool" })
         }
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
 
         assertTrue(item.isAnimated())
         assertEquals("minecraft:red_wool", item.nextFrameGuiItem(player)?.material)
@@ -151,7 +135,7 @@ class GuiQolFeaturesTest {
         MenuRegistry.register("a", menuA)
         MenuRegistry.register("b", menuB)
 
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         MenuNavigator.open(player, "a")
         MenuNavigator.open(player, "b")
         MenuNavigator.refresh(player)
@@ -162,7 +146,7 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `onOpen fires through MenuNavigator with a synthesized click event`() {
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         val menu = ConfigMenu().apply {
             title = "Welcome"
             onOpen.add(SendMessageClickAction().apply { message = "hello" })
@@ -181,7 +165,7 @@ class GuiQolFeaturesTest {
         MenuRegistry.register("nav-a", menuA)
         MenuRegistry.register("nav-b", menuB)
 
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         MenuNavigator.open(player, "nav-a")
         openLog.clear()
 
@@ -195,7 +179,7 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `CooldownClickAction gates later actions and CooldownDisplayRule reflects the same cooldown`() {
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         val onCooldownItem = ConfigMenuItem().apply { material = "minecraft:barrier" }
         val item = ConfigMenuItem().apply {
             material = "minecraft:chest"
@@ -228,7 +212,7 @@ class GuiQolFeaturesTest {
             override fun onPlaceholderRequest(player: LuxPlayer?, params: String): String? =
                 if (params == "state") "true" else null
         })
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
 
         val conditionItem = ConfigMenuItem().apply {
             material = "minecraft:emerald"
@@ -252,7 +236,7 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `GiveItemClickAction and SoundClickAction are documented no-ops until platform hooks are set, then work`() {
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         val event = GuiClickEvent(player, 0, ClickType.LEFT, QolFakeGui())
 
         val giveAction = GiveItemClickAction().apply { item = ConfigItemStack().apply { material = "minecraft:apple"; amount = 3 } }
@@ -278,7 +262,7 @@ class GuiQolFeaturesTest {
     @Test
     fun `a menu with an id self-registers on first populate, so OpenMenuClickAction can find it without a manual register call`() {
         val target = ConfigMenu().apply { id = "self-reg"; title = "Self Registered" }
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
 
         // Shown once directly by application code — the one manual entry point any id-based
         // registry still needs — with no MenuRegistry.register() call anywhere.
@@ -296,7 +280,7 @@ class GuiQolFeaturesTest {
     fun `MenuNavigator clears a player's navigation state on quit`() {
         val menu = ConfigMenu().apply { title = "Quit Test" }
         MenuRegistry.register("quit-test", menu)
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
 
         MenuNavigator.open(player, "quit-test")
         MenuNavigator.onPlayerQuit(PlayerQuitEvent(player))
@@ -324,16 +308,16 @@ class GuiQolFeaturesTest {
         }
         val builder = RecordingPaginatedGuiBuilder(openLog)
 
-        val logs = captureLogs { menu.populatePaginated(builder, QolFakePlayer()) }
+        val logs = captureLogs { menu.populatePaginated(builder, FakeLuxPlayer()) }
 
         assertEquals(setOf(0, 1), builder.setSlots.keys)
         assertTrue(listOf("40", "41", "42").all { it in logs }, logs)
-        assertDoesNotThrow { stone.placeInto(builder, QolFakePlayer()) }
+        assertDoesNotThrow { stone.placeInto(builder, FakeLuxPlayer()) }
     }
 
     @Test
     fun `opening an unknown menu is logged`() {
-        val logs = captureLogs { MenuNavigator.open(QolFakePlayer(), "no-such-menu") }
+        val logs = captureLogs { MenuNavigator.open(FakeLuxPlayer(), "no-such-menu") }
 
         assertTrue("no-such-menu" in logs, logs)
         assertTrue(openLog.isEmpty())
@@ -342,7 +326,7 @@ class GuiQolFeaturesTest {
     @Test
     fun `the back-stack keeps only the most recent menus`() {
         listOf("cap-a", "cap-b").forEach { MenuRegistry.register(it, ConfigMenu().apply { title = it }) }
-        val player = QolFakePlayer()
+        val player = FakeLuxPlayer()
         repeat(500) { MenuNavigator.open(player, if (it % 2 == 0) "cap-a" else "cap-b") }
 
         openLog.clear()
@@ -355,10 +339,10 @@ class GuiQolFeaturesTest {
     fun `a menu opened after the previous one was closed starts without a back-stack`() {
         LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
         listOf("old", "new", "next").forEach { MenuRegistry.register(it, ConfigMenu().apply { title = it }) }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         MenuNavigator.open(player, "old")
-        player.pressEscape()
+        player.screen!!.close()
         MenuNavigator.open(player, "new")
         openLog.clear()
         MenuNavigator.back(player)
@@ -374,7 +358,7 @@ class GuiQolFeaturesTest {
     fun `a screen in between keeps the menu that refresh returns to`() {
         LuxAPI.guiProvider = { ClosableMenuBuilder(openLog) }
         MenuRegistry.register("shop", ConfigMenu().apply { title = "shop" })
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         MenuNavigator.open(player, "shop")
         ClosableMenuBuilder(openLog).title("confirm").build().open(player)
@@ -385,8 +369,8 @@ class GuiQolFeaturesTest {
 
     @Test
     fun `expired item cooldowns are removed when a player leaves, running ones stay`() {
-        val leaving = QolFakePlayer()
-        val other = QolFakePlayer()
+        val leaving = FakeLuxPlayer()
+        val other = FakeLuxPlayer()
         MenuItemCooldowns.start(other, "expired", 0)
         MenuItemCooldowns.start(leaving, "running", 60_000)
 
@@ -416,7 +400,7 @@ class GuiQolFeaturesTest {
         }
         val builder = RecordingPaginatedGuiBuilder(openLog)
 
-        menu.populate(builder, QolFakePlayer())
+        menu.populate(builder, FakeLuxPlayer())
 
         assertEquals(
             mapOf(
@@ -438,7 +422,7 @@ class GuiQolFeaturesTest {
             frames.add(MenuItemFrame().apply { material = "minecraft:clock" })
         }
 
-        listOf(shown, hidden, animated).forEach { it.placeInto(builder, QolFakePlayer()) }
+        listOf(shown, hidden, animated).forEach { it.placeInto(builder, FakeLuxPlayer()) }
 
         assertEquals(
             mapOf(1 to "minecraft:stone", 2 to "minecraft:stone", 4 to "minecraft:clock"),

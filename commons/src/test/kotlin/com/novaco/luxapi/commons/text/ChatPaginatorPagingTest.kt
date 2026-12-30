@@ -1,33 +1,10 @@
 package com.novaco.luxapi.commons.text
 
 import com.novaco.luxapi.commons.command.sender.CommandSender
-import com.novaco.luxapi.commons.math.Vector3D
-import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.UUID
-
-/**
- * A dummy player that records every message sent to it, for asserting on [ChatPaginator]'s
- * real output rather than a re-implementation of its pagination math.
- */
-class RecordingCommandPlayer : LuxPlayer {
-    override val uniqueId: UUID = UUID.randomUUID()
-    override val name: String = "Recorder"
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-
-    val sentMessages = mutableListOf<String>()
-
-    override fun sendMessage(message: String) {
-        sentMessages.add(message)
-    }
-    override fun hasPermission(permission: String): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
 
 class ChatPaginatorPagingTest {
 
@@ -69,23 +46,23 @@ class ChatPaginatorPagingTest {
 
     @Test
     fun `test sendPage sends the same content getPageLines and getFooterLine compute`() {
-        val player = RecordingCommandPlayer()
+        val player = FakeLuxPlayer()
 
         paginator.sendPage(player, 2)
 
         val expected = paginator.getPageLines(2) + paginator.getFooterLine(2)
-        assertEquals(expected, player.sentMessages)
+        assertEquals(expected, player.messages)
     }
 
     @Test
     fun `everything sent uses color codes that sendMessage understands`() {
-        val player = RecordingCommandPlayer()
+        val player = FakeLuxPlayer()
 
         ChatPaginator(items = emptyList(), commandPrefix = "/pages").sendPage(player, 1)
         paginator.sendPage(player, 2)
 
-        assertTrue(player.sentMessages.none { Regex("</?[a-z_]+[:>]").containsMatchIn(it) }, player.sentMessages.toString())
-        assertTrue(player.sentMessages.first().startsWith("&6"))
+        assertTrue(player.messages.none { Regex("</?[a-z_]+[:>]").containsMatchIn(it) }, player.messages.toString())
+        assertTrue(player.messages.first().startsWith("&6"))
     }
 
     @Test

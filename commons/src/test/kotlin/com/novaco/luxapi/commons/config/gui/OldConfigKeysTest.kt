@@ -6,7 +6,7 @@ import com.novaco.luxapi.commons.config.annotation.Config
 import com.novaco.luxapi.commons.config.gui.action.GiveItemClickAction
 import com.novaco.luxapi.commons.gui.TestGui
 import com.novaco.luxapi.commons.gui.TestPagedBuilder
-import com.novaco.luxapi.commons.gui.TestPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -28,7 +28,7 @@ class OldConfigKeysTest {
     @TempDir
     lateinit var folder: File
 
-    private val player = TestPlayer()
+    private val player = FakeLuxPlayer()
 
     @BeforeEach
     fun registerTypes() = ConfigGuiRegistries.init()
@@ -44,7 +44,7 @@ class OldConfigKeysTest {
         assertEquals("minecraft:clock", item.toGuiItem(player)?.material)
         assertEquals("minecraft:compass", item.nextFrameGuiItem(player)?.material)
         assertEquals("minecraft:apple", (item.clickActions.single() as GiveItemClickAction).item.material)
-        assertEquals("minecraft:paper", gui.shownTo.getValue(player.screen)[9]?.material)
+        assertEquals("minecraft:paper", gui.shownTo.getValue(player)[9]?.material)
     }
 
     @Test

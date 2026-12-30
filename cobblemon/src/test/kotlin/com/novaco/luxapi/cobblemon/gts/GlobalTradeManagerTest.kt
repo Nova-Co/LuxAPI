@@ -9,6 +9,7 @@ import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.cobblemon.economy.TradeTaxManager
 import com.novaco.luxapi.commons.economy.EconomyService
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.InMemoryEconomyService
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -24,22 +25,12 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
-private class FakeEconomyService : EconomyService {
-    val balances = mutableMapOf<UUID, Double>()
+private class FailingEconomyService(
+    private val economy: EconomyService = InMemoryEconomyService()
+) : EconomyService by economy {
     var onDeposit: (UUID) -> Boolean = { true }
 
-    override fun getBalance(player: LuxPlayer): Double = balances.getOrDefault(player.uniqueId, 0.0)
-    override fun hasEnough(player: LuxPlayer, amount: Double): Boolean = getBalance(player) >= amount
-    override fun deposit(uuid: UUID, amount: Double): Boolean {
-        if (!onDeposit(uuid)) return false
-        balances[uuid] = balances.getOrDefault(uuid, 0.0) + amount
-        return true
-    }
-    override fun withdraw(player: LuxPlayer, amount: Double): Boolean {
-        if (!hasEnough(player, amount)) return false
-        balances[player.uniqueId] = getBalance(player) - amount
-        return true
-    }
+    override fun deposit(uuid: UUID, amount: Double): Boolean = onDeposit(uuid) && economy.deposit(uuid, amount)
 }
 
 class GlobalTradeManagerTest {
@@ -191,8 +182,8 @@ class GlobalTradeManagerTest {
         val buyer = mock<LuxPlayer>()
         val buyerUuid = UUID.randomUUID()
         whenever(buyer.uniqueId).thenReturn(buyerUuid)
-        val economy = FakeEconomyService()
-        economy.balances[buyerUuid] = 200.0
+        val economy = FailingEconomyService()
+        economy.deposit(buyerUuid, 200.0)
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
         val realPokemon = mock<Pokemon>()
@@ -206,8 +197,8 @@ class GlobalTradeManagerTest {
 
         assertTrue(result is TradeResult.Success)
         assertEquals(realPokemon, (result as TradeResult.Success).pokemon)
-        assertEquals(100.0, economy.balances[buyerUuid])
-        assertEquals(100.0, economy.balances[sellerUuid])
+        assertEquals(100.0, economy.getBalance(buyerUuid))
+        assertEquals(100.0, economy.getBalance(sellerUuid))
         assertTrue(listings.isEmpty())
         verify(party).add(realPokemon)
     }
@@ -223,8 +214,8 @@ class GlobalTradeManagerTest {
         val buyer = mock<LuxPlayer>()
         val buyerUuid = UUID.randomUUID()
         whenever(buyer.uniqueId).thenReturn(buyerUuid)
-        val economy = FakeEconomyService()
-        economy.balances[buyerUuid] = 200.0
+        val economy = FailingEconomyService()
+        economy.deposit(buyerUuid, 200.0)
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
         val realPokemon = mock<Pokemon>()
@@ -233,8 +224,8 @@ class GlobalTradeManagerTest {
 
         purchaseListingCore(buyer, party, pc, listingId, listings, economy, deserialize = { realPokemon })
 
-        assertEquals(100.0, economy.balances[buyerUuid]) // paid full 100
-        assertEquals(80.0, economy.balances[sellerUuid])  // received 100 - 20% tax
+        assertEquals(100.0, economy.getBalance(buyerUuid)) // paid full 100
+        assertEquals(80.0, economy.getBalance(sellerUuid))  // received 100 - 20% tax
     }
 
     private val invalidPrices = listOf(-5.0, 0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
@@ -247,7 +238,7 @@ class GlobalTradeManagerTest {
         }
         val listing = TradeListing(UUID.randomUUID(), UUID.randomUUID(), "Merchant", "serialized_data", price, createdAt = 1L)
         val listings = (listOf(listing) + others).associateByTo(linkedMapOf()) { it.listingId }
-        val economy = FakeEconomyService().also { it.balances[buyerUuid] = 200.0 }
+        val economy = FailingEconomyService().also { it.deposit(buyerUuid, 200.0) }
         val pokemon = mock<Pokemon>()
         val party = mock<PlayerPartyStore>().also {
             whenever(it.getFirstAvailablePosition()).thenReturn(PartyPosition(0))
@@ -261,8 +252,8 @@ class GlobalTradeManagerTest {
         }
 
         fun assertUndone() {
-            assertEquals(200.0, economy.balances[buyerUuid])
-            assertEquals(null, economy.balances[listing.sellerUuid])
+            assertEquals(200.0, economy.getBalance(buyerUuid))
+            assertEquals(0.0, economy.getBalance(listing.sellerUuid))
             assertEquals(listing, listings[listing.listingId])
             verify(party, never()).add(pokemon)
         }
@@ -305,7 +296,7 @@ class GlobalTradeManagerTest {
         assertTrue(sale.buy() is TradeResult.Success)
         verify(sale.party).add(sale.pokemon)
         assertTrue(sale.listings.isEmpty())
-        assertEquals(100.0, sale.economy.balances[sale.buyerUuid])
+        assertEquals(100.0, sale.economy.getBalance(sale.buyerUuid))
     }
 
     @Test
@@ -338,15 +329,15 @@ class GlobalTradeManagerTest {
         val buyer = mock<LuxPlayer>()
         val buyerUuid = UUID.randomUUID()
         whenever(buyer.uniqueId).thenReturn(buyerUuid)
-        val economy = FakeEconomyService()
-        economy.balances[buyerUuid] = 200.0
+        val economy = FailingEconomyService()
+        economy.deposit(buyerUuid, 200.0)
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
 
         val result = purchaseListingCore(buyer, party, pc, listingId, listings, economy, deserialize = { null })
 
         assertTrue(result is TradeResult.Failure)
-        assertEquals(200.0, economy.balances[buyerUuid])
+        assertEquals(200.0, economy.getBalance(buyerUuid))
         assertEquals(1, listings.size) // listing left intact, not silently dropped
     }
 
@@ -360,8 +351,8 @@ class GlobalTradeManagerTest {
         val buyer = mock<LuxPlayer>()
         val buyerUuid = UUID.randomUUID()
         whenever(buyer.uniqueId).thenReturn(buyerUuid)
-        val economy = FakeEconomyService()
-        economy.balances[buyerUuid] = 200.0
+        val economy = FailingEconomyService()
+        economy.deposit(buyerUuid, 200.0)
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
         val realPokemon = mock<Pokemon>()
@@ -371,7 +362,7 @@ class GlobalTradeManagerTest {
         val result = purchaseListingCore(buyer, party, pc, listingId, listings, economy, deserialize = { realPokemon })
 
         assertTrue(result is TradeResult.Failure)
-        assertEquals(200.0, economy.balances[buyerUuid])
+        assertEquals(200.0, economy.getBalance(buyerUuid))
         assertEquals(1, listings.size)
     }
 
@@ -384,7 +375,7 @@ class GlobalTradeManagerTest {
         )
         val buyer = mock<LuxPlayer>()
         whenever(buyer.uniqueId).thenReturn(sellerUuid)
-        val economy = FakeEconomyService()
+        val economy = FailingEconomyService()
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
 
@@ -404,8 +395,8 @@ class GlobalTradeManagerTest {
         val buyer = mock<LuxPlayer>()
         val buyerUuid = UUID.randomUUID()
         whenever(buyer.uniqueId).thenReturn(buyerUuid)
-        val economy = FakeEconomyService()
-        economy.balances[buyerUuid] = 10.0
+        val economy = FailingEconomyService()
+        economy.deposit(buyerUuid, 10.0)
         val party = mock<PlayerPartyStore>()
         val pc = mock<PCStore>()
         whenever(party.getFirstAvailablePosition()).thenReturn(PartyPosition(0))
@@ -525,8 +516,8 @@ class GlobalTradeManagerTest {
 
         assertTrue(sale.buy() is TradeResult.Failure)
 
-        assertEquals(100.0, sale.economy.balances[sale.buyerUuid])
-        assertEquals(100.0, sale.economy.balances[sale.listing.sellerUuid])
+        assertEquals(100.0, sale.economy.getBalance(sale.buyerUuid))
+        assertEquals(100.0, sale.economy.getBalance(sale.listing.sellerUuid))
         val held = sale.listing.copy(sellerUuid = sale.buyerUuid, sellerName = "Buyer")
         assertEquals(listOf(held, newer), sale.listings.values.toList())
 

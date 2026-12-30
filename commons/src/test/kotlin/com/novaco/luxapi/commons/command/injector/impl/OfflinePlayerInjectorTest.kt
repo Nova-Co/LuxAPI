@@ -2,6 +2,10 @@ package com.novaco.luxapi.commons.command.injector.impl
 
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
+import com.novaco.luxapi.commons.player.PlayerManager
+import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.testing.LuxTestServer
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -9,23 +13,26 @@ import java.util.UUID
 
 class OfflinePlayerInjectorTest {
 
-    private lateinit var playerManager: MockPlayerManager
+    private lateinit var server: LuxTestServer
     private lateinit var lookupService: InMemoryPlayerLookupService
     private lateinit var injector: OfflinePlayerInjector
     private lateinit var dummySender: DummyCommandSender
 
     @BeforeEach
     fun setup() {
-        playerManager = MockPlayerManager()
+        server = LuxTestServer()
         lookupService = InMemoryPlayerLookupService()
-        injector = OfflinePlayerInjector(playerManager, lookupService)
+        injector = OfflinePlayerInjector(ServiceManager.get(PlayerManager::class.java)!!, lookupService)
         dummySender = DummyCommandSender()
     }
+
+    @AfterEach
+    fun tearDown() = server.close()
 
     @Test
     fun `test resolves an online player`() {
         val targetUuid = UUID.randomUUID()
-        playerManager.addPlayer(DummyCommandPlayer(targetUuid, "NovacoAdmin"))
+        server.join("NovacoAdmin", targetUuid)
 
         val injected = injector.instantiate(dummySender, arrayOf("NovacoAdmin"), 0)
 
@@ -36,7 +43,7 @@ class OfflinePlayerInjectorTest {
     @Test
     fun `test online resolution records the pair in the lookup service`() {
         val targetUuid = UUID.randomUUID()
-        playerManager.addPlayer(DummyCommandPlayer(targetUuid, "NovacoAdmin"))
+        server.join("NovacoAdmin", targetUuid)
 
         injector.instantiate(dummySender, arrayOf("NovacoAdmin"), 0)
 
@@ -72,7 +79,7 @@ class OfflinePlayerInjectorTest {
 
     @Test
     fun `test suggestions only cover online players, not lookup-service-only entries`() {
-        playerManager.addPlayer(DummyCommandPlayer(UUID.randomUUID(), "NovacoAdmin"))
+        server.join("NovacoAdmin")
         lookupService.record(UUID.randomUUID(), "NovacoOffline")
 
         val suggestions = injector.getSuggestions(dummySender, arrayOf("nov"), 0)

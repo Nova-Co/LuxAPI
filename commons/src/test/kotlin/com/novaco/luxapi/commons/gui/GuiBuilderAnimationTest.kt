@@ -3,8 +3,7 @@ package com.novaco.luxapi.commons.gui
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
-import com.novaco.luxapi.commons.scheduler.LuxTask
-import com.novaco.luxapi.commons.scheduler.MockLuxTask
+import com.novaco.luxapi.testing.ManualScheduler
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -31,38 +30,6 @@ class FakeAnimatedGui(initial: Map<Int, GuiItem>) : Gui {
 }
 
 /**
- * A fake [LuxScheduler] that captures a `runRepeating`/`runRepeatingAsync` call instead of
- * actually scheduling anything, so a test can fire the captured tick manually and assert on it.
- */
-class CapturingScheduler : LuxScheduler {
-    data class Captured(val initialDelay: Long, val period: Long, val async: Boolean, val runnable: Runnable, val task: LuxTask)
-
-    private var idCounter = 0
-    val capturedRepeats = mutableListOf<Captured>()
-
-    override fun run(runnable: Runnable): LuxTask = MockLuxTask(idCounter++, false)
-    override fun runAsync(runnable: Runnable): LuxTask = MockLuxTask(idCounter++, true)
-    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, false)
-    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = MockLuxTask(idCounter++, true)
-
-    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
-        val task = MockLuxTask(idCounter++, false)
-        capturedRepeats.add(Captured(delayTicks, periodTicks, false, runnable, task))
-        return task
-    }
-
-    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
-        val task = MockLuxTask(idCounter++, true)
-        capturedRepeats.add(Captured(delayTicks, periodTicks, true, runnable, task))
-        return task
-    }
-
-    override fun cancelAll() {
-        capturedRepeats.forEach { (it.task as MockLuxTask).cancel() }
-    }
-}
-
-/**
  * Exposes [GuiBuilder]'s protected [items]/[startAnimations] for the test to drive directly,
  * against a [FakeAnimatedGui] instead of a real platform Gui.
  */
@@ -80,13 +47,13 @@ class TestGuiBuilder : GuiBuilder() {
 
 class GuiBuilderAnimationTest {
 
-    private lateinit var scheduler: CapturingScheduler
+    private lateinit var scheduler: ManualScheduler
     private lateinit var originalProvider: () -> LuxScheduler
 
     @BeforeEach
     fun setup() {
         originalProvider = LuxAPI.schedulerProvider
-        scheduler = CapturingScheduler()
+        scheduler = ManualScheduler()
         LuxAPI.schedulerProvider = { scheduler }
     }
 
@@ -113,7 +80,7 @@ class GuiBuilderAnimationTest {
         }
         builder.build()
 
-        assertTrue(scheduler.capturedRepeats.isEmpty(), "An out-of-range slot should never reach the scheduler.")
+        assertTrue(scheduler.tasks.isEmpty(), "An out-of-range slot should never reach the scheduler.")
     }
 
     @Test
@@ -123,9 +90,12 @@ class GuiBuilderAnimationTest {
         builder.setAnimatedItem(slot = 0, period = 40L) { GuiItem("minecraft:clock") }
         builder.build()
 
-        val captured = scheduler.capturedRepeats.single()
-        assertEquals(40L, captured.period)
-        assertEquals(40L, captured.initialDelay)
+        val task = scheduler.tasks.single()
+        assertEquals(40L, task.period)
+        scheduler.tick(39)
+        assertEquals(0, task.runCount)
+        scheduler.tick()
+        assertEquals(1, task.runCount)
     }
 
     @Test
@@ -135,7 +105,7 @@ class GuiBuilderAnimationTest {
         builder.setAnimatedItem(slot = 0, period = 20L, async = true) { GuiItem("minecraft:clock") }
         builder.build()
 
-        assertTrue(scheduler.capturedRepeats.single().async)
+        assertTrue(scheduler.tasks.single().isAsync)
     }
 
     @Test
@@ -149,7 +119,7 @@ class GuiBuilderAnimationTest {
         }
         builder.build()
 
-        scheduler.capturedRepeats.single().runnable.run()
+        scheduler.tick(20)
 
         assertEquals("minecraft:clock_2", builder.builtGui.itemsMap[0]?.material, "The tick should call the supplier again, not reuse the seeded item.")
         assertEquals(1, builder.builtGui.refreshAllCallCount)
@@ -163,10 +133,9 @@ class GuiBuilderAnimationTest {
         builder.build()
         builder.builtGui.viewersPresent = false
 
-        val captured = scheduler.capturedRepeats.single()
-        captured.runnable.run()
+        scheduler.tick(20)
 
-        assertTrue(captured.task.isCancelled, "The task should cancel itself once nobody is watching.")
+        assertTrue(scheduler.tasks.single().isCancelled, "The task should cancel itself once nobody is watching.")
         assertEquals(0, builder.builtGui.refreshAllCallCount, "An empty-viewer tick shouldn't bother refreshing anyone.")
     }
 
@@ -178,10 +147,9 @@ class GuiBuilderAnimationTest {
         builder.build()
         builder.builtGui.generation++
 
-        val captured = scheduler.capturedRepeats.single()
-        captured.runnable.run()
+        scheduler.tick(20)
 
-        assertTrue(captured.task.isCancelled, "The task should cancel itself once its gui now represents a different screen.")
+        assertTrue(scheduler.tasks.single().isCancelled, "The task should cancel itself once its gui now represents a different screen.")
         assertEquals(0, builder.builtGui.refreshAllCallCount, "A stale-generation tick shouldn't bother refreshing anyone.")
     }
 

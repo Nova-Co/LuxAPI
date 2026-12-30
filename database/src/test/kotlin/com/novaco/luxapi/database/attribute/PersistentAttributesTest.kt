@@ -2,41 +2,25 @@ package com.novaco.luxapi.database.attribute
 
 import com.novaco.luxapi.commons.event.player.PlayerJoinEvent
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
-import com.novaco.luxapi.commons.math.Vector3D
-import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.service.ServiceManager
 import com.novaco.luxapi.database.service.DatabaseService
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-/**
- * Dummy player for simulating network joins and quits.
- */
-class DummyDatabasePlayer(override val uniqueId: UUID) : LuxPlayer {
-    override val name: String = "DbTester"
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = true
-    override fun isPlayer(): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
-
 class PersistentAttributesTest {
 
-    private lateinit var targetPlayer: DummyDatabasePlayer
+    private lateinit var targetPlayer: FakeLuxPlayer
 
     @BeforeEach
     fun setup() {
         // Prevent null pointers during attribute initialization
         ServiceManager.register(DatabaseService::class.java, MockDatabaseService())
 
-        targetPlayer = DummyDatabasePlayer(UUID.randomUUID())
+        targetPlayer = FakeLuxPlayer()
         PersistentAttributes.registerAttribute(DummyPersistentAttribute::class.java)
     }
 

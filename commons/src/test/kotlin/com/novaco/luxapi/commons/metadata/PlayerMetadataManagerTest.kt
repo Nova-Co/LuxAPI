@@ -1,26 +1,10 @@
 package com.novaco.luxapi.commons.metadata
 
 import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
-import com.novaco.luxapi.commons.math.Vector3D
-import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.util.UUID
-
-/**
- * Dummy player for testing metadata cleanup.
- */
-class DummyMetaPlayer(override val uniqueId: UUID) : LuxPlayer {
-    override val name: String = "MetaTester"
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = true
-    override fun isPlayer(): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
 
 class PlayerMetadataManagerTest {
 
@@ -41,7 +25,7 @@ class PlayerMetadataManagerTest {
 
     @Test
     fun `test container is destroyed on player quit event`() {
-        val player = DummyMetaPlayer(UUID.randomUUID())
+        val player = FakeLuxPlayer()
 
         // Create container and add data
         val container = PlayerMetadataManager.getContainer(player.uniqueId)

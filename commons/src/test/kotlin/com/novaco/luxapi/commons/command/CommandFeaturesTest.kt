@@ -8,8 +8,6 @@ import com.novaco.luxapi.commons.command.annotation.SubCommand
 import com.novaco.luxapi.commons.command.annotation.TabComplete
 import com.novaco.luxapi.commons.command.exception.CommandParseException
 import com.novaco.luxapi.commons.command.injector.InjectorRegistry
-import com.novaco.luxapi.commons.command.injector.impl.DummyCommandPlayer
-import com.novaco.luxapi.commons.command.injector.impl.MockPlayerManager
 import com.novaco.luxapi.commons.command.injector.impl.OfflinePlayerInjector
 import com.novaco.luxapi.commons.command.injector.impl.PlayerInjector
 import com.novaco.luxapi.commons.command.sender.CommandSender
@@ -18,7 +16,11 @@ import com.novaco.luxapi.commons.command.tab.TabUtils
 import com.novaco.luxapi.commons.i18n.LanguageManager
 import com.novaco.luxapi.commons.player.InMemoryPlayerLookupService
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
+import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.testing.FakeLuxPlayer
+import com.novaco.luxapi.testing.LuxTestServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -328,9 +330,9 @@ class CommandFeaturesTest {
     }
 
     @Test
-    fun `self selector and player-only methods`() {
-        val players = MockPlayerManager()
-        val ann = DummyCommandPlayer(UUID.randomUUID(), "Ann")
+    fun `self selector and player-only methods`() = LuxTestServer().use {
+        val players = ServiceManager.get(PlayerManager::class.java)!!
+        val ann = FakeLuxPlayer("Ann")
         InjectorRegistry.register(PlayerInjector(players))
         InjectorRegistry.register(OfflinePlayerInjector(players, InMemoryPlayerLookupService()))
 

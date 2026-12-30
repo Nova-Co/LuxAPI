@@ -1,8 +1,7 @@
 package com.novaco.luxapi.core.bossbar
 
 import com.novaco.luxapi.commons.LuxAPI
-import com.novaco.luxapi.commons.scheduler.LuxScheduler
-import com.novaco.luxapi.commons.scheduler.LuxTask
+import com.novaco.luxapi.testing.ManualScheduler
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.server.Bootstrap
@@ -26,35 +25,8 @@ import java.util.UUID
 
 class BossBarManagerTest {
 
-    private class RepeatingTask(val action: Runnable) : LuxTask {
-        override val id = 0
-        override var isCancelled = false
-        override val isAsync = false
-        override fun cancel() {
-            isCancelled = true
-        }
-    }
-
-    private class TickingScheduler : LuxScheduler {
-        private val tasks = mutableListOf<RepeatingTask>()
-
-        fun tick() = tasks.filterNot { it.isCancelled }.forEach { it.action.run() }
-
-        override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
-            RepeatingTask(runnable).also(tasks::add)
-
-        override fun cancelAll() = tasks.forEach { it.cancel() }
-
-        override fun run(runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runAsync(runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = throw UnsupportedOperationException()
-        override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
-            throw UnsupportedOperationException()
-    }
-
     companion object {
-        private val scheduler = TickingScheduler()
+        private val scheduler = ManualScheduler()
         private val previousScheduler = LuxAPI.schedulerProvider
 
         @JvmStatic

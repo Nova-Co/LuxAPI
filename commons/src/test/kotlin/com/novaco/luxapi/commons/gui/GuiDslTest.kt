@@ -1,6 +1,7 @@
 package com.novaco.luxapi.commons.gui
 
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -35,7 +36,7 @@ class GuiDslTest {
             nextButton(53, item("arrow"))
             previousButton(45, item("arrow"))
         }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         shop.open(player)
 
         assertEquals(2, shop.getTotalPages())
@@ -52,7 +53,7 @@ class GuiDslTest {
         val names = mutableListOf("a", "b")
         var suffix = ""
         val menu = gui("Live", rows = 1) { pane(0, 0, 9, 1) { pages(names) { item(it + suffix) } } }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         menu.open(player)
 
         names.removeAt(0)
@@ -67,7 +68,7 @@ class GuiDslTest {
     fun `a page that disappears moves its viewer to the last page left`() {
         val names = MutableList(3) { "item_$it" }
         val menu = gui("Shrinking", rows = 1) { pane(0, 0, 1, 1) { pages(names) { item(it) } } }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         menu.open(player)
         menu.setPage(player, 2)
 
@@ -87,7 +88,7 @@ class GuiDslTest {
                 pages(listOf(item("only")))
             }
         }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         menu.open(player)
 
         assertEquals("static", menu.getItem(player, 11)?.material)
@@ -107,7 +108,7 @@ class GuiDslTest {
                 }
             }
         }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         menu.open(player)
 
         assertEquals("title", menu.getItem(player, 10)?.material)

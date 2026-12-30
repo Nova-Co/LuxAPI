@@ -1,10 +1,11 @@
 package com.novaco.luxapi.commons.gui
 
 import com.novaco.luxapi.commons.LuxAPI
-import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
-import com.novaco.luxapi.commons.scheduler.LuxTask
+import com.novaco.luxapi.testing.FakeGui
+import com.novaco.luxapi.testing.FakeLuxPlayer
+import com.novaco.luxapi.testing.ManualScheduler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,91 +15,32 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.UUID
 
-/** The native side of one online player: which test GUI their screen currently shows. */
-class NativeScreen {
-    var current: TestGui? = null
-    var online = true
-}
+/** This player as a new object, as platforms wrap the native player again on every click. */
+fun FakeLuxPlayer.rewrapped(): LuxPlayer = object : LuxPlayer by this {}
 
-/** A player whose wrapper can be re-created around the same [NativeScreen], as platforms do on every click. */
-class TestPlayer(val screen: NativeScreen = NativeScreen(), override val uniqueId: UUID = UUID.randomUUID()) : LuxPlayer {
-    override val handle: Any = screen
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override val name: String = "Tester"
-
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = false
-
-    fun rewrapped(): TestPlayer = TestPlayer(screen, uniqueId)
-
-    fun pressEscape() {
-        val gui = screen.current ?: return
-        screen.current = null
-        gui.viewerLeft(screen)
-    }
-}
-
-/** An [AbstractGui] drawing into plain maps, closing the previous screen the way a real server does. */
+/** A [FakeGui] that also tells what it showed to whom. */
 class TestGui(title: String, rows: Int, items: Map<Int, GuiItem>, panes: List<GuiPane> = emptyList()) :
-    AbstractGui<MutableMap<Int, GuiItem>>(title, rows, items, panes), PaginatedGui {
+    FakeGui(title, rows, items, panes) {
 
     var showCount = 0
     val surface get() = primarySurface
-    val shownTo = mutableMapOf<NativeScreen, MutableMap<Int, GuiItem>>()
+    val shownTo = mutableMapOf<LuxPlayer, MutableMap<Int, GuiItem>>()
 
-    override fun createSurface(): MutableMap<Int, GuiItem> = mutableMapOf()
-    override fun draw(surface: MutableMap<Int, GuiItem>, slot: Int, item: GuiItem?) {
-        if (item == null) surface.remove(slot) else surface[slot] = item
-    }
-    override fun canView(player: LuxPlayer): Boolean = (player.handle as NativeScreen).online
-    override fun isShowing(player: LuxPlayer): Boolean = (player.handle as NativeScreen).current === this
     override fun show(player: LuxPlayer, surface: MutableMap<Int, GuiItem>) {
-        val screen = player.handle as NativeScreen
-        val previous = screen.current
-        previous?.viewerLeft(screen)
         showCount++
-        shownTo[screen] = surface
-        screen.current = this
+        shownTo[player] = surface
+        super.show(player, surface)
     }
-    override fun sync(player: LuxPlayer) {}
-    override fun hide(player: LuxPlayer) = (player as TestPlayer).pressEscape()
 }
 
+/** Builds a [TestGui] and keeps it in [gui]. */
 class TestPagedBuilder : PaginatedGuiBuilder() {
-    override fun build(): PaginatedGui = finish(TestGui(title, rows, items, contentPanes()))
-}
+    lateinit var gui: TestGui
 
-/** Runs async work and next-tick work only when the test says so. */
-class ManualScheduler : LuxScheduler {
-    val nextTick = mutableListOf<Runnable>()
-    val async = mutableListOf<Runnable>()
-    val repeating = mutableListOf<Pair<Runnable, LuxTask>>()
-    private var ids = 0
-
-    override fun run(runnable: Runnable): LuxTask = MockLuxTaskStub(ids++, false).also { nextTick += runnable }
-    override fun runAsync(runnable: Runnable): LuxTask = MockLuxTaskStub(ids++, true).also { async += runnable }
-    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = run(runnable)
-    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = runAsync(runnable)
-    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
-        MockLuxTaskStub(ids++, false).also { repeating += runnable to it }
-    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask =
-        MockLuxTaskStub(ids++, true).also { repeating += runnable to it }
-    override fun cancelAll() {}
-
-    fun tick() {
-        val due = nextTick.toList()
-        nextTick.clear()
-        due.forEach { it.run() }
-    }
-
-    private class MockLuxTaskStub(override val id: Int, override val isAsync: Boolean) : LuxTask {
-        override var isCancelled = false
-        override fun cancel() { isCancelled = true }
+    override fun build(): PaginatedGui {
+        gui = TestGui(title, rows, items, contentPanes())
+        return finish(gui)
     }
 }
 
@@ -119,6 +61,8 @@ class AbstractGuiTest {
         LuxAPI.schedulerProvider = originalScheduler
     }
 
+    private fun repeating() = scheduler.tasks.filter { it.period > 0 }
+
     private fun paged(count: Int, onClick: (Int) -> Unit = {}): TestGui = TestPagedBuilder()
         .rows(2)
         .pagedItems(List(count) { index -> GuiItem("item_$index").onClick { onClick(index) } })
@@ -131,7 +75,7 @@ class AbstractGuiTest {
     fun `paged items run their click handler on the page being viewed`() {
         val clicked = mutableListOf<Int>()
         val gui = paged(5) { clicked += it }
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         gui.click(player.rewrapped(), 1, ClickType.LEFT)
@@ -144,7 +88,7 @@ class AbstractGuiTest {
     @Test
     fun `next and previous buttons move through every page for a new wrapper on each click`() {
         val gui = paged(5)
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         repeat(2) { gui.click(player.rewrapped(), 17, ClickType.LEFT) }
@@ -163,7 +107,7 @@ class AbstractGuiTest {
                 menu.setPage(event.player, menu.getCurrentPage(event.player) + 1)
             })
             .build() as TestGui
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         gui.click(player, 8, ClickType.LEFT)
@@ -174,37 +118,37 @@ class AbstractGuiTest {
     @Test
     fun `two viewers keep separate pages and separate surfaces`() {
         val gui = paged(5)
-        val first = TestPlayer()
-        val second = TestPlayer()
+        val first = FakeLuxPlayer()
+        val second = FakeLuxPlayer()
         gui.open(first)
         gui.open(second)
 
         gui.setPage(first, 2)
 
         assertEquals(0, gui.getCurrentPage(second))
-        assertEquals("item_4", gui.shownTo[first.screen]!![0]?.material)
-        assertEquals("item_0", gui.shownTo[second.screen]!![0]?.material)
-        assertNotSame(gui.shownTo[first.screen], gui.shownTo[second.screen])
+        assertEquals("item_4", gui.shownTo[first]!![0]?.material)
+        assertEquals("item_0", gui.shownTo[second]!![0]?.material)
+        assertNotSame(gui.shownTo[first], gui.shownTo[second])
     }
 
     @Test
     fun `a gui without pages shares one surface between viewers`() {
         val gui = TestGui("Shared", 1, mapOf(0 to GuiItem("a")))
-        val first = TestPlayer()
-        val second = TestPlayer()
+        val first = FakeLuxPlayer()
+        val second = FakeLuxPlayer()
         gui.open(first)
         gui.open(second)
 
         gui.setItem(0, GuiItem("b"))
 
-        assertSame(gui.shownTo[first.screen], gui.shownTo[second.screen])
-        assertEquals("b", gui.shownTo[second.screen]!![0]?.material)
+        assertSame(gui.shownTo[first], gui.shownTo[second])
+        assertEquals("b", gui.shownTo[second]!![0]?.material)
     }
 
     @Test
     fun `cells past the last item are empty and not clickable`() {
         val gui = paged(3)
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
         gui.setPage(player, 1)
 
@@ -217,12 +161,12 @@ class AbstractGuiTest {
     fun `opening a different gui of the same size shows it on its own and leaves the first untouched`() {
         val first = TestGui("First", 1, mapOf(0 to GuiItem("a"), 5 to GuiItem("only_first")))
         val second = TestGui("Second", 1, mapOf(0 to GuiItem("b")))
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         first.open(player)
         second.open(player)
 
-        assertSame(second, player.screen.current)
+        assertEquals("Second", player.screen?.title)
         assertEquals("a", first.getItem(0)?.material)
         assertNull(second.getItem(player, 5))
         assertFalse(first.isViewing(player))
@@ -232,7 +176,7 @@ class AbstractGuiTest {
     @Test
     fun `opening the gui a player already views starts at the first page without a new screen`() {
         val gui = paged(5)
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
         gui.setPage(player, 2)
 
@@ -247,10 +191,10 @@ class AbstractGuiTest {
     fun `onClose runs once for escape, close and moving to another gui`() {
         var closed = 0
         fun build() = TestPagedBuilder().rows(1).onClose { closed++ }.build() as TestGui
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
 
         build().open(player)
-        player.pressEscape()
+        player.screen!!.close()
         assertEquals(1, closed)
 
         build().also { it.open(player) }.close(player)
@@ -265,25 +209,26 @@ class AbstractGuiTest {
     fun `a screen opened from onClose waits for the next tick`() {
         val menu = TestGui("Menu", 1, emptyMap())
         val dialog = TestPagedBuilder().rows(1).onClose { menu.open(it) }.build() as TestGui
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         dialog.open(player)
 
-        player.pressEscape()
-        assertNull(player.screen.current)
+        player.screen!!.close()
+        assertNull(player.screen)
         scheduler.tick()
 
-        assertSame(menu, player.screen.current)
+        assertTrue(menu.isViewing(player))
+        assertEquals("Menu", player.screen?.title)
     }
 
     @Test
     fun `a screen opened from onClose is dropped when the player went offline`() {
         val menu = TestGui("Menu", 1, emptyMap())
         val dialog = TestPagedBuilder().rows(1).onClose { menu.open(it) }.build() as TestGui
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         dialog.open(player)
-        player.screen.online = false
+        player.isOnline = false
 
-        player.pressEscape()
+        player.screen!!.close()
         scheduler.tick()
 
         assertFalse(menu.hasViewers())
@@ -293,10 +238,10 @@ class AbstractGuiTest {
     fun `a failing onClose does not stop the others or the caller`() {
         var ran = false
         val gui = TestPagedBuilder().rows(1).onClose { error("boom") }.onClose { ran = true }.build() as TestGui
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
-        player.pressEscape()
+        player.screen!!.close()
 
         assertTrue(ran)
         assertFalse(gui.hasViewers())
@@ -306,14 +251,14 @@ class AbstractGuiTest {
     fun `cooldown ignores repeated clicks per player and survives reopening`() {
         var clicks = 0
         val gui = TestGui("Cooldown", 1, mapOf(0 to GuiItem("a").cooldown(60_000).onClick { clicks++ }))
-        val player = TestPlayer()
-        val other = TestPlayer()
+        val player = FakeLuxPlayer()
+        val other = FakeLuxPlayer()
         gui.open(player)
         gui.open(other)
 
         repeat(3) { gui.click(player, 0, ClickType.LEFT) }
         gui.click(other, 0, ClickType.LEFT)
-        player.pressEscape()
+        player.screen!!.close()
         gui.open(player)
         gui.click(player, 0, ClickType.LEFT)
 
@@ -324,7 +269,7 @@ class AbstractGuiTest {
     fun `single click runs once until the gui is opened again`() {
         var clicks = 0
         val gui = TestGui("Once", 1, mapOf(0 to GuiItem("a").singleClick().onClick { clicks++ }))
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         repeat(3) { gui.click(player, 0, ClickType.LEFT) }
@@ -339,19 +284,19 @@ class AbstractGuiTest {
     fun `async handlers leave the click thread and never release the item`() {
         var ran = false
         val gui = TestGui("Async", 1, mapOf(0 to GuiItem("a").async().onClick { it.isCancelled = false; ran = true }))
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         assertFalse(gui.click(player, 0, ClickType.LEFT))
         assertFalse(ran)
-        scheduler.async.single().run()
+        scheduler.tick()
         assertTrue(ran)
     }
 
     @Test
     fun `click only releases the item when the handler allows it`() {
         val gui = TestGui("Move", 1, mapOf(0 to GuiItem("a").onClick { it.isCancelled = false }, 1 to GuiItem("b")))
-        val player = TestPlayer()
+        val player = FakeLuxPlayer()
         gui.open(player)
 
         assertTrue(gui.click(player, 0, ClickType.LEFT))
@@ -364,33 +309,33 @@ class AbstractGuiTest {
         var clicks = 0
         val gui = TestGui("Closed", 1, mapOf(0 to GuiItem("a").onClick { clicks++ }))
 
-        assertFalse(gui.click(TestPlayer(), 0, ClickType.LEFT))
+        assertFalse(gui.click(FakeLuxPlayer(), 0, ClickType.LEFT))
         assertEquals(0, clicks)
     }
 
     @Test
     fun `animations run only while someone watches and resume on reopen`() {
         val gui = TestPagedBuilder().rows(1).setAnimatedItem(0, 20L) { GuiItem("clock") }.build() as TestGui
-        val player = TestPlayer()
-        assertTrue(scheduler.repeating.isEmpty())
+        val player = FakeLuxPlayer()
+        assertTrue(repeating().isEmpty())
 
         gui.open(player)
-        assertEquals(1, scheduler.repeating.size)
-        player.pressEscape()
-        assertTrue(scheduler.repeating[0].second.isCancelled)
+        assertEquals(1, repeating().size)
+        player.screen!!.close()
+        assertTrue(repeating()[0].isCancelled)
 
         gui.open(player)
-        assertEquals(2, scheduler.repeating.size)
-        assertFalse(scheduler.repeating[1].second.isCancelled)
+        assertEquals(2, repeating().size)
+        assertFalse(repeating()[1].isCancelled)
     }
 
     @Test
     fun `an async animation applies its item on the main thread`() {
         var frame = 0
         val gui = TestPagedBuilder().rows(1).setAnimatedItem(0, 20L, async = true) { GuiItem("frame_${frame++}") }.build() as TestGui
-        gui.open(TestPlayer())
+        gui.open(FakeLuxPlayer())
 
-        scheduler.repeating.single().first.run()
+        scheduler.tick(20)
         assertEquals("frame_0", gui.getItem(0)?.material)
         scheduler.tick()
         assertEquals("frame_1", gui.getItem(0)?.material)

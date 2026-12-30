@@ -1,62 +1,35 @@
 package com.novaco.luxapi.commons.command.injector.impl
 
 import com.novaco.luxapi.commons.command.exception.CommandParseException
-import com.novaco.luxapi.commons.math.Vector3D
-import com.novaco.luxapi.commons.player.LuxPlayer
 import com.novaco.luxapi.commons.player.PlayerManager
+import com.novaco.luxapi.commons.service.ServiceManager
+import com.novaco.luxapi.testing.LuxTestServer
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-/**
- * A dummy player strictly for testing injector lookups by matching specific names.
- */
-class DummyCommandPlayer(override val uniqueId: UUID, override val name: String) : LuxPlayer {
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = true
-    override fun isPlayer(): Boolean = true
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-}
-
-/**
- * A simple mock of the PlayerManager to simulate player lookup.
- */
-class MockPlayerManager : PlayerManager {
-    private val players = mutableMapOf<String, LuxPlayer>()
-
-    fun addPlayer(player: LuxPlayer) {
-        players[player.name.lowercase()] = player
-    }
-
-    override fun getPlayer(name: String): LuxPlayer? = players[name.lowercase()]
-    override fun getPlayer(uuid: UUID): LuxPlayer? = players.values.find { it.uniqueId == uuid }
-    override fun getOnlinePlayers(): List<LuxPlayer> = players.values.toList()
-}
-
 class PlayerInjectorTest {
 
-    private lateinit var playerManager: MockPlayerManager
+    private lateinit var server: LuxTestServer
     private lateinit var injector: PlayerInjector
     private lateinit var dummySender: DummyCommandSender
 
     @BeforeEach
     fun setup() {
-        playerManager = MockPlayerManager()
-        injector = PlayerInjector(playerManager)
+        server = LuxTestServer()
+        injector = PlayerInjector(ServiceManager.get(PlayerManager::class.java)!!)
         dummySender = DummyCommandSender()
     }
+
+    @AfterEach
+    fun tearDown() = server.close()
 
     @Test
     fun `test successful player injection`() {
         val targetUuid = UUID.randomUUID()
-        val targetPlayer = DummyCommandPlayer(targetUuid, "NovacoAdmin")
-        playerManager.addPlayer(targetPlayer)
+        server.join("NovacoAdmin", targetUuid)
 
         val args = arrayOf("NovacoAdmin")
         val injected = injector.instantiate(dummySender, args, 0)
@@ -88,9 +61,9 @@ class PlayerInjectorTest {
 
     @Test
     fun `test suggestions filter online players by partial name prefix`() {
-        playerManager.addPlayer(DummyCommandPlayer(UUID.randomUUID(), "NovacoAdmin"))
-        playerManager.addPlayer(DummyCommandPlayer(UUID.randomUUID(), "NovacoDev"))
-        playerManager.addPlayer(DummyCommandPlayer(UUID.randomUUID(), "SomeoneElse"))
+        server.join("NovacoAdmin")
+        server.join("NovacoDev")
+        server.join("SomeoneElse")
 
         val suggestions = injector.getSuggestions(dummySender, arrayOf("nov"), 0)
 
@@ -99,7 +72,7 @@ class PlayerInjectorTest {
 
     @Test
     fun `test suggestions with no partial token returns all online players`() {
-        playerManager.addPlayer(DummyCommandPlayer(UUID.randomUUID(), "NovacoAdmin"))
+        server.join("NovacoAdmin")
 
         val suggestions = injector.getSuggestions(dummySender, arrayOf(""), 0)
 

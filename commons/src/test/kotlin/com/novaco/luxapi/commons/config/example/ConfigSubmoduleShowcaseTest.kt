@@ -33,13 +33,13 @@ import com.novaco.luxapi.commons.gui.PaginatedGui
 import com.novaco.luxapi.commons.gui.PaginatedGuiBuilder
 import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.spongepowered.configurate.BasicConfigurationNode
 import org.spongepowered.configurate.objectmapping.ConfigSerializable
 import java.io.File
-import java.util.UUID
 import java.util.regex.Pattern
 
 /**
@@ -255,19 +255,6 @@ class HubConfig : LuxConfig() {
 // own GuiBuilder/Gui/LuxPlayer implementations; these just let this example run standalone.
 // ---------------------------------------------------------------------------------------------
 
-private class FakeLuxPlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
-    override val uniqueId: UUID = UUID.randomUUID()
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override val name: String = "Showcase"
-
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = permission in permissions
-}
-
 private class RecordingPaginatedGuiBuilder : PaginatedGuiBuilder() {
     val setSlots = mutableMapOf<Int, GuiItem>()
 
@@ -381,8 +368,8 @@ class ConfigSubmoduleShowcaseTest {
 
         val menu = buildDailyRewardsMenuConfig()
 
-        val withPermission = FakeLuxPlayer(setOf("luxapi.dailyrewards.claim"))
-        val withoutPermission = FakeLuxPlayer()
+        val withPermission = FakeLuxPlayer("Showcase", permissions = setOf("luxapi.dailyrewards.claim"))
+        val withoutPermission = FakeLuxPlayer("Showcase")
 
         val allowedBuilder = RecordingPaginatedGuiBuilder()
         menu.populatePaginated(allowedBuilder, withPermission)
@@ -445,7 +432,7 @@ class ConfigSubmoduleShowcaseTest {
 
         // The embedded menu is fully live off the reloaded instance: permission gating, filler
         // pattern, and click dispatch all work exactly as if it were its own config file.
-        val withPermission = FakeLuxPlayer(setOf("luxapi.hub.crate"))
+        val withPermission = FakeLuxPlayer("Showcase", permissions = setOf("luxapi.hub.crate"))
         val builder = RecordingPaginatedGuiBuilder()
         reloaded.menu.populatePaginated(builder, withPermission)
         assertEquals("&aOpen Crate", builder.setSlots[13]?.displayName)

@@ -7,8 +7,7 @@ import com.cobblemon.mod.common.battles.ActiveBattlePokemon
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.commons.LuxAPI
-import com.novaco.luxapi.commons.scheduler.LuxScheduler
-import com.novaco.luxapi.commons.scheduler.LuxTask
+import com.novaco.luxapi.testing.ManualScheduler
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.AfterEach
@@ -21,31 +20,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
-private class FakeLuxTask(override val id: Int = 1, override val isAsync: Boolean = false) : LuxTask {
-    var cancelled = false
-        private set
-    override val isCancelled: Boolean get() = cancelled
-    override fun cancel() { cancelled = true }
-}
-
-private class CapturingScheduler : LuxScheduler {
-    var repeatingAction: (() -> Unit)? = null
-    val task = FakeLuxTask()
-
-    override fun run(runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runAsync(runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runLater(delayTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runLaterAsync(delayTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun runRepeating(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask {
-        repeatingAction = { runnable.run() }
-        return task
-    }
-    override fun runRepeatingAsync(delayTicks: Long, periodTicks: Long, runnable: Runnable): LuxTask = throw NotImplementedError()
-    override fun cancelAll() {}
-
-    fun tick() = repeatingAction?.invoke()
-}
-
 class BattleInterceptorTest {
 
     companion object {
@@ -57,11 +31,11 @@ class BattleInterceptorTest {
         }
     }
 
-    private lateinit var scheduler: CapturingScheduler
+    private lateinit var scheduler: ManualScheduler
 
     @BeforeEach
     fun installFakeScheduler() {
-        scheduler = CapturingScheduler()
+        scheduler = ManualScheduler()
         LuxAPI.schedulerProvider = { scheduler }
     }
 
@@ -97,15 +71,15 @@ class BattleInterceptorTest {
         BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.5F) { _, _ -> fireCount++ }
 
         whenever(pokemon.currentHealth).thenReturn(100)
-        scheduler.tick()
+        scheduler.tick(20)
         assertEquals(0, fireCount, "Should not fire above the threshold.")
 
         whenever(pokemon.currentHealth).thenReturn(40)
-        scheduler.tick()
+        scheduler.tick(20)
         assertEquals(1, fireCount, "Should fire once the ratio drops to/below 0.5.")
 
         whenever(pokemon.currentHealth).thenReturn(10)
-        scheduler.tick()
+        scheduler.tick(20)
         assertEquals(1, fireCount, "Must not re-fire after already triggering once.")
 
         BattleInterceptor.unregister(battle)
@@ -120,7 +94,7 @@ class BattleInterceptorTest {
         BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.5F) { _, _ -> }
         BattleInterceptor.unregister(battle)
 
-        assertTrue(scheduler.task.isCancelled)
+        assertTrue(scheduler.tasks.single().isCancelled)
     }
 
     @Test
@@ -160,8 +134,8 @@ class BattleInterceptorTest {
         }
         BattleInterceptor.onHealthThreshold(battle, battlePokemon, 0.5F) { _, _ -> fired.add("second") }
 
-        scheduler.tick()
-        scheduler.tick()
+        scheduler.tick(20)
+        scheduler.tick(20)
 
         assertEquals(listOf("first", "second", "added"), fired)
         BattleInterceptor.unregister(battle)

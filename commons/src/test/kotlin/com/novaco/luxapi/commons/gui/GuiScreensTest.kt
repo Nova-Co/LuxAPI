@@ -1,22 +1,24 @@
 package com.novaco.luxapi.commons.gui
 
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class GuiScreensTest {
 
     private lateinit var originalProvider: () -> PaginatedGuiBuilder
-    private val player = TestPlayer()
+    private val player = FakeLuxPlayer()
+    private lateinit var builder: TestPagedBuilder
 
     @BeforeEach
     fun setup() {
         originalProvider = LuxAPI.paginatedGuiProvider
-        LuxAPI.paginatedGuiProvider = { TestPagedBuilder() }
+        LuxAPI.paginatedGuiProvider = { TestPagedBuilder().also { builder = it } }
     }
 
     @AfterEach
@@ -25,9 +27,8 @@ class GuiScreensTest {
     }
 
     private fun clickItem(material: String) {
-        val gui = player.screen.current!!
-        val slot = (0 until gui.rows * 9).first { gui.getItem(player, it)?.material == material }
-        gui.click(player.rewrapped(), slot, ClickType.LEFT)
+        val slot = player.screen!!.items.entries.first { it.value.material == material }.key
+        builder.gui.click(player.rewrapped(), slot, ClickType.LEFT)
     }
 
     private val buttons = ScreenButtons(
@@ -42,7 +43,7 @@ class GuiScreensTest {
         clickItem("yes")
 
         assertEquals(listOf("yes"), answers)
-        assertNull(player.screen.current)
+        assertNull(player.screen)
     }
 
     @Test
@@ -53,7 +54,7 @@ class GuiScreensTest {
         assertEquals(1, cancelled)
 
         GuiScreens.confirm(player, "Sure?", buttons = buttons, onCancel = { cancelled++ }) {}
-        player.pressEscape()
+        player.screen!!.close()
         assertEquals(2, cancelled)
     }
 
@@ -64,7 +65,8 @@ class GuiScreensTest {
 
         clickItem("yes")
 
-        assertSame(next, player.screen.current)
+        assertTrue(next.isViewing(player))
+        assertEquals("Next", player.screen?.title)
     }
 
     @Test
@@ -76,7 +78,7 @@ class GuiScreensTest {
         clickItem("option_47")
 
         assertEquals(47, picked)
-        assertNull(player.screen.current)
+        assertNull(player.screen)
     }
 
     @Test
@@ -102,12 +104,12 @@ class GuiScreensTest {
             player, "Amount", initial = 5, range = 1..20, steps = listOf(1, 10),
             render = { item("value_$it") }, buttons = buttons
         ) { _, value -> amount = value }
-        val gui = player.screen.current!!
+        val screen = player.screen!!
 
-        gui.click(player, 15, ClickType.LEFT)
-        gui.click(player, 15, ClickType.LEFT)
-        assertEquals("value_20", gui.getItem(player, 13)?.material)
-        gui.click(player, 12, ClickType.LEFT)
+        screen.click(15)
+        screen.click(15)
+        assertEquals("value_20", screen.items[13]?.material)
+        screen.click(12)
         clickItem("yes")
 
         assertEquals(19, amount)
@@ -124,6 +126,6 @@ class GuiScreensTest {
         clickItem("chat:false")
 
         assertEquals(setOf("chat"), on)
-        assertEquals("pvp:false", player.screen.current!!.getItem(player, 0)?.material)
+        assertEquals("pvp:false", player.screen!!.items[0]?.material)
     }
 }

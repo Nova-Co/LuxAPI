@@ -1,6 +1,7 @@
 package com.novaco.luxapi.commons.chat.placeholder
 
 import com.novaco.luxapi.commons.data.TimeGateManager
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -10,13 +11,13 @@ class CooldownPlaceholderProviderTest {
 
     private lateinit var timeGate: TimeGateManager<UUID>
     private lateinit var provider: CooldownPlaceholderProvider
-    private lateinit var dummyPlayer: DummyPlaceholderPlayer
+    private lateinit var dummyPlayer: FakeLuxPlayer
 
     @BeforeEach
     fun setup() {
         timeGate = TimeGateManager()
         provider = CooldownPlaceholderProvider(timeGate)
-        dummyPlayer = DummyPlaceholderPlayer(UUID.randomUUID(), "CooldownTester")
+        dummyPlayer = FakeLuxPlayer("CooldownTester")
     }
 
     @Test

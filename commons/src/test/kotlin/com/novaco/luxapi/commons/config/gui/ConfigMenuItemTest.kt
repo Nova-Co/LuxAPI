@@ -5,24 +5,10 @@ import com.novaco.luxapi.commons.gui.ClickType
 import com.novaco.luxapi.commons.gui.Gui
 import com.novaco.luxapi.commons.gui.GuiClickEvent
 import com.novaco.luxapi.commons.gui.GuiItem
-import com.novaco.luxapi.commons.math.Vector3D
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.testing.FakeLuxPlayer
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import java.util.UUID
-
-private class FakeLuxPlayer(private val permissions: Set<String> = emptySet()) : LuxPlayer {
-    override val uniqueId: UUID = UUID.randomUUID()
-    override val handle: Any = Any()
-    override val locale: String = "en_us"
-    override val position: Vector3D = Vector3D(0.0, 0.0, 0.0)
-    override val name: String = "Fake"
-
-    override fun sendTitle(title: String, subtitle: String) {}
-    override fun kick(reason: String) {}
-    override fun sendMessage(message: String) {}
-    override fun hasPermission(permission: String): Boolean = permission in permissions
-}
 
 private class FakeGui : Gui {
     var closedFor: LuxPlayer? = null
@@ -59,7 +45,7 @@ class ConfigMenuItemTest {
         }
 
         val withoutPermission = FakeLuxPlayer()
-        val withPermission = FakeLuxPlayer(setOf("lux.admin"))
+        val withPermission = FakeLuxPlayer(permissions = setOf("lux.admin"))
 
         assertEquals("minecraft:barrier", item.resolve(withoutPermission)?.material)
         assertEquals("minecraft:diamond_sword", item.resolve(withPermission)?.material)
