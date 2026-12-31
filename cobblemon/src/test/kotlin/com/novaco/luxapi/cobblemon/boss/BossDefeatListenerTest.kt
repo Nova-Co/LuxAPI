@@ -265,6 +265,21 @@ class BossDefeatListenerTest {
     }
 
     @Test
+    fun `battle stopped before the next tick still credits the last hit`() {
+        val player = player()
+        val battle = startBattle(player)
+
+        damageTo(60)
+        faint()
+        bossHealth(MAX_HEALTH)
+        whenever(battle.ended).thenReturn(true)
+        BossDefeatListener.tick()
+
+        assertEquals(listOf(listOf(player.id() to 100.0)), defeats)
+        assertEquals(listOf(player.id()), rewarded)
+    }
+
+    @Test
     fun `boss that faints again after its battle was stopped is defeated once`() {
         val player = player()
         val battle = startBattle(player)

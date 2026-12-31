@@ -135,6 +135,7 @@ object BossDefeatListener {
 
             val tracked = trackedBossBattles.values.find { it.bossEntity.uuid == bossEntity.uuid }
             if (tracked != null) {
+                creditDamage(tracked)
                 tracked.fainted = true
             } else {
                 handleDefeatSequence(bossEntity)
@@ -145,7 +146,6 @@ object BossDefeatListener {
     /**
      * Completes the defeat of bosses that fainted in a battle which then ended without a winner, and
      * credits the health each boss lost in battle since the last tick to the players fighting it.
-     * Cobblemon does not report who dealt the damage, so several players share it evenly.
      * Must be called on every server tick: Cobblemon heals the boss before it reports the victory.
      */
     internal fun tick() {
@@ -153,16 +153,23 @@ object BossDefeatListener {
         trackedBossBattles.values.removeAll(ended)
         ended.filter { it.fainted }.forEach { handleDefeatSequence(it.bossEntity) }
 
-        trackedBossBattles.values.forEach { tracked ->
-            val health = tracked.bossPokemon.health
-            val damage = tracked.lastHealth - health
-            tracked.lastHealth = health
-            if (damage <= 0) return@forEach
+        trackedBossBattles.values.forEach(::creditDamage)
+    }
 
-            val players = playersIn(tracked.battle)
-            players.forEach { player ->
-                BossDamageListener.recordDamage(tracked.bossEntity, player, damage.toDouble() / players.size)
-            }
+    /**
+     * Credits the health a boss lost since the last call to the players in its battle.
+     * Cobblemon does not report who dealt the damage, so several players share it evenly.
+     * Runs on every tick, and when the boss faints, because its battle can be stopped before the next tick.
+     */
+    private fun creditDamage(tracked: TrackedBossBattle) {
+        val health = tracked.bossPokemon.health
+        val damage = tracked.lastHealth - health
+        tracked.lastHealth = health
+        if (damage <= 0) return
+
+        val players = playersIn(tracked.battle)
+        players.forEach { player ->
+            BossDamageListener.recordDamage(tracked.bossEntity, player, damage.toDouble() / players.size)
         }
     }
 
