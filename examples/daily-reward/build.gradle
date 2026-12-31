@@ -1,0 +1,73 @@
+plugins {
+    id 'dev.architectury.loom' version '1.14.476' apply false
+    id 'architectury-plugin' version '3.4.164'
+    id 'com.gradleup.shadow' version '8.3.6' apply false
+    id 'org.jetbrains.kotlin.jvm' version '2.2.10' apply false
+}
+
+architectury {
+    minecraft = project.minecraft_version
+}
+
+ext.modMetadata = [
+        version        : project.mod_version,
+        mod_id         : project.mod_id,
+        mod_name       : project.mod_name,
+        mod_author     : project.mod_author,
+        mod_description: project.mod_description,
+        mod_license    : project.mod_license
+]
+
+ext.luxLibraries = [
+        'org.spongepowered:configurate-yaml:4.1.2',
+        'org.spongepowered:configurate-core:4.1.2',
+        'org.yaml:snakeyaml:1.28',
+        'io.leangen.geantyref:geantyref:1.3.15',
+        'com.zaxxer:HikariCP:5.1.0',
+        'org.xerial:sqlite-jdbc:3.45.1.0'
+]
+
+allprojects {
+    group = rootProject.maven_group
+    version = rootProject.mod_version
+}
+
+subprojects {
+    apply plugin: 'dev.architectury.loom'
+    apply plugin: 'architectury-plugin'
+    apply plugin: 'org.jetbrains.kotlin.jvm'
+
+    base {
+        archivesName = "$rootProject.name-$project.name"
+    }
+
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven { url = rootProject.file(rootProject.luxapi_repo) }
+            }
+            filter {
+                includeGroup 'io.github.nova-co'
+            }
+        }
+        mavenCentral()
+        maven { url 'https://maven.impactdev.net/repository/development/' }
+        maven { url 'https://thedarkcolour.github.io/KotlinForForge/' }
+        maven { url 'https://maven.neoforged.net/releases/' }
+        maven { url 'https://maven.fabricmc.net/' }
+    }
+
+    dependencies {
+        minecraft "net.minecraft:minecraft:$rootProject.minecraft_version"
+        mappings loom.officialMojangMappings()
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    kotlin {
+        jvmToolchain(21)
+    }
+}

@@ -1,0 +1,123 @@
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+
+def onFabric = project.name == 'fabric'
+def luxVersion = rootProject.luxapi_version
+def loaderClassifier = onFabric ? '' : '-official'
+def luxJars = [
+        commons       : "commons-${luxVersion}.jar",
+        database      : "database-${luxVersion}.jar",
+        core          : "core-${luxVersion}${loaderClassifier}.jar",
+        cobblemon     : "cobblemon-${luxVersion}${loaderClassifier}.jar",
+        (project.name): "${project.name}-${luxVersion}.jar"
+]
+def metadataFile = onFabric ? 'fabric.mod.json' : 'META-INF/neoforge.mods.toml'
+
+configurations {
+    luxRuntime {
+        canBeResolved = true
+        canBeConsumed = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        }
+        exclude group: 'org.jetbrains.kotlin'
+        exclude group: 'org.jetbrains', module: 'annotations'
+        exclude group: 'com.google.code.gson'
+        exclude group: 'com.google.errorprone'
+        exclude group: 'org.checkerframework'
+        exclude group: 'org.slf4j'
+        exclude group: 'com.mysql'
+        exclude group: 'org.mariadb.jdbc'
+    }
+}
+
+dependencies {
+    luxRuntime "io.github.nova-co:commons:$luxVersion"
+    luxRuntime "io.github.nova-co:database:$luxVersion"
+    luxRuntime "io.github.nova-co:core:$luxVersion"
+    luxRuntime "io.github.nova-co:cobblemon:$luxVersion"
+}
+
+def readJar = { InputStream input ->
+    def files = [:]
+    def zip = new ZipInputStream(input)
+    for (def entry = zip.nextEntry; entry != null; entry = zip.nextEntry) {
+        files[entry.name] = new String(zip.readAllBytes(), 'ISO-8859-1')
+    }
+    files
+}
+
+def checkVersions = {
+    def wanted = configurations.luxRuntime.incoming.resolutionResult.allComponents
+            .collect { it.moduleVersion }
+            .collectEntries { [("$it.group:$it.name".toString()): it.version] }
+    def nestedNames = rootProject.luxLibraries.collect { it.split(':')[0..1].join(':') }
+    def problems = wanted.keySet()
+            .findAll { !it.startsWith('io.github.nova-co:') && !(it in nestedNames) }
+            .findAll { it != "$project.group:$project.name".toString() }
+            .collect { "$it is used by LuxAPI $luxVersion, but is not nested" }
+    problems + rootProject.luxLibraries.findResults { library ->
+        def (group, name, version) = library.split(':')
+        def wantedVersion = wanted["$group:$name".toString()]
+        wantedVersion in [null, version] ? null : "$name is nested as $version, but LuxAPI $luxVersion uses $wantedVersion"
+    }
+}
+
+def checkNested = { Map<String, Map<String, String>> nested ->
+    def expected = (luxJars.values() + rootProject.luxLibraries.collect { it.split(':')[1..2].join('-') + '.jar' }) as Set
+    def problems = (expected - nested.keySet()).collect { "$it is not nested" }
+    problems += (nested.keySet() - expected).collect { "$it is nested, but should not be" }
+
+    ['core', 'cobblemon'].each { module ->
+        def files = nested[luxJars[module]]
+        if (files == null) return
+        def usesFabricNames = files.any { name, content -> name.endsWith('.class') && content.contains('net/minecraft/class_') }
+        if (usesFabricNames != onFabric) problems << "${luxJars[module]} is built for the other loader"
+    }
+    if (!onFabric) {
+        ['commons', 'database', 'core', 'cobblemon'].each { module ->
+            def files = nested[luxJars[module]]
+            if (files == null) return
+            def lines = ["Automatic-Module-Name: com.novaco.luxapi.$module".toString()]
+            if (module in ['core', 'cobblemon']) lines << 'FMLModType: GAMELIBRARY'
+            def missing = lines - (files['META-INF/MANIFEST.MF'] ?: '').readLines()
+            problems += missing.collect { "${luxJars[module]} lacks '$it' in its manifest" }
+        }
+    }
+    problems
+}
+
+tasks.register('checkJar') {
+    group = 'verification'
+    description = 'Fails if the finished jar lacks something it needs or holds something it must not.'
+    def jar = tasks.named('remapJar').flatMap { it.archiveFile }
+    inputs.file jar
+
+    doLast {
+        def problems = checkVersions()
+        new ZipFile(jar.get().asFile).withCloseable { zip ->
+            def names = zip.entries().collect { it.name }
+            def nested = names.findAll { it.endsWith('.jar') }.collectEntries {
+                [(it.tokenize('/').last()): readJar(zip.getInputStream(zip.getEntry(it)))]
+            }
+            problems += checkNested(nested)
+            problems += names
+                    .findAll { it.endsWith('.class') && !it.startsWith('com/example/dailyreward/') }
+                    .collect { "$it is unpacked in the jar" }
+
+            def metadata = zip.getEntry(metadataFile)
+            if (metadata == null) {
+                problems << "$metadataFile is missing"
+            } else if (zip.getInputStream(metadata).text.contains('${')) {
+                problems << "$metadataFile still holds a placeholder"
+            }
+        }
+        if (problems) {
+            throw new GradleException("${jar.get().asFile.name} is not right:\n- " + problems.join('\n- '))
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'checkJar'
+}

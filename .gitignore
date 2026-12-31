@@ -55,3 +55,8 @@ private-key.asc
 
 ### Local tooling ###
 .claude/
+
+### Examples ###
+/examples/**/run/
+/examples/**/logs/
+.architectury-transformer/
