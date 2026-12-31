@@ -32,7 +32,10 @@ object HookManager {
     /** Registers a hook to be triggered when a Pokémon evolves. */
     fun registerEvolutionHook(hook: Hook<EvolutionEvent>) = evolutionHooks.add(hook)
 
-    /** Registers a hook to be triggered when an egg hatches. */
+    /**
+     * Registers a hook to be triggered when an egg hatches.
+     * Cobblemon 1.8.4 never posts this event itself, so the hook only runs if another mod posts it.
+     */
     fun registerEggHatchHook(hook: Hook<HatchEggEvent>) = eggHatchHooks.add(hook)
 
     /** Unregisters a previously registered catch hook. Returns false if it wasn't registered. */
