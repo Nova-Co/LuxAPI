@@ -187,13 +187,88 @@
 - [x] **Follow-up fixes, done 2026-12-31:** `LuxAPI.init()` now registers a default `PlayerLookupService` and records every join, so real servers do what `LuxTestServer` does; a service the consumer registers replaces it at any time. A GUI opened by a quit listener is closed, menu cooldowns end with the server, and `FakeGui.close` works with a wrapped player. `SqlDataStore`, `service.update` and `service.query` commit when a consumer's connections have auto-commit off. Not checked on a live Fabric or NeoForge server.
 - [x] README "Testing your mod" section. **Done 2026-12-30:** `ReadmeExamplesTest` and `ReadmeTestingExamplesTest` run its examples.
 
-## 🟡 Phase 22: Cobblemon Event Surface
+## 🟢 Phase 22: Cobblemon Event Surface (Completed 2026-12-31)
 *Audit 2026-11-03. Cobblemon events are wrapped per-feature (`SpawnInterceptor`, `TradeInterceptor`, `RidingInterceptor`, `DropInterceptor`, `StarterInterceptor`, `FishingInterceptor`, `HabitatBlockInterceptor`, `BattleInterceptor`, `HookManager`) and `listener/CobblemonEventHandler` handles a few directly, but there is no single catalogue.*
-- [ ] **Event inventory:** list every `CobblemonEvents` entry and mark covered / intentionally skipped, recorded in this file so gaps are visible.
+- [x] ~~**Event inventory:** list every `CobblemonEvents` entry and mark covered / intentionally skipped, recorded in this file so gaps are visible.~~ **Done 2026-12-31:** see the list below. No new hook is needed. It showed that Cobblemon never fires the egg events, so the KDoc of `HookManager.registerEggHatchHook` and the 1.11.0 changelog now say so.
 - ~~**Bridge to `commons` `EventBus`:** fire LuxAPI events (`LuxEvent`) for the most-used Cobblemon events (capture, level-up, evolution, battle start/end, faint) so consumers subscribe once using `@Subscribe` regardless of loader.~~ **Dropped 2026-12-29:** Cobblemon's events are already the same on every loader, and a second event system would need its own class per event.
 - [x] ~~**Unsubscribe consistency:** every `onX` hook returns its subscription handle (true after Phase 17); add a test that guards the pattern.~~ **Done 2026-12-29:** `EventHookContractTest` finds every event hook in the compiled classes and checks its subscription, priority and isolation.
 - [x] **Battle poll-task leak:** fixed 2026-12-25, poll tasks are cleaned on `BATTLE_ENDED`.
-- [ ] **Scope guard:** only wrap what adds safety or removes platform plumbing; do not re-wrap members Cobblemon already exposes. Use an event without a hook through `subscribeSafely`. Add an `onX` only when it does more than subscribe, and hand out Cobblemon's own event instead of a new class.
+- **Scope guard, a standing rule:** only wrap what adds safety or removes platform plumbing; do not re-wrap members Cobblemon already exposes. Use an event without a hook through `subscribeSafely`. Add an `onX` only when it does more than subscribe, and hand out Cobblemon's own event instead of a new class.
+
+### Event inventory (Cobblemon 1.8.4)
+All 102 entries of `CobblemonEvents`: 24 have an event hook, 11 are used by another LuxAPI feature, 67 are skipped on purpose. Check this list again when the Cobblemon version changes.
+
+**Event hook**
+
+| Event | Hook |
+|---|---|
+| `POKEMON_ENTITY_SPAWN` | `SpawnInterceptor.onPokemonSpawn` |
+| `HABITAT_SPAWN_ACTIVATED` | `HabitatBlockInterceptor.onSpawnActivated` |
+| `HABITAT_SETTINGS_SAVED_PRE` | `HabitatBlockInterceptor.onSettingsSaving` |
+| `HABITAT_SETTINGS_SAVED_POST` | `HabitatBlockInterceptor.onSettingsSaved` |
+| `BATTLE_FLEE_ATTEMPT` | `BattleInterceptor.onBattleFlee` |
+| `BATTLE_ENDED` | `BattleInterceptor.onBattleEnded` |
+| `SHINY_CHANCE_CALCULATION` | `PokemonInterceptor.onShinyChance` |
+| `EXPERIENCE_GAINED_EVENT_PRE` | `PokemonInterceptor.onExperienceGain` |
+| `EV_GAINED_EVENT_PRE` | `PokemonInterceptor.onEvGain` |
+| `POKEMON_RELEASED_EVENT_PRE` | `PokemonInterceptor.onRelease` |
+| `POKEMON_SENT_PRE` | `PokemonInterceptor.onSendOut` |
+| `HELD_ITEM_PRE` | `PokemonInterceptor.onHeldItemChange` |
+| `POKEMON_CATCH_RATE` | `PokeballManager.onCatchRate` |
+| `TRADE_EVENT_PRE` | `TradeInterceptor.onTradeAttempt` |
+| `TRADE_EVENT_POST` | `TradeInterceptor.onTradeCompleted` |
+| `RIDE_EVENT_PRE` | `RidingInterceptor.onRideAttempt` |
+| `RIDE_EVENT_POST` | `RidingInterceptor.onRideCompleted` |
+| `RIDE_EVENT_APPLY_STAMINA` | `RidingInterceptor.onStaminaApply` |
+| `POKEROD_CAST_PRE` | `FishingInterceptor.onCast` |
+| `BOBBER_SPAWN_POKEMON_PRE` | `FishingInterceptor.onBobberSpawnAttempt` |
+| `BOBBER_SPAWN_POKEMON_POST` | `FishingInterceptor.onPokemonHooked` |
+| `LOOT_DROPPED` | `DropInterceptor.onLootDropped` |
+| `STARTER_CHOSEN` | `StarterInterceptor.onStarterChosen` |
+| `APRICORN_HARVESTED` | `ApricornManager.onApricornHarvested` |
+
+**Used by another feature**
+
+| Event | Where |
+|---|---|
+| `POKEMON_CAPTURED` | `HookManager.registerCatchHook` |
+| `BATTLE_VICTORY` | `HookManager.registerDefeatHook`, and the defeat of a boss in `BossHooks.onBossDefeated` |
+| `LEVEL_UP_EVENT` | `HookManager.registerLevelUpHook` |
+| `EVOLUTION_COMPLETE` | `HookManager.registerEvolutionHook` |
+| `HATCH_EGG_POST` | `HookManager.registerEggHatchHook`. Cobblemon never fires it, see below |
+| `EVOLUTION_ACCEPTED` | `EvolutionHookManager.register(hook)` |
+| `BATTLE_STARTED_PRE` | `BattleRuleManager`, and `WildPokemonBuilder.permission` |
+| `BATTLE_STARTED_POST` | only used inside LuxAPI, to follow boss battles |
+| `POKEMON_FAINTED` | only used inside LuxAPI, to run boss phases and defeat bosses killed outside a battle |
+| `THROWN_POKEBALL_HIT` | `UncatchableManager.onCaptureBlocked`, `BossBallHandler`, and `WildPokemonBuilder.permission` |
+| `POKEMON_ENTITY_LOAD` | only used inside LuxAPI, to keep Pokemon without experience that way after a restart |
+
+**Skipped on purpose.** A hook would only subscribe, so use `subscribeSafely` on the event.
+
+| Area | Events |
+|---|---|
+| Startup and data | `POKEMON_PROPERTY_INITIALISED`, `COBBLEMON_INITIALISED`, `DATA_SYNCHRONIZED` |
+| Pokemon | `SHOULDER_MOUNT`, `FRIENDSHIP_UPDATED`, `FULLNESS_UPDATED`, `POKEMON_NICKNAMED`, `POKEMON_HEALED`, `POKEMON_GAINED`, `POKEMON_SEEN`, `POKEMON_ASPECTS_CHANGED`, `FOSSIL_REVIVED`, `POKEMON_SENT_POST`, `POKEMON_RECALL_PRE`, `POKEMON_RECALL_POST`, `POKEMON_RELEASED_EVENT_POST`, `SELECT_DRIVER` |
+| Evolution | `EVOLUTION_TESTED`, `EVOLUTION_DISPLAY` |
+| Training and items | `EXPERIENCE_GAINED_EVENT_POST`, `EXPERIENCE_CANDY_USE_PRE`, `EXPERIENCE_CANDY_USE_POST`, `EV_GAINED_EVENT_POST`, `HYPER_TRAINED_IV_PRE`, `HYPER_TRAINED_IV_POST`, `HELD_ITEM_POST`, `COSMETIC_ITEM_PRE`, `COSMETIC_ITEM_POST`, `LEFTOVERS_CREATED` |
+| Capture and battle | `POKE_BALL_CAPTURE_CALCULATED`, `BATTLE_FLED`, `BATTLE_FAINTED`, `MEGA_EVOLUTION`, `TERASTALLIZATION`, `ZPOWER_USED`, `FORME_CHANGE` |
+| Spawning and entities | `ENTITY_SPAWN`, `SPAWN_BUCKET_CHOSEN`, `POKEMON_ENTITY_SAVE`, `POKEMON_ENTITY_SAVE_TO_WORLD`, `POKE_SNACK_SPAWN_POKEMON_PRE`, `POKE_SNACK_SPAWN_POKEMON_POST` |
+| Fishing | `BAIT_SET`, `BAIT_SET_PRE`, `BAIT_CONSUMED`, `BAIT_EFFECT_REGISTRATION`, `BAIT_SPAWN_POKEMON_MODIFY`, `POKEROD_CAST_POST`, `POKEROD_REEL`, `BOBBER_SPAWN_POKEMON_MODIFY` |
+| PC | `RENAME_PC_BOX_EVENT_PRE`, `RENAME_PC_BOX_EVENT_POST`, `WALLPAPER_COLLECTION_EVENT`, `WALLPAPER_UNLOCKED_EVENT`, `CHANGE_PC_BOX_WALLPAPER_EVENT_PRE`, `CHANGE_PC_BOX_WALLPAPER_EVENT_POST` |
+| Pokedex | `POKEMON_SCANNED`, `POKEDEX_DATA_CHANGED_PRE`, `POKEDEX_DATA_CHANGED_POST` |
+| Farming and world | `BERRY_HARVEST`, `BERRY_MUTATION_OFFER`, `BERRY_MUTATION_RESULT`, `BERRY_YIELD`, `BIG_ROOT_PROPAGATED` |
+| Eggs | `COLLECT_EGG`, `HATCH_EGG_PRE` |
+| Client only | `POKEMON_INTERACTION_GUI_CREATION` |
+
+**Good to know before you use one**
+
+- Cobblemon never fires `COLLECT_EGG`, `HATCH_EGG_PRE`, `HATCH_EGG_POST` and `BAIT_SPAWN_POKEMON_MODIFY`. A listener only runs if another mod posts them.
+- `POKEMON_INTERACTION_GUI_CREATION` fires on the client only.
+- To block bait, cancel `BAIT_SET_PRE`. When `BAIT_SET` is canceled, the player can lose or duplicate the bait.
+- Canceling `POKEMON_SEEN` only keeps the Pokemon out of the Pokedex if your priority is higher than `NORMAL`, because Cobblemon records it in a listener of its own.
+- `HYPER_TRAINED_IV_PRE` ignores a changed `value`.
+- `SELECT_DRIVER` fires each time the game asks who steers a ridden Pokemon, so keep its listener fast.
+- The KDoc of `subscribeSafely` lists the events where a cancel does harm.
 
 ## 🟡 Phase 23: Diagnostics & Rule Conditions
 *Audit 2026-11-03. Nothing exists for either: no debug command, no condition/rule primitive (dialogue visibility and spawn rules take raw lambdas only).*
