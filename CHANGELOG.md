@@ -11,6 +11,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 ### Changed
 
 - The Maven group is now `io.github.nova-co`. Package names stay the same.
+- Mods should nest the LuxAPI jars and not unpack them. Two NeoForge mods that unpack LuxAPI stop the server.
 - Players can no longer catch a boss they are fighting.
 - `BossBallHandler.joinOngoingBattle` (before: `WorldBossBattleAPI`) is deprecated and always rejects the player, because Cobblemon cannot add anyone to a running battle.
 - Commands reject extra arguments, and `&` color codes are translated in every text.

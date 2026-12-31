@@ -92,28 +92,95 @@ LuxAPI is on Maven Central under `io.github.nova-co`. This page describes `1.11.
 
 ### Mods (Fabric and NeoForge)
 
-`core` and `cobblemon` use the `official` classifier (official Mojang mappings, no remap step). Swap `fabric` for `neoforge` on NeoForge.
+Put the LuxAPI jars into your jar as they are, with the `include` of Loom or Architectury Loom. The loader then keeps one copy of LuxAPI for all mods on the server. [`examples/daily-reward`](examples/daily-reward) is a complete mod for both loaders that does this.
+
+> **Test with the finished jar** in the `mods` folder of a server. On NeoForge, `runServer` and `runClient` do not find LuxAPI with this setup.
+
+> **Do not unpack LuxAPI into your jar** with a shading plugin. On NeoForge the server does not start as soon as two mods do that. Nesting the jars on NeoForge needs LuxAPI 1.11.0 or newer.
+
+LuxAPI needs these libraries, and `include` does not add them by itself:
+
+```groovy
+def luxLibraries = [
+        'org.spongepowered:configurate-yaml:4.1.2',
+        'org.spongepowered:configurate-core:4.1.2',
+        'org.yaml:snakeyaml:1.28',
+        'io.leangen.geantyref:geantyref:1.3.15',
+        'com.zaxxer:HikariCP:5.1.0',
+        'org.xerial:sqlite-jdbc:3.45.1.0'
+]
+```
+
+<details open>
+<summary><b>Fabric</b></summary>
 
 ```groovy
 dependencies {
-    implementation "io.github.nova-co:commons:1.11.0"
-    implementation "io.github.nova-co:core:1.11.0:official"
-    implementation "io.github.nova-co:cobblemon:1.11.0:official"
+    modImplementation("io.github.nova-co:fabric:1.11.0") { transitive = false }
+    implementation("io.github.nova-co:core:1.11.0:official") { transitive = false }
+    implementation("io.github.nova-co:cobblemon:1.11.0:official") { transitive = false }
+    implementation("io.github.nova-co:commons:1.11.0") { transitive = false }
+    implementation("io.github.nova-co:database:1.11.0") { transitive = false }
 
-    modImplementation("io.github.nova-co:fabric:1.11.0") {
-        exclude group: "io.github.nova-co", module: "core"
-        exclude group: "io.github.nova-co", module: "cobblemon"
-        exclude group: "io.github.nova-co", module: "commons"
+    include "io.github.nova-co:fabric:1.11.0"
+    include "io.github.nova-co:core:1.11.0"
+    include "io.github.nova-co:cobblemon:1.11.0"
+    include "io.github.nova-co:commons:1.11.0"
+    include "io.github.nova-co:database:1.11.0"
+
+    luxLibraries.each {
+        implementation it
+        include it
     }
-
-    shadowBundle "io.github.nova-co:fabric:1.11.0"
-    shadowBundle "io.github.nova-co:cobblemon:1.11.0:official"
-    shadowBundle "io.github.nova-co:core:1.11.0:official"
-    shadowBundle "io.github.nova-co:commons:1.11.0"
 }
 ```
 
-`shadowBundle` stands for the configuration your shading plugin (for example `com.gradleup.shadow`) puts into the final jar.
+You compile against the `official` jars of `core` and `cobblemon`, but nest the ones without a classifier: those have the class names that Fabric uses at runtime.
+
+</details>
+
+<details>
+<summary><b>NeoForge</b></summary>
+
+```groovy
+dependencies {
+    modImplementation("io.github.nova-co:neoforge:1.11.0") { transitive = false }
+    implementation("io.github.nova-co:core:1.11.0:official") { transitive = false }
+    implementation("io.github.nova-co:cobblemon:1.11.0:official") { transitive = false }
+    implementation("io.github.nova-co:commons:1.11.0") { transitive = false }
+    implementation("io.github.nova-co:database:1.11.0") { transitive = false }
+
+    include "io.github.nova-co:neoforge:1.11.0"
+    include "io.github.nova-co:core:1.11.0:official"
+    include "io.github.nova-co:cobblemon:1.11.0:official"
+    include "io.github.nova-co:commons:1.11.0"
+    include "io.github.nova-co:database:1.11.0"
+
+    luxLibraries.each {
+        implementation it
+        include it
+    }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Details: what goes into the jar</b></summary>
+
+| Nested | Fabric | NeoForge |
+|---|---|---|
+| `commons`, `database` | yes | yes |
+| `core`, `cobblemon` | the default jar | the `official` jar |
+| Platform module | `fabric`, which brings `fabric-permissions-api` | `neoforge` |
+| `configurate-yaml`, `configurate-core`, `snakeyaml`, `geantyref` | yes | yes |
+| `HikariCP`, `sqlite-jdbc` | yes | yes |
+
+- Leave out Kotlin, Gson, SLF4J and Fabric API. The game or other mods bring them.
+- A mod without saved data can leave out `database`, `HikariCP` and `sqlite-jdbc`. That saves about 13 MB.
+- If several mods nest different versions of LuxAPI, the newest one is used for all of them.
+
+</details>
 
 ### Plugins (Bukkit)
 
@@ -137,17 +204,31 @@ LuxAPI starts by itself. Declare your setup class under `luxapi:init` in your `f
 
 ```json
 {
-  "jars": [{ "file": "META-INF/jars/fabric-permissions-api-0.3.1.jar" }],
   "entrypoints": {
-    "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"],
-    "luxapi:init": ["com.example.mymod.MyModInit"]
+    "luxapi:init": [
+      "com.example.mymod.MyModInit"
+    ]
   }
 }
 ```
 
-The `main` and `jars` lines are needed when you bundle LuxAPI into your jar, because Fabric then reads your `fabric.mod.json` and not the one from LuxAPI. Several mods may list `LuxFabricInitializer` under `main`.
+<details>
+<summary>If your mod still unpacks LuxAPI into its jar</summary>
 
-The `jars` line loads `fabric-permissions-api`, which arrives in your jar with the `fabric` module. Without it, and with no other mod providing that API, permission checks use operator levels only.
+Fabric then reads your `fabric.mod.json` and not the one from LuxAPI, so it needs two more lines:
+
+```json
+{
+  "jars": [{ "file": "META-INF/jars/fabric-permissions-api-0.3.1.jar" }],
+  "entrypoints": {
+    "main": ["com.novaco.luxapi.fabric.LuxFabricInitializer"]
+  }
+}
+```
+
+`main` starts LuxAPI. Several mods may list it. `jars` loads `fabric-permissions-api`. Without it, and with no other mod providing that API, permission checks use operator levels only.
+
+</details>
 
 </details>
 
@@ -357,7 +438,7 @@ The installed permission provider (for example LuckPerms) is asked first. If it 
 
 | Platform | Backend | Notes |
 |---|---|---|
-| Fabric | `fabric-permissions-api` (bundled, needs the `jars` line from [Start LuxAPI](#1-start-luxapi)) | Provider rules apply to players, console and command blocks |
+| Fabric | `fabric-permissions-api` (comes with the nested `fabric` jar. If you unpack LuxAPI, see [Start LuxAPI](#1-start-luxapi)) | Provider rules apply to players, console and command blocks |
 | NeoForge | `PermissionAPI` | Console and command blocks use operator level 2 |
 | Bukkit | `hasPermission` | Honours any installed permission plugin |
 
@@ -608,7 +689,9 @@ override fun migrations() = listOf(
 SQLite is the default and needs no setup.
 
 ```kotlin
-LuxDatabase.init(DatabaseConfig(), dataFolder)
+if (!ServiceManager.has(DatabaseService::class.java)) {
+    LuxDatabase.init(DatabaseConfig(), File(configFolder, "luxapi"))
+}
 
 data class Wallet(var coins: Long = 0, var gems: Int = 0)
 
@@ -619,6 +702,18 @@ wallets[player]?.let { it.coins += 50 }
 wallets.edit(uuid) { coins += 100 }
 wallets.read(uuid).thenAccept { println(it.coins) }
 ```
+
+Fabric and NeoForge mods that nest LuxAPI share one copy of it, and so one database:
+
+- Open it only if no other mod has, as above. A second `LuxDatabase.init(config, dataFolder)` closes the first database.
+- Keep it in `config/luxapi`. Then it is the same file whichever mod starts first, and removing a mod loses nothing.
+- Start every attribute id with the name of your mod.
+- If mods open it with different settings, the first one wins.
+- MySQL and MariaDB need their driver in your jar as well, see "Choosing a database".
+
+A Bukkit plugin has its own copy of LuxAPI. It calls `LuxDatabase.init(DatabaseConfig(), dataFolder)` with its own data folder.
+
+Reading and changing values:
 
 - `wallets[player]` is for online players and is `null` while the data loads.
 - `edit` and `read` work for anyone, online or offline. `edit` saves right away and is undone if the block throws.
@@ -708,7 +803,6 @@ To store other text by key, use the `DataStore` service from `commons`. `LuxData
 - Keep the file on a local disk, not on a network drive.
 - Reads run at the same time, and writes wait for each other. Inside a transaction, use the same connection for everything: a write on a second one waits for the first and fails after 10 seconds.
 - Never relocate `org.sqlite` when you shade LuxAPI. Its native library only works under the original package name.
-- If several mods share one copy of LuxAPI, only one may call `LuxDatabase.init(config, dataFolder)`. A second call closes the database of the first.
 
 </details>
 
@@ -718,14 +812,20 @@ To store other text by key, use the `DataStore` service from `commons`. `LuxData
 Load `database.yml` so server owners can pick with `type`:
 
 ```kotlin
-LuxDatabase.init(ConfigService.load(DatabaseConfig::class.java, dataFolder), dataFolder)
+if (!ServiceManager.has(DatabaseService::class.java)) {
+    val folder = File(configFolder, "luxapi")
+    LuxDatabase.init(ConfigService.load(DatabaseConfig::class.java, folder), folder)
+}
 ```
 
 | `type` | Data is kept in | Add to your mod |
 |---|---|---|
 | `SQLITE` (default) | a local file | nothing |
 | `H2` | a local file | `com.h2database:h2:2.6.260` |
-| `MYSQL`, `MARIADB` | a server | nothing |
+| `MYSQL` | a server | `com.mysql:mysql-connector-j:9.3.0` |
+| `MARIADB` | a server | `org.mariadb.jdbc:mariadb-java-client:3.3.3` |
+
+Nest these jars with `include`, as in [Installation](#mods-fabric-and-neoforge). That is tested on a live server only for SQLite. If you shade LuxAPI into a Bukkit plugin, the MySQL and MariaDB drivers come along by themselves.
 
 H2 and MySQL cannot undo a `CREATE TABLE` when a migration fails, so put each one in its own `Migration`.
 
@@ -757,6 +857,7 @@ Keep `Attributes` in Redis without changing the code that uses them. Add `redis.
 LuxDatabase.useRedis(ConfigService.load(RedisConfig::class.java, dataFolder))
 ```
 
+- On Fabric and NeoForge this changes the storage for every mod that nests LuxAPI, so only one mod should call it.
 - `PersistentAttribute` and migrations still need SQL. Call `LuxDatabase.init(...)` as well.
 - Turn on Redis's append-only file and use the `noeviction` policy, or data can be lost on restart or when memory runs out.
 - Do not let a player be on two servers that share data at the same moment: the server that saves last wins.
