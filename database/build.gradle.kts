@@ -34,6 +34,12 @@ kotlin {
     jvmToolchain(21)
 }
 
+tasks.jar {
+    manifest {
+        attributes("Automatic-Module-Name" to "com.novaco.luxapi.database")
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
 

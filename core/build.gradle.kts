@@ -30,6 +30,9 @@ val officialJar by tasks.registering(Jar::class) {
     from(sourceSets.main.get().output) {
         exclude("fabric.mod.json")
     }
+    manifest {
+        attributes("Automatic-Module-Name" to "com.novaco.luxapi.core", "FMLModType" to "GAMELIBRARY")
+    }
 }
 
 afterEvaluate {

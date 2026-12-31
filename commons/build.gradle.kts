@@ -10,6 +10,12 @@ dependencies {
     testRuntimeOnly("org.slf4j:slf4j-simple:2.0.9")
 }
 
+tasks.jar {
+    manifest {
+        attributes("Automatic-Module-Name" to "com.novaco.luxapi.commons")
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
 
