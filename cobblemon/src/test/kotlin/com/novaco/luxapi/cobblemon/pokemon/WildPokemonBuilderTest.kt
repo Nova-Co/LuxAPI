@@ -16,6 +16,8 @@ import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.ai.attributes.AttributeInstance
+import net.minecraft.world.entity.ai.attributes.Attributes
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -35,6 +37,8 @@ import java.util.UUID
 class WildPokemonBuilderTest {
 
     companion object {
+        private const val COBBLEMON_MAX_HEALTH = 37.0
+
         private val spawned = mutableListOf<PokemonEntity>()
 
         @JvmStatic
@@ -162,6 +166,53 @@ class WildPokemonBuilderTest {
         }
 
         verify(entity).addTag("lux_boss_bar:Raid Boss")
+    }
+
+    private fun maxHealthAfter(hp: Double): AttributeInstance {
+        worldAccepts(true)
+        val attribute = AttributeInstance(Attributes.MAX_HEALTH) {}.apply { baseValue = COBBLEMON_MAX_HEALTH }
+        whenever(entity.getAttribute(Attributes.MAX_HEALTH)).thenReturn(attribute)
+        whenever(entity.maxHealth).thenAnswer { attribute.value.toFloat() }
+        WildPokemonBuilder("pikachu").customMaxHealth(hp).configureAndAdd(level, entity)
+        return attribute
+    }
+
+    @Test
+    fun `custom maximum health stays when Cobblemon sets its own`() {
+        val attribute = maxHealthAfter(500.0)
+
+        attribute.baseValue = COBBLEMON_MAX_HEALTH
+
+        assertEquals(500.0, attribute.value)
+        verify(entity).health = 500f
+    }
+
+    @Test
+    fun `custom maximum health can be lower than that of Cobblemon`() {
+        val attribute = maxHealthAfter(10.0)
+
+        attribute.baseValue = COBBLEMON_MAX_HEALTH
+
+        assertEquals(10.0, attribute.value)
+    }
+
+    @Test
+    fun `custom maximum health is saved with the entity`() {
+        val saved = maxHealthAfter(500.0).save()
+        val loaded = AttributeInstance(Attributes.MAX_HEALTH) {}.apply { load(saved) }
+
+        loaded.baseValue = COBBLEMON_MAX_HEALTH
+
+        assertEquals(500.0, loaded.value)
+    }
+
+    @Test
+    fun `health starts within the limits of Minecraft`() {
+        maxHealthAfter(5000.0)
+        maxHealthAfter(0.0)
+
+        verify(entity).health = 1024f
+        verify(entity).health = 1f
     }
 
     @Test

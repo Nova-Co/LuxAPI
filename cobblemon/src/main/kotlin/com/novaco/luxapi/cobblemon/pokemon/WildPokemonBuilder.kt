@@ -19,7 +19,9 @@ import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.cobblemon.util.LuxTags
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.scores.Team
@@ -242,7 +244,9 @@ class WildPokemonBuilder(private val speciesName: String) {
     fun setScale(scale: Float) = scale(scale)
 
     /**
-     * Overrides the Minecraft entity's maximum health for overworld boss fights.
+     * Sets the maximum health the Pokémon has in the world, so that it takes more or fewer hits outside battle.
+     * Minecraft keeps it between 1 and 1024. The health it has in battle does not change; use [level], [ivs] or
+     * [evs] for that. It is saved with the Pokémon, and shifts a little if its level changes after the spawn.
      */
     fun customMaxHealth(hp: Double) = apply { this.customMaxHealth = hp }
 
@@ -399,10 +403,20 @@ class WildPokemonBuilder(private val speciesName: String) {
             UncatchableManager.register()
         }
 
-        customMaxHealth?.let {
-            pokemonEntity.getAttribute(Attributes.MAX_HEALTH)?.baseValue = it
-            pokemonEntity.health = it.toFloat()
-        }
+        customMaxHealth?.let { applyMaxHealth(pokemonEntity, it) }
+    }
+
+    /**
+     * Sets the maximum health with a saved modifier, because Cobblemon writes its own base value again on the
+     * first tick, on a level change and when the entity is loaded.
+     */
+    private fun applyMaxHealth(pokemonEntity: PokemonEntity, hp: Double) {
+        val attribute = pokemonEntity.getAttribute(Attributes.MAX_HEALTH) ?: return
+        val difference = hp - attribute.baseValue
+        attribute.addOrReplacePermanentModifier(
+            AttributeModifier(MAX_HEALTH_MODIFIER, difference, AttributeModifier.Operation.ADD_VALUE)
+        )
+        pokemonEntity.health = pokemonEntity.maxHealth
     }
 
     /**
@@ -458,5 +472,6 @@ class WildPokemonBuilder(private val speciesName: String) {
 
     private companion object {
         const val IMMOVABLE_TEAM = "lux_immovable"
+        val MAX_HEALTH_MODIFIER: ResourceLocation = ResourceLocation.fromNamespaceAndPath("luxapi", "custom_max_health")
     }
 }
