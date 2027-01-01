@@ -34,6 +34,7 @@ object BossPhaseManager {
 
     /**
      * Registers a set of phases for a specific boss.
+     * Each boss needs its own [BossPhase] objects, because a phase remembers that it has run.
      *
      * @param bossUuid The UUID of the boss to which the phases will be attached.
      * @param phases A list of [BossPhase] objects defining the boss's phase transitions.
@@ -44,14 +45,19 @@ object BossPhaseManager {
 
     /**
      * Removes all registered phases for a specific boss.
-     * Called automatically when a boss is defeated, or when a boss with a boss bar despawns.
-     * Call it yourself for any other boss that despawns, to prevent memory leaks.
+     * Called automatically when a boss from `WildPokemonBuilder`, or one passed to
+     * `BossHpSynchronizer.bindToBossBar`, dies or despawns. Call it yourself for any other boss.
      *
      * @param bossUuid The UUID of the boss whose phases should be unregistered.
      */
     fun unregister(bossUuid: UUID) {
         activePhases.remove(bossUuid)
     }
+
+    /**
+     * Returns whether phases are registered for a boss.
+     */
+    internal fun hasPhases(bossUuid: UUID): Boolean = activePhases.containsKey(bossUuid)
 
     /**
      * Evaluates the current health of a boss and triggers any corresponding phase changes.

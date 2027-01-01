@@ -46,6 +46,7 @@ object LuxCobblemon {
 
         // Boss Framework Registrations
         BossDefeatListener.register()
+        BossHpSynchronizer.register()
         UncatchableManager.register()
         WildPokemonRules.register()
 

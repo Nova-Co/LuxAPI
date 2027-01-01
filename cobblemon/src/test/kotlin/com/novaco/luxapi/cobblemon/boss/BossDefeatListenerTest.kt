@@ -351,6 +351,17 @@ class BossDefeatListenerTest {
     }
 
     @Test
+    fun `Pokemon with phases that is not tagged as a boss runs them when it faints`() {
+        val log = recordPhases(0.5f)
+        whenever(boss.tags).thenReturn(mutableSetOf())
+
+        faint()
+
+        assertEquals(listOf("phase 0.5"), log)
+        assertTrue(defeats.isEmpty())
+    }
+
+    @Test
     fun `phase reached before the knockout does not run again`() {
         val log = recordPhases(0.75f, 0.25f)
         BossPhaseManager.evaluatePhases(boss, 0.5f)

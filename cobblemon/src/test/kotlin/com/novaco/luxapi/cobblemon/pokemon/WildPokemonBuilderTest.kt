@@ -6,6 +6,7 @@ import com.cobblemon.mod.common.pokemon.IVs
 import net.minecraft.nbt.NbtOps
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
+import com.novaco.luxapi.cobblemon.boss.BossHpSynchronizer
 import com.novaco.luxapi.cobblemon.boss.event.BossHooks
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.commons.LuxAPI
@@ -66,6 +67,7 @@ class WildPokemonBuilderTest {
     fun tearDown() {
         BossBarManager.unregister(uuid)
         BossPhaseManager.unregister(uuid)
+        BossHpSynchronizer.unbind(uuid)
         LuxAPI.schedulerProvider = previousScheduler
     }
 
@@ -111,6 +113,55 @@ class WildPokemonBuilderTest {
             assertEquals(listOf(entity), spawned)
             verify(bars.constructed().single()).progress = 0.5f
         }
+    }
+
+    @Test
+    fun `bosses from one builder each run their own phases`() {
+        worldAccepts(true)
+        val second = mock<PokemonEntity>()
+        val secondUuid = UUID.randomUUID()
+        val secondPokemon = mock<Pokemon>()
+        whenever(secondPokemon.entity).thenReturn(second)
+        whenever(second.pokemon).thenReturn(secondPokemon)
+        whenever(second.uuid).thenReturn(secondUuid)
+        whenever(level.addFreshEntity(second)).thenReturn(true)
+        val changed = mutableListOf<UUID>()
+        val builder = WildPokemonBuilder("pikachu").addPhase(0.5f) { changed.add(it.uuid) }
+
+        builder.configureAndAdd(level, entity)
+        BossPhaseManager.evaluatePhases(entity, 0f)
+        builder.configureAndAdd(level, second)
+        BossPhaseManager.evaluatePhases(second, 0f)
+
+        assertEquals(listOf(uuid, secondUuid), changed)
+        BossPhaseManager.unregister(secondUuid)
+        BossHpSynchronizer.unbind(secondUuid)
+    }
+
+    @Test
+    fun `phases run on the server tick without a boss bar`() {
+        worldAccepts(true)
+        val pokemon = entity.pokemon
+        whenever(pokemon.maxHealth).thenReturn(100)
+        whenever(pokemon.currentHealth).thenReturn(40)
+        whenever(entity.isAlive).thenReturn(true)
+        var phases = 0
+
+        WildPokemonBuilder("pikachu").addPhase(0.5f) { phases++ }.configureAndAdd(level, entity)
+        BossHpSynchronizer.tick()
+
+        assertEquals(1, phases)
+    }
+
+    @Test
+    fun `boss bar name is stored on the entity`() {
+        worldAccepts(true)
+
+        mockConstruction(ServerBossEvent::class.java).use {
+            WildPokemonBuilder("pikachu").bossBar("Raid Boss").configureAndAdd(level, entity)
+        }
+
+        verify(entity).addTag("lux_boss_bar:Raid Boss")
     }
 
     @Test

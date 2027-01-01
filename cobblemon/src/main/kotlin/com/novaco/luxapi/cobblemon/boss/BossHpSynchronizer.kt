@@ -1,26 +1,79 @@
 package com.novaco.luxapi.cobblemon.boss
 
+import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
+import com.novaco.luxapi.cobblemon.util.LuxTags
+import com.novaco.luxapi.cobblemon.util.isLuxBoss
 import com.novaco.luxapi.core.bossbar.BossBarManager
+import com.novaco.luxapi.core.bossbar.buildBossBar
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.BossEvent
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
 
 /**
- * Synchronizes a Pokemon's internal battle health with a global boss bar and the entity's physical health attribute.
- * This is crucial because a Pokemon's health in a Cobblemon battle is managed separately from the Minecraft entity's health.
- * This object ensures that the visual boss bar and the entity's health in the overworld accurately reflect the state of the battle.
+ * Keeps one health value for a boss. Cobblemon stores the health used in battles apart from the health of the
+ * entity, and damage dealt outside a battle only reaches the entity. This object passes that damage on to the
+ * Pokemon, then shows the result on the entity and the boss bar and runs the phases.
  */
 object BossHpSynchronizer {
 
-    private val trackedBosses = mutableMapOf<UUID, PokemonEntity>()
+    /**
+     * A followed boss. [exactHealth] is its battle health with the fraction that Cobblemon cannot store.
+     * The other values are those of the last update, to tell damage from other changes.
+     */
+    private class TrackedBoss(val entity: PokemonEntity) {
+        var exactHealth: Double = entity.pokemon.currentHealth.toDouble()
+        var battleHealth: Int = entity.pokemon.currentHealth
+        var entityHealth: Float = entity.health
+        var entityMaxHealth: Float = entity.maxHealth
+    }
+
+    private val trackedBosses = ConcurrentHashMap<UUID, TrackedBoss>()
+    private val registered = AtomicBoolean()
 
     /**
-     * Starts tracking a boss entity, linking its health updates to the BossBarManager.
+     * Follows bosses again when their chunk is loaded or they enter another world, because both create a new
+     * entity. A boss bar also returns, even after a restart. Calling it again does nothing.
+     */
+    internal fun register() {
+        if (!registered.compareAndSet(false, true)) return
+
+        CobblemonEvents.POKEMON_ENTITY_LOAD.subscribe { event ->
+            val entity = event.pokemonEntity
+            if (entity.level() !is ServerLevel || trackedBosses[entity.uuid]?.entity === entity) return@subscribe
+            if (!entity.isLuxBoss() && !BossPhaseManager.hasPhases(entity.uuid)) return@subscribe
+
+            entity.tags.firstOrNull { it.startsWith(LuxTags.BOSS_BAR_PREFIX) }
+                ?.let { showBossBar(entity, it.removePrefix(LuxTags.BOSS_BAR_PREFIX)) }
+            bindToBossBar(entity)
+        }
+    }
+
+    /**
+     * Shows a boss bar with the given title to the players near the boss.
+     */
+    internal fun showBossBar(bossEntity: PokemonEntity, title: String) {
+        val bossBar = buildBossBar(title) {
+            color(BossEvent.BossBarColor.RED)
+            overlay(BossEvent.BossBarOverlay.NOTCHED_10)
+            darkenScreen(true)
+            playBossMusic(true)
+        }
+        BossBarManager.register(bossEntity, bossBar, radius = 50.0)
+    }
+
+    /**
+     * Starts following a boss on every server tick: its health, its phases and, if it has one, its boss bar.
+     * `WildPokemonBuilder` calls it for every boss and for every Pokemon with phases.
      *
      * @param bossEntity The boss Pokemon entity to be tracked.
      */
     fun bindToBossBar(bossEntity: PokemonEntity) {
-        trackedBosses[bossEntity.uuid] = bossEntity
+        trackedBosses[bossEntity.uuid] = TrackedBoss(bossEntity)
     }
 
     /**
@@ -33,49 +86,59 @@ object BossHpSynchronizer {
     }
 
     /**
-     * The main update loop for the synchronizer. This method should be called on every server tick.
-     * It iterates through all tracked bosses, updates their health, and handles cleanup for dead or removed entities.
-     * A boss that despawned also loses its phases, while one in an unloaded chunk keeps them.
+     * Updates every followed boss. LuxAPI runs it on every server tick, so you do not need to call it.
+     * A boss that died or despawned is forgotten together with its phases. One that was unloaded keeps its
+     * phases until it is loaded again or the server restarts.
      */
     fun tick() {
-        if (trackedBosses.isEmpty()) return
-
-        val toRemove = mutableListOf<UUID>()
-
-        for ((uuid, bossEntity) in trackedBosses) {
-            if (!bossEntity.isAlive || bossEntity.isRemoved) {
-                toRemove.add(uuid)
-                if (bossEntity.removalReason?.shouldDestroy() == true) BossPhaseManager.unregister(uuid)
-                continue
+        for ((uuid, tracked) in trackedBosses) {
+            val entity = tracked.entity
+            if (entity.isAlive && !entity.isRemoved) {
+                syncHealth(entity)
+            } else if (trackedBosses.remove(uuid, tracked) && entity.removalReason?.shouldDestroy() != false) {
+                BossPhaseManager.unregister(uuid)
             }
-            syncHealth(bossEntity)
         }
-
-        toRemove.forEach { unbind(it) }
     }
 
     /**
-     * Forces an immediate health synchronization for a specific boss.
-     * It calculates the Pokemon's current health percentage, updates the boss bar, evaluates phase transitions,
-     * and synchronizes the Minecraft entity's health attribute to match.
+     * Updates one boss now. Damage it took outside a battle since the last update lowers the health it has in
+     * battles. During a battle, only the battle changes its health. Then the entity health, the boss bar and
+     * the phases follow.
      *
      * @param bossEntity The boss Pokemon entity to synchronize.
      */
     fun syncHealth(bossEntity: PokemonEntity) {
         val pokemon = bossEntity.pokemon
-        val maxHp = pokemon.maxHealth.toDouble()
-        val currentHp = pokemon.currentHealth.toDouble()
+        val tracked = trackedBosses[bossEntity.uuid]?.takeIf { it.entity === bossEntity } ?: TrackedBoss(bossEntity)
 
-        val progress = (currentHp / maxHp).coerceIn(0.0, 1.0).toFloat()
+        if (pokemon.currentHealth != tracked.battleHealth) {
+            tracked.exactHealth = pokemon.currentHealth.toDouble()
+        } else if (bossEntity.battleId == null && bossEntity.maxHealth == tracked.entityMaxHealth) {
+            takeOverworldDamage(tracked)
+        }
 
-        // Check if a phase change should be triggered at the new health percentage
-        BossPhaseManager.evaluatePhases(bossEntity, progress)
+        val progress = (tracked.exactHealth / pokemon.maxHealth).coerceIn(0.0, 1.0).toFloat()
+        bossEntity.health = bossEntity.maxHealth * progress
 
-        // Push the accurate battle HP percentage to the Core UI
+        tracked.battleHealth = pokemon.currentHealth
+        tracked.entityHealth = bossEntity.health
+        tracked.entityMaxHealth = bossEntity.maxHealth
+
         BossBarManager.updateProgress(bossEntity.uuid, progress)
+        BossPhaseManager.evaluatePhases(bossEntity, progress)
+    }
 
-        // Synchronize the physical Minecraft entity health to match the battle health.
-        // This ensures that overworld visual damage or direct hits respect the battle state.
-        bossEntity.health = (bossEntity.maxHealth * progress)
+    /**
+     * Lowers the battle health by the share of health the entity lost since the last update. The Pokemon keeps
+     * at least 1, because Cobblemon itself knocks it out when the entity dies.
+     */
+    private fun takeOverworldDamage(tracked: TrackedBoss) {
+        val lost = tracked.entityHealth - tracked.entity.health
+        if (lost <= 0f) return
+
+        val pokemon = tracked.entity.pokemon
+        tracked.exactHealth -= lost.toDouble() / tracked.entityMaxHealth * pokemon.maxHealth
+        pokemon.currentHealth = ceil(tracked.exactHealth).toInt().coerceAtLeast(1).coerceAtMost(pokemon.currentHealth)
     }
 }

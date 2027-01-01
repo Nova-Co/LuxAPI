@@ -129,9 +129,8 @@ object BossDefeatListener {
 
         CobblemonEvents.POKEMON_FAINTED.subscribe { event ->
             val bossEntity = event.pokemon.entity ?: return@subscribe
-            if (!bossEntity.isLuxBoss()) return@subscribe
-
             BossPhaseManager.evaluatePhases(bossEntity, 0f)
+            if (!bossEntity.isLuxBoss()) return@subscribe
 
             val tracked = trackedBossBattles.values.find { it.bossEntity.uuid == bossEntity.uuid }
             if (tracked != null) {

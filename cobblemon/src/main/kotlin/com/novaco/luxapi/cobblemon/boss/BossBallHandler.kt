@@ -8,6 +8,7 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import com.novaco.luxapi.cobblemon.util.isLuxBoss
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Indicates the result of a player attempting to join a boss battle.
@@ -49,13 +50,18 @@ object BossBallHandler {
         player.sendSystemMessage(Component.literal(message))
     }
 
+    private val registered = AtomicBoolean()
+
     /**
      * Registers the listener that blocks Poke Balls a player throws at the boss they are fighting.
-     * LuxAPI does not call this itself. Call it once, when your mod starts, to use the hooks in this object.
+     * LuxAPI does not call this itself. Call it when your mod starts, to use the hooks in this object.
+     * Calling it again does nothing.
      * These balls then no longer reach `UncatchableManager.onCaptureBlocked`.
      */
     @Suppress("DEPRECATION")
     fun register() {
+        if (!registered.compareAndSet(false, true)) return
+
         CobblemonEvents.THROWN_POKEBALL_HIT.subscribe(Priority.HIGH) { event ->
             val targetBoss = event.pokemon
             val player = event.pokeBall.owner as? ServerPlayer ?: return@subscribe

@@ -18,11 +18,8 @@ import com.novaco.luxapi.cobblemon.listener.UncatchableManager
 import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.cobblemon.util.LuxTags
-import com.novaco.luxapi.core.bossbar.BossBarManager
-import com.novaco.luxapi.core.bossbar.buildBossBar
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.BossEvent
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.scores.Team
@@ -290,6 +287,7 @@ class WildPokemonBuilder(private val speciesName: String) {
 
     /**
      * Adds a phase transition that triggers when the boss health drops to the specified ratio.
+     * Damage in battles and outside them both count. Phases are not saved, so they are gone after a restart.
      */
     fun addPhase(threshold: Float, action: (PokemonEntity) -> Unit) = apply {
         this.phases.add(BossPhase(threshold, action))
@@ -383,7 +381,10 @@ class WildPokemonBuilder(private val speciesName: String) {
     private fun applyBossTraits(pokemonEntity: PokemonEntity) {
         val pokemon = pokemonEntity.pokemon
 
-        if (bossBarName != null) pokemonEntity.addTag(LuxTags.BOSS)
+        bossBarName?.let {
+            pokemonEntity.addTag(LuxTags.BOSS)
+            pokemonEntity.addTag(LuxTags.BOSS_BAR_PREFIX + it)
+        }
 
         if (customScale != 1.0f) {
             pokemon.scaleModifier = customScale
@@ -422,22 +423,13 @@ class WildPokemonBuilder(private val speciesName: String) {
      * Starts the boss bar and the phases of a spawned entity, then fires [BossSpawnEvent] if it is a boss.
      */
     private fun startBoss(pokemonEntity: PokemonEntity) {
-        bossBarName?.let { name ->
-            val bossBar = buildBossBar(name) {
-                color(BossEvent.BossBarColor.RED)
-                overlay(BossEvent.BossBarOverlay.NOTCHED_10)
-                darkenScreen(true)
-                playBossMusic(true)
-            }
-            BossBarManager.register(pokemonEntity, bossBar, radius = 50.0)
-            BossHpSynchronizer.bindToBossBar(pokemonEntity)
-        }
+        val isBoss = bossBarName != null || tags.any { it in LuxTags.BOSS_TAGS }
 
-        if (phases.isNotEmpty()) {
-            BossPhaseManager.registerPhases(pokemonEntity.uuid, phases)
-        }
+        bossBarName?.let { BossHpSynchronizer.showBossBar(pokemonEntity, it) }
+        if (phases.isNotEmpty()) BossPhaseManager.registerPhases(pokemonEntity.uuid, phases.map { it.copy() })
+        if (isBoss || phases.isNotEmpty()) BossHpSynchronizer.bindToBossBar(pokemonEntity)
 
-        if (bossBarName != null || tags.any { it in LuxTags.BOSS_TAGS }) {
+        if (isBoss) {
             BossHooks.triggerSpawn(BossSpawnEvent(pokemonEntity))
         }
     }
