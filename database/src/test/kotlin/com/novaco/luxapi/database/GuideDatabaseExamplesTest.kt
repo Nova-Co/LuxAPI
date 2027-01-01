@@ -34,12 +34,12 @@ class Ranking(private val database: DatabaseService) {
 }
 
 /**
- * Runs the examples of the README that need a database. The README has the same code.
+ * Runs the examples of the testing guide that need a database. The guide has the same code.
  */
-class ReadmeTestingExamplesTest {
+class GuideDatabaseExamplesTest {
 
     /**
-     * Keeps the attribute and the table of the README out of the other tests.
+     * Keeps the attribute and the table of the guide out of the other tests.
      */
     @AfterEach
     fun forgetExamples() {

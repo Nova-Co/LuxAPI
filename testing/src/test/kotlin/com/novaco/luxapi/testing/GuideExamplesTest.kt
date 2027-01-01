@@ -39,9 +39,9 @@ fun openShop(player: LuxPlayer) = gui("Shop", rows = 1) {
 }.open(player)
 
 /**
- * Runs the examples of the README, which has the same code.
+ * Runs the examples of the testing guide, which has the same code.
  */
-class ReadmeExamplesTest {
+class GuideExamplesTest {
 
     @Test
     fun `a reward can be claimed again after 100 ticks`(): Unit = LuxTestServer().use { server ->
