@@ -8,8 +8,8 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import java.util.UUID
 
 /**
- * Player+cooldownId-keyed cooldowns shared by [action.CooldownClickAction] and
- * [rule.CooldownDisplayRule] — the `cooldownId` is a config-author-chosen bucket name, so
+ * Player+cooldownId-keyed cooldowns shared by [CooldownClickAction][com.novaco.luxapi.commons.config.gui.action.CooldownClickAction] and
+ * [CooldownDisplayRule][com.novaco.luxapi.commons.config.gui.rule.CooldownDisplayRule] — the `cooldownId` is a config-author-chosen bucket name, so
  * several items can intentionally share one cooldown (e.g. "any crate opening").
  */
 object MenuItemCooldowns {

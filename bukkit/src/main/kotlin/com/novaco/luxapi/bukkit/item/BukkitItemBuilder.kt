@@ -20,7 +20,7 @@ import java.util.UUID
 
 /**
  * A fluent builder for creating and modifying Bukkit ItemStacks.
- * The Bukkit-side counterpart of [com.novaco.luxapi.core.item.ItemBuilder]'s API shape,
+ * The Bukkit-side counterpart of the `ItemBuilder` in the `core` module,
  * adapted to [org.bukkit.inventory.meta.ItemMeta] since Bukkit has no NMS Data Components access.
  */
 class BukkitItemBuilder(material: Material, amount: Int = 1) {

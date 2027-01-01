@@ -18,7 +18,7 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
  *
  * If [id] is set, [populate] self-registers this instance into [MenuRegistry] under it — so once
  * any entry point (a command, an event listener) has shown this menu at least once, it becomes a
- * valid [action.OpenMenuClickAction]/[action.BackClickAction] target from anywhere else. This
+ * valid [OpenMenuClickAction][com.novaco.luxapi.commons.config.gui.action.OpenMenuClickAction]/[BackClickAction][com.novaco.luxapi.commons.config.gui.action.BackClickAction] target from anywhere else. This
  * doesn't remove the need for *something* to hold a direct reference to open a menu the very
  * first time — no id-based registry can shortcut that — but it does mean the graph only needs
  * one manual entry point instead of an explicit `MenuRegistry.register()` call per menu.

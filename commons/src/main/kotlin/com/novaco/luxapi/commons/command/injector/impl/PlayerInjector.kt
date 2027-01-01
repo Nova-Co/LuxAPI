@@ -9,7 +9,7 @@ import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.commons.service.ServiceManager
 
 /**
- * An [ArgumentInjector] responsible for parsing a player's name from a command string
+ * An [ArgumentInjector][com.novaco.luxapi.commons.command.injector.ArgumentInjector] responsible for parsing a player's name from a command string
  * and resolving it into a [LuxPlayer] object. Also a [CompletingInjector], so any command
  * taking a [LuxPlayer] parameter gets tab-completion over online player names for free.
  *

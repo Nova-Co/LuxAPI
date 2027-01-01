@@ -50,7 +50,7 @@ class SmartMessage {
      * Appends text that displays an item's actual tooltip when hovered over.
      * Perfect for announcing legendary drops or rewards.
      *
-     * @param text The main text to display (e.g., "[Excalibur]").
+     * @param text The main text to display (e.g., `[Excalibur]`).
      * @param itemStack The ItemStack whose stats will be previewed.
      */
     fun appendHoverItem(text: String, itemStack: ItemStack): SmartMessage {

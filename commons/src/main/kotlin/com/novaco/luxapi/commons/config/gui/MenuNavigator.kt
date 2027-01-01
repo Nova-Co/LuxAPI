@@ -13,9 +13,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Opens registered menus (see [MenuRegistry]) for a player while tracking navigation, so
- * [action.BackClickAction] can return to whatever menu the player came from and
- * [action.RefreshMenuClickAction] can re-show the current one. This is the entry point
- * [action.OpenMenuClickAction]/[action.BackClickAction]/[action.RefreshMenuClickAction] use — a
+ * [BackClickAction][com.novaco.luxapi.commons.config.gui.action.BackClickAction] can return to whatever menu the player came from and
+ * [RefreshMenuClickAction][com.novaco.luxapi.commons.config.gui.action.RefreshMenuClickAction] can re-show the current one. This is the entry point
+ * [OpenMenuClickAction][com.novaco.luxapi.commons.config.gui.action.OpenMenuClickAction]/[BackClickAction][com.novaco.luxapi.commons.config.gui.action.BackClickAction]/[RefreshMenuClickAction][com.novaco.luxapi.commons.config.gui.action.RefreshMenuClickAction] use — a
  * menu built and opened without going through here (e.g. a command handler's very first
  * `menu.populate(...).build().open(player)`) won't participate in back-navigation or fire
  * [ConfigMenu.onOpen].

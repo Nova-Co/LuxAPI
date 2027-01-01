@@ -48,7 +48,7 @@ class ChoicePageBuilder(
      * @param isVisible A lambda determining if this button should be rendered on the screen.
      * @param isSelectable A lambda determining if this button can be clicked (if false, it appears grayed out).
      * @param action An optional lambda function to be executed when the player clicks this option.
-     * @return This [LuxChoicePageBuilder] instance for method chaining.
+     * @return This [ChoicePageBuilder] instance for method chaining.
      */
     @JvmOverloads
     fun option(

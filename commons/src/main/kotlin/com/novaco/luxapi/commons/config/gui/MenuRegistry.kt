@@ -3,7 +3,7 @@ package com.novaco.luxapi.commons.config.gui
 import com.novaco.luxapi.commons.registry.Registry
 
 /**
- * Names menus so [action.OpenMenuClickAction] (and [MenuNavigator] generally) can reference one
+ * Names menus so [OpenMenuClickAction][com.novaco.luxapi.commons.config.gui.action.OpenMenuClickAction] (and [MenuNavigator] generally) can reference one
  * by id instead of holding an object reference. Register each
  * menu once after loading it, e.g. `MenuRegistry.register("hub", hubMenuConfig)`.
  */

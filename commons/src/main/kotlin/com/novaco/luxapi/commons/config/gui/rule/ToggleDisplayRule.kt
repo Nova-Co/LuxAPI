@@ -9,7 +9,7 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
 /**
  * Picks [trueItem] or [falseItem] based on [placeholder] resolving to `"true"` (case-insensitive)
  * for the viewer — an on/off switch item, e.g. reflecting a setting's current state. Falls back
- * to [current] on whichever side has no item configured. Registered under id `"toggle"`.
+ * to `current` on whichever side has no item configured. Registered under id `"toggle"`.
  */
 @ConfigSerializable
 class ToggleDisplayRule : ItemDisplayRule {

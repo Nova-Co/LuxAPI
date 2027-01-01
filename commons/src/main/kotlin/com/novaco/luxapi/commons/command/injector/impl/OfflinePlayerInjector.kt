@@ -11,7 +11,7 @@ import com.novaco.luxapi.commons.player.PlayerManager
 import com.novaco.luxapi.commons.service.ServiceManager
 
 /**
- * An [ArgumentInjector] that resolves a player's name into an [OfflinePlayer], succeeding
+ * An [ArgumentInjector][com.novaco.luxapi.commons.command.injector.ArgumentInjector] that resolves a player's name into an [OfflinePlayer], succeeding
  * whether or not the target is currently online. Prefer [PlayerInjector] when the command
  * only makes sense for an online player (e.g. it needs to send them a message directly).
  * `@s` means the player who typed the command.

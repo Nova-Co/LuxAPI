@@ -114,13 +114,13 @@ class PartyBuilder {
     }
 
     /**
-     * Configures a datapack-driven [ComposedPoolPartyProvider] — a [PartyPool] and
+     * Configures a datapack-driven [ComposedPoolPartyProvider] — a `PartyPool` and
      * [PartyComposition][com.cobblemon.mod.common.api.npc.PartyComposition] resolved by
      * id at build time via [com.novaco.luxapi.cobblemon.npc.party.PartyCompositionManager].
      * Takes precedence over [add]/[addPoolEntry] if both are configured on the same
      * builder instance.
      *
-     * @param pool Identifier of a registered [PartyPool].
+     * @param pool Identifier of a registered `PartyPool`.
      * @param composition Identifier of a registered [PartyComposition][com.cobblemon.mod.common.api.npc.PartyComposition].
      * @param min The text formula defining lower Pokémon-count bounds.
      * @param max The text formula defining upper Pokémon-count bounds.

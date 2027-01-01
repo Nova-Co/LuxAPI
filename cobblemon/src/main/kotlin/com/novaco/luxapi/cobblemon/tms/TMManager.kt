@@ -37,7 +37,7 @@ object TMManager {
         Cobblemon.playerDataManager.getTMData(player).getLearnableTMsFromPokemon(pokemon)
 
     /**
-     * Marks [tmId] as learned for [player] via Cobblemon's own [TMMoveManager.learn]
+     * Marks [tmId] as learned for [player] via Cobblemon's own `TMMoveManager.learn`
      * (handles client sync and advancement triggers). Returns false if [player] already
      * had it learned.
      */
@@ -45,7 +45,7 @@ object TMManager {
         Cobblemon.playerDataManager.getTMData(player).learn(listOf(tmId))
 
     /**
-     * Removes [tmId] from [player]'s learned set via Cobblemon's own [TMMoveManager.unlearn]
+     * Removes [tmId] from [player]'s learned set via Cobblemon's own `TMMoveManager.unlearn`
      * (handles client sync). Returns false if [player] didn't have it learned.
      */
     fun unlearn(player: ServerPlayer, tmId: ResourceLocation): Boolean =

@@ -9,7 +9,7 @@ import com.novaco.luxapi.commons.command.sender.CommandSender
  * [com.novaco.luxapi.commons.command.tab.TabHandler] or
  * [com.novaco.luxapi.commons.command.tab.TabRegistry] registration.
  *
- * Precedence in [com.novaco.luxapi.commons.command.CommandProcessor.getParameterSuggestions]:
+ * Precedence in [CommandProcessor][com.novaco.luxapi.commons.command.CommandProcessor]:
  * an explicit `@TabComplete` annotation wins first, then an explicit [com.novaco.luxapi.commons.command.tab.TabRegistry]
  * registration, then this fallback.
  */
