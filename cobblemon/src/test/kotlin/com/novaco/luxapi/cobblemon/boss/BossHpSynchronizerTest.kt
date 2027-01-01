@@ -2,31 +2,40 @@ package com.novaco.luxapi.cobblemon.boss
 
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.api.events.entity.PokemonEntityLoadEvent
+import com.cobblemon.mod.common.api.pokemon.PokemonProperties
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
+import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
+import com.novaco.luxapi.cobblemon.boss.minion.BossMinionManager
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhase
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
 import com.novaco.luxapi.core.bossbar.BossBarManager
+import com.novaco.luxapi.core.scoreboard.ScoreboardManager
 import net.minecraft.SharedConstants
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.Level
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mockConstruction
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -77,6 +86,7 @@ class BossHpSynchronizerTest {
 
     private val bossUuid = UUID.randomUUID()
     private val boss = FakeBoss(bossUuid)
+    private val raidBoard = "raid_$bossUuid"
     private val previousScheduler = LuxAPI.schedulerProvider
     private var phasesRun = 0
 
@@ -95,6 +105,9 @@ class BossHpSynchronizerTest {
         BossHpSynchronizer.unbind(bossUuid)
         BossPhaseManager.unregister(bossUuid)
         BossBarManager.unregister(bossUuid)
+        ScoreboardManager.destroyScoreboard(raidBoard) { null }
+        BossMinionManager.clearMinions(bossUuid)
+        BossAggroManager.clearAggro(bossUuid)
         LuxAPI.schedulerProvider = previousScheduler
     }
 
@@ -110,6 +123,65 @@ class BossHpSynchronizerTest {
         BossPhaseManager.evaluatePhases(boss.entity, 0f)
 
         assertEquals(0, phasesRun)
+    }
+
+    /** Gives the boss a minion, a raid scoreboard and a player who hit it, and returns the minion. */
+    private fun startRaid(): PokemonEntity {
+        whenever(boss.entity.server).thenReturn(mock())
+        ScoreboardManager.getOrCreateScoreboard(raidBoard, Component.literal("Raid"))
+        whenever((boss.entity.level() as ServerLevel).addFreshEntity(any())).thenReturn(true)
+        val minionPokemon = mock<Pokemon>()
+        val minion = mockConstruction(PokemonProperties::class.java) { properties, _ ->
+            whenever(properties.create(anyOrNull())).thenReturn(minionPokemon)
+        }.use {
+            mockConstruction(PokemonEntity::class.java) { entity, _ ->
+                val pokemon = mock<Pokemon>()
+                whenever(pokemon.entity).thenReturn(entity)
+                whenever(entity.pokemon).thenReturn(pokemon)
+                whenever(entity.isAlive).thenReturn(true)
+            }.use { minions ->
+                BossMinionManager.summonMinions(boss.entity, "zubat", 1)
+                minions.constructed().single()
+            }
+        }
+        val attacker = mock<ServerPlayer>()
+        whenever(attacker.uuid).thenReturn(UUID.randomUUID())
+        BossAggroManager.addDamage(boss.entity, attacker, 10.0)
+        return minion
+    }
+
+    @Test
+    fun `despawned boss takes its scoreboard, minions and damage ranking with it`() {
+        val minion = startRaid()
+        boss.remove(Entity.RemovalReason.DISCARDED)
+
+        BossHpSynchronizer.tick()
+
+        assertNull(ScoreboardManager.getScoreboard(raidBoard))
+        verify(minion).discard()
+        assertEquals(emptyList<Any>(), BossAggroManager.getTopDamagers(boss.entity))
+    }
+
+    @Test
+    fun `boss in an unloaded chunk keeps its scoreboard, minions and damage ranking`() {
+        val minion = startRaid()
+        boss.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK)
+
+        BossHpSynchronizer.tick()
+
+        assertNotNull(ScoreboardManager.getScoreboard(raidBoard))
+        verify(minion, never()).discard()
+        assertEquals(1, BossAggroManager.getTopDamagers(boss.entity).size)
+    }
+
+    @Test
+    fun `dying boss keeps its damage ranking for the defeat`() {
+        startRaid()
+        boss.health = 0f
+
+        BossHpSynchronizer.tick()
+
+        assertEquals(1, BossAggroManager.getTopDamagers(boss.entity).size)
     }
 
     @Test

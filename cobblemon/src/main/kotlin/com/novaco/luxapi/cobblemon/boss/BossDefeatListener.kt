@@ -199,6 +199,19 @@ object BossDefeatListener {
     private fun handleDefeatSequence(bossEntity: PokemonEntity) {
         if (!defeatedBosses.add(bossEntity)) return
 
+        release(bossEntity)
+
+        // Fire the official API event with damage data
+        val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
+        BossHooks.triggerDefeat(BossDefeatEvent(bossEntity, topDamagers))
+        BossAggroManager.clearAggro(bossEntity.uuid)
+    }
+
+    /**
+     * Removes what belongs to a boss that is gone: its boss bar, its health tracking, its phases, its raid
+     * scoreboard and its minions. The damage ranking stays, because the defeat event still needs it.
+     */
+    internal fun release(bossEntity: PokemonEntity) {
         // Clean up associated UI and tracking elements
         BossBarManager.unregister(bossEntity.uuid)
         BossHpSynchronizer.unbind(bossEntity.uuid)
@@ -214,10 +227,5 @@ object BossDefeatListener {
 
         // Remove any active minions
         BossMinionManager.clearMinions(bossEntity.uuid)
-
-        // Fire the official API event with damage data
-        val topDamagers = BossAggroManager.getTopDamagers(bossEntity)
-        BossHooks.triggerDefeat(BossDefeatEvent(bossEntity, topDamagers))
-        BossAggroManager.clearAggro(bossEntity.uuid)
     }
 }

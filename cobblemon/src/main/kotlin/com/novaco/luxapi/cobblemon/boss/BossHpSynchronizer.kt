@@ -2,6 +2,7 @@ package com.novaco.luxapi.cobblemon.boss
 
 import com.cobblemon.mod.common.api.events.CobblemonEvents
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
+import com.novaco.luxapi.cobblemon.boss.aggro.BossAggroManager
 import com.novaco.luxapi.cobblemon.boss.phase.BossPhaseManager
 import com.novaco.luxapi.cobblemon.util.LuxTags
 import com.novaco.luxapi.cobblemon.util.isLuxBoss
@@ -87,16 +88,24 @@ object BossHpSynchronizer {
 
     /**
      * Updates every followed boss. LuxAPI runs it on every server tick, so you do not need to call it.
-     * A boss that died or despawned is forgotten together with its phases. One that was unloaded keeps its
-     * phases until it is loaded again or the server restarts.
+     * A boss that died is forgotten together with its phases. One that despawned also loses its boss bar, raid
+     * scoreboard, minions and damage ranking. One that was unloaded keeps them until it is loaded again or the
+     * server restarts.
      */
     fun tick() {
         for ((uuid, tracked) in trackedBosses) {
             val entity = tracked.entity
             if (entity.isAlive && !entity.isRemoved) {
                 syncHealth(entity)
-            } else if (trackedBosses.remove(uuid, tracked) && entity.removalReason?.shouldDestroy() != false) {
-                BossPhaseManager.unregister(uuid)
+            } else if (trackedBosses.remove(uuid, tracked)) {
+                when (entity.removalReason?.shouldDestroy()) {
+                    null -> BossPhaseManager.unregister(uuid)
+                    true -> {
+                        BossDefeatListener.release(entity)
+                        BossAggroManager.clearAggro(uuid)
+                    }
+                    false -> Unit
+                }
             }
         }
     }
