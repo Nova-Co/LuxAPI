@@ -44,7 +44,7 @@ If your listener throws, the exception is logged and does not reach Cobblemon. A
 
 ## Bosses
 
-A boss bar makes a wild Pokemon a boss, and players within 50 blocks see it. Without one, add the tag `lux_is_boss` yourself; its phases then only run when it is knocked out.
+A boss bar makes a wild Pokemon a boss, and players within 50 blocks see it. Without one, add the tag `lux_is_boss` yourself.
 
 ```kotlin
 BossHooks.onBossDefeated { event ->
@@ -59,6 +59,10 @@ val boss = WildPokemonBuilder("charizard")
 
 if (boss != null) LuxBattleBuilder(luxPlayer).startAgainstWild(boss)
 ```
+
+Damage outside battle also lowers the health the boss has in its next battle, and it can start a phase. Players can therefore weaken or kill a boss without a battle. Add `.invulnerable()` to the builder to prevent that.
+
+A boss keeps its health, boss bar and phases when its chunk unloads and loads again. After a server restart, the health and the boss bar return but the phases do not. Register them again with `BossPhaseManager.registerPhases`.
 
 `BossHooks.onBossDefeated` runs for bosses defeated in battle and for bosses killed outside it. Register it once, when your mod starts.
 

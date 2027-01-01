@@ -44,6 +44,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Pokemon saved with `PokemonSerializer` or listed for trade lost all their data. Data saved by an affected version cannot be recovered.
 - Trade listings disappeared on a restart, and a failed payment could cost the buyer their money and the Pokemon.
 - Bosses gave no reward when killed outside battle or fought in the tick they spawned, and a one-hit knockout skipped their remaining phases.
+- Bosses lost damage dealt outside battle, and their boss bar and phases when their chunk unloaded.
 - Battles could freeze on the first turn or trap players after a crashed turn.
 - `PersistentAttribute` could lose player data.
 - Changes were lost when your own `DatabaseService` has auto-commit off.
