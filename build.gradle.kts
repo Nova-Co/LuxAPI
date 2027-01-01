@@ -16,6 +16,7 @@ plugins {
     kotlin("jvm") version "2.1.10" apply false
     id("com.gradleup.shadow") version "8.3.6" apply false
     id("com.vanniktech.maven.publish") version "0.32.0" apply false
+    id("org.jetbrains.dokka") version "2.3.1"
 }
 
 allprojects {
@@ -34,8 +35,18 @@ allprojects {
 subprojects {
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java")
+    apply(plugin = "org.jetbrains.dokka")
     apply(plugin = "com.vanniktech.maven.publish")
     apply(plugin = "com.gradleup.shadow")
+
+    configure<org.jetbrains.dokka.gradle.DokkaExtension> {
+        dokkaSourceSets.configureEach {
+            sourceLink {
+                localDirectory.set(rootDir)
+                remoteUrl("https://github.com/Nova-Co/LuxAPI/blob/main")
+            }
+        }
+    }
 
     afterEvaluate {
         (components["java"] as AdhocComponentWithVariants).withVariantsFromConfiguration(
@@ -63,7 +74,7 @@ subprojects {
     configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
         configure(
             com.vanniktech.maven.publish.KotlinJvm(
-                javadocJar = com.vanniktech.maven.publish.JavadocJar.Javadoc(),
+                javadocJar = com.vanniktech.maven.publish.JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
                 sourcesJar = true,
             )
         )
@@ -100,5 +111,19 @@ subprojects {
                 connection.set("scm:git:https://github.com/Nova-Co/LuxAPI.git")
             }
         }
+    }
+}
+
+dependencies {
+    listOf("commons", "core", "cobblemon", "database", "bukkit", "fabric", "neoforge", "discord", "testing").forEach {
+        dokka(project(":$it"))
+    }
+}
+
+dokka {
+    moduleName.set("LuxAPI")
+    moduleVersion.set("main")
+    dokkaPublications.html {
+        includes.from("gradle/api-reference.md")
     }
 }
