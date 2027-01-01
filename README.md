@@ -84,7 +84,7 @@ Everything is optional except `commons`.
 
 ## Installation
 
-**Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4.
+**Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4. Its NeoForge client does not start on NeoForge 21.1.192 or older, because those versions bundle MixinExtras 0.4.1. Use 21.1.197 or newer on the client.
 
 LuxAPI is on Maven Central under `io.github.nova-co`. This page and the guides describe `1.11.0`, which is not released yet. Until it is, use one of these:
 

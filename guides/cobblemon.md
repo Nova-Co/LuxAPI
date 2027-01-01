@@ -53,7 +53,7 @@ BossHooks.onBossDefeated { event ->
 
 val boss = WildPokemonBuilder("charizard")
     .level(80)
-    .bossBar("Raid Charizard")
+    .bossBar("&cRaid Charizard")
     .addPhase(0.5F) { entity -> PokemonEffects.playCry(entity) }
     .spawn(serverLevel, position)
 
@@ -76,15 +76,15 @@ UncatchableManager.onCaptureBlocked = { player, _ ->
 }
 ```
 
-To show who deals the most damage, create a scoreboard with the ID `raid_<boss UUID>`. The text and the number of lines are yours to choose, once for the whole server:
+To show who deals the most damage, create a scoreboard with the ID `raid_<boss UUID>`. The text and the number of lines are yours to choose, once for the whole server. LuxAPI removes the scoreboard, and the minions of the boss, when the boss is defeated or despawns:
 
 ```kotlin
 BossDamageListener.scoreboardLines = 3
 BossDamageListener.scoreboardLineFormat = BossScoreboardLineFormat { _, rank, playerName, damage ->
-    "§b#$rank §f${playerName ?: "offline"} §7${damage.toInt()}"
+    "&b#$rank &f${playerName ?: "offline"} &7${damage.toInt()}"
 }
 
-ScoreboardManager.getOrCreateScoreboard("raid_${boss.uuid}", Component.literal("Raid")).showTo(serverPlayer)
+ScoreboardManager.getOrCreateScoreboard("raid_${boss.uuid}", TextUtils.format("&cRaid")).showTo(serverPlayer)
 BossMinionManager.summonMinions(boss, "species=zubat level=15", amount = 4, scale = 0.6f)
 ```
 
