@@ -31,6 +31,10 @@ class NeoForgeMenu @JvmOverloads constructor(
 
     /**
      * Intercepts the click before the game moves any item and hands it to the GUI.
+     *
+     * The client shows the result of a click before the server answers. The open menu corrects that for its own
+     * slots. The whole inventory is sent again for what it cannot correct: the offhand, which is not one of its
+     * slots, and any slot once the click has closed the menu.
      */
     override fun clicked(
         slotId: Int,
@@ -42,7 +46,11 @@ class NeoForgeMenu @JvmOverloads constructor(
             if (clickType == NativeClickType.PICKUP_ALL) return
             val luxPlayer = NeoForgeLuxPlayer(player as ServerPlayer)
             val mayMove = gui.click(luxPlayer, slotId, mapClickType(clickType, button))
-            if (!mayMove || player.containerMenu !== this) return
+            if (!mayMove || player.containerMenu !== this) {
+                val offhandSwap = clickType == NativeClickType.SWAP && button == Inventory.SLOT_OFFHAND
+                if (offhandSwap || player.containerMenu === player.inventoryMenu) player.inventoryMenu.sendAllDataToRemote()
+                return
+            }
         } else if (clickType == NativeClickType.QUICK_MOVE) {
             return
         }

@@ -8,9 +8,11 @@ import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.MenuProvider
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.flag.FeatureFlags
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.ClickType
+import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
@@ -47,6 +49,7 @@ class NeoForgeGuiFlowTest {
     private class Viewer {
         val native: ServerPlayer = mock()
         val inventory = Inventory(native)
+        val inventoryMenu: InventoryMenu = mock()
         val lux get() = NeoForgeLuxPlayer(native)
         val opened = mutableListOf<MenuProvider>()
         val menu get() = native.containerMenu as NeoForgeMenu
@@ -56,6 +59,7 @@ class NeoForgeGuiFlowTest {
             val level = mock<Level>()
             whenever(level.enabledFeatures()).thenReturn(FeatureFlags.DEFAULT_FLAGS)
             whenever(native.level()).thenReturn(level)
+            Player::class.java.getField("inventoryMenu").apply { isAccessible = true }.set(native, inventoryMenu)
             setMenu(mock())
             doAnswer { call ->
                 val provider = call.getArgument<MenuProvider>(0)
@@ -64,6 +68,7 @@ class NeoForgeGuiFlowTest {
                 setMenu(provider.createMenu(opened.size, inventory, native)!!)
                 null
             }.whenever(native).openMenu(any())
+            doAnswer { setMenu(inventoryMenu) }.whenever(native).closeContainer()
         }
 
         private fun setMenu(menu: AbstractContainerMenu) {
@@ -198,6 +203,56 @@ class NeoForgeGuiFlowTest {
 
         assertEquals(Items.DIAMOND, viewer.menu.carried.item)
         assertTrue(gui.container.getItem(0).isEmpty)
+    }
+
+    @Test
+    fun `an offhand swap the gui blocks is undone on the client`() {
+        val gui = NeoForgeGui("Safe", 1, mapOf(0 to GuiItem("minecraft:diamond")))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        viewer.click(0, ClickType.SWAP, Inventory.SLOT_OFFHAND)
+
+        verify(viewer.inventoryMenu).sendAllDataToRemote()
+    }
+
+    @Test
+    fun `an offhand swap that opens another gui is undone on the client`() {
+        val next = NeoForgeGui("Next", 1, emptyMap())
+        val gui = NeoForgeGui("First", 1, mapOf(0 to GuiItem("minecraft:diamond").onClick { next.open(it.player) }))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        viewer.click(0, ClickType.SWAP, Inventory.SLOT_OFFHAND)
+
+        verify(viewer.inventoryMenu).sendAllDataToRemote()
+    }
+
+    @Test
+    fun `an item moved by the click that closes the gui is removed from the client's inventory`() {
+        val gui = NeoForgeGui("Close", 1, mapOf(0 to GuiItem("minecraft:barrier").onClick { it.gui.close(it.player) }))
+
+        listOf(ClickType.SWAP, ClickType.QUICK_MOVE).forEach { type ->
+            val viewer = Viewer()
+            gui.open(viewer.lux)
+
+            viewer.click(0, type)
+
+            verify(viewer.inventoryMenu).sendAllDataToRemote()
+        }
+    }
+
+    @Test
+    fun `a blocked click the open menu can undo itself sends nothing extra`() {
+        val gui = NeoForgeGui("Safe", 1, mapOf(0 to GuiItem("minecraft:diamond")))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        viewer.click(0)
+        viewer.click(0, ClickType.SWAP, 3)
+        viewer.click(0, ClickType.QUICK_MOVE)
+
+        verify(viewer.inventoryMenu, never()).sendAllDataToRemote()
     }
 
     @Test
