@@ -96,6 +96,21 @@ class BossBarManagerTest {
     }
 
     @Test
+    fun `new bar for the same boss replaces the old one on the screen`() {
+        BossBarManager.register(boss, bar)
+        scheduler.tick()
+        val newBar = ServerBossEvent(
+            Component.literal("New"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS
+        )
+
+        BossBarManager.register(boss, newBar)
+        scheduler.tick()
+
+        assertTrue(bar.players.isEmpty())
+        assertEquals(listOf(player), newBar.players.toList())
+    }
+
+    @Test
     fun `bars keep working after all tasks were cancelled`() {
         BossBarManager.register(boss, bar)
         scheduler.cancelAll()

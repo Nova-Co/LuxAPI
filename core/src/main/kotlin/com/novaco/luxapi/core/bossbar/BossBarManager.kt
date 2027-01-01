@@ -27,13 +27,15 @@ object BossBarManager {
 
     /**
      * Registers a LivingEntity to be tracked by the manager. The bar then updates on every server tick.
+     * It replaces the bar of an entity with the same UUID.
      *
      * @param entity The boss entity.
      * @param bossBar The ServerBossEvent created via BossBarBuilder.
      * @param radius The tracking radius. Players within this radius will see the boss bar.
      */
     fun register(entity: LivingEntity, bossBar: ServerBossEvent, radius: Double = 50.0) {
-        activeBosses[entity.uuid] = TrackedBoss(entity, bossBar, radius)
+        val previous = activeBosses.put(entity.uuid, TrackedBoss(entity, bossBar, radius))
+        if (previous != null && previous.bossBar !== bossBar) previous.bossBar.removeAllPlayers()
         startTicking()
     }
 
