@@ -62,6 +62,8 @@ if (boss != null) LuxBattleBuilder(luxPlayer).startAgainstWild(boss)
 
 Damage outside battle also lowers the health the boss has in its next battle, and it can start a phase. Players can therefore weaken or kill a boss without a battle. Add `.invulnerable()` to the builder to prevent that.
 
+`.customMaxHealth(500.0)` sets how much damage a Pokemon takes outside battle before it dies, from 1 to 1024. Its health in battle still comes from its level, IVs and EVs, and a boss loses the same share of both: 50 of 500 damage takes 10% of its battle health.
+
 A boss keeps its health, boss bar and phases when its chunk unloads and loads again. After a server restart, the health and the boss bar return but the phases do not. Register them again with `BossPhaseManager.registerPhases`.
 
 `BossHooks.onBossDefeated` runs for bosses defeated in battle and for bosses killed outside it. Register it once, when your mod starts.
