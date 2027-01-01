@@ -19,6 +19,7 @@ import com.novaco.luxapi.cobblemon.npc.manager.InteractionRegistry
 import com.novaco.luxapi.cobblemon.npc.manager.NPCManager
 import com.novaco.luxapi.cobblemon.npc.party.PartyBuilder
 import com.novaco.luxapi.cobblemon.npc.tracker.NPCTracker
+import com.novaco.luxapi.core.text.TextUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -58,8 +59,8 @@ class NPCBuilder(private val spawner: LuxPlayer) {
     /** Sets a custom ID for tracking the NPC via [NPCManager]. */
     fun id(id: String): NPCBuilder { this.customId = id; return this }
 
-    /** Sets the display name of the NPC. */
-    fun name(name: String): NPCBuilder { this.npcName = Component.literal(name); return this }
+    /** Sets the display name of the NPC. It can contain color codes such as `&c` and `&#RRGGBB`. */
+    fun name(name: String): NPCBuilder { this.npcName = TextUtils.format(name); return this }
 
     /** Sets the NPC's skin to that of a Minecraft player. */
     fun skin(username: String): NPCBuilder { this.skinUsername = username; return this }

@@ -18,7 +18,7 @@ import com.novaco.luxapi.cobblemon.listener.UncatchableManager
 import com.novaco.luxapi.cobblemon.listener.WildPokemonRules
 import com.novaco.luxapi.cobblemon.manager.PokemonSpawner
 import com.novaco.luxapi.cobblemon.util.LuxTags
-import net.minecraft.network.chat.Component
+import com.novaco.luxapi.core.text.TextUtils
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.ai.attributes.AttributeModifier
@@ -81,7 +81,7 @@ class WildPokemonBuilder(private val speciesName: String) {
     fun setShiny(isShiny: Boolean = true) = shiny(isShiny)
 
     /**
-     * Gives the Pokémon a custom display name (e.g., "§c§lThe Volcano Lord").
+     * Gives the Pokémon a custom display name. It can contain color codes (e.g., "&c&lThe Volcano Lord" or "&#ff8800Lord").
      */
     fun customName(name: String) = apply { this.customName = name }
 
@@ -188,6 +188,7 @@ class WildPokemonBuilder(private val speciesName: String) {
 
     /**
      * Makes the Pokémon a boss and shows a boss bar with this name to players within 50 blocks.
+     * The name can contain color codes such as `&c` and `&#RRGGBB`.
      */
     fun bossBar(name: String) = apply { this.bossBarName = name }
 
@@ -352,7 +353,7 @@ class WildPokemonBuilder(private val speciesName: String) {
      */
     private fun applyBasics(pokemonEntity: PokemonEntity) {
         customName?.let {
-            pokemonEntity.customName = Component.literal(it)
+            pokemonEntity.customName = TextUtils.format(it)
             pokemonEntity.isCustomNameVisible = true
         }
         tags.forEach { pokemonEntity.addTag(it) }

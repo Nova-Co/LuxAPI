@@ -91,6 +91,14 @@ class LuxScoreboardTest {
     }
 
     @Test
+    fun `color codes in a line become colors`() {
+        board.showTo(player)
+        setLine(1, "&aOnline")
+
+        assertEquals(mapOf(1 to "§aOnline"), linesOnScreen())
+    }
+
+    @Test
     fun `a player who joins later sees equal lines`() {
         setLine(2, "same")
         setLine(1, "same")

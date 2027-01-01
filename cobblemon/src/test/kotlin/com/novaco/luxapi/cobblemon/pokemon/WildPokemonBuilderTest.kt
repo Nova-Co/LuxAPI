@@ -13,6 +13,7 @@ import com.novaco.luxapi.commons.LuxAPI
 import com.novaco.luxapi.commons.scheduler.LuxScheduler
 import com.novaco.luxapi.core.bossbar.BossBarManager
 import net.minecraft.SharedConstants
+import net.minecraft.network.chat.Component
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerLevel
@@ -77,6 +78,15 @@ class WildPokemonBuilderTest {
 
     private fun worldAccepts(accepted: Boolean) {
         whenever(level.addFreshEntity(entity)).thenReturn(accepted)
+    }
+
+    @Test
+    fun `color codes in the custom name become colors`() {
+        worldAccepts(true)
+
+        WildPokemonBuilder("pikachu").customName("&6Big One").configureAndAdd(level, entity)
+
+        verify(entity).customName = Component.literal("§6Big One")
     }
 
     @Test

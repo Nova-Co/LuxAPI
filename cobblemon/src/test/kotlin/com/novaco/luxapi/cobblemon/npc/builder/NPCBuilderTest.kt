@@ -1,11 +1,14 @@
 package com.novaco.luxapi.cobblemon.npc.builder
 
+import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.npc.NPCClass
 import com.cobblemon.mod.common.api.npc.NPCPartyProvider
 import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
+import com.cobblemon.mod.common.config.CobblemonConfig
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.cobblemon.npc.NPCBuilder
 import net.minecraft.SharedConstants
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,6 +35,7 @@ class NPCBuilderTest {
         fun bootstrapMinecraft() {
             SharedConstants.tryDetectVersion()
             Bootstrap.bootStrap()
+            Cobblemon::class.java.getDeclaredField("config").apply { isAccessible = true }.set(Cobblemon, CobblemonConfig())
         }
     }
 
@@ -97,6 +101,15 @@ class NPCBuilderTest {
         npc.npc.battleConfiguration.canChallenge = true
 
         assertFalse(sharedClass.battleConfiguration.canChallenge)
+    }
+
+    @Test
+    fun `color codes in the name become colors`() {
+        val builder = NPCBuilder(mock()).name("&eTom")
+
+        val name = NPCBuilder::class.java.getDeclaredField("npcName").apply { isAccessible = true }.get(builder)
+
+        assertEquals(Component.literal("§eTom"), name)
     }
 
     @Test

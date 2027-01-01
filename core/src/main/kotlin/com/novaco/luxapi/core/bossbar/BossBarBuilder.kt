@@ -1,12 +1,13 @@
 package com.novaco.luxapi.core.bossbar
 
-import net.minecraft.network.chat.Component
+import com.novaco.luxapi.core.text.TextUtils
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.world.BossEvent
 
 /**
  * A highly flexible builder for creating ServerBossEvents.
  * This can be used for World Bosses, Minigames, Event Timers, or any custom progress bars.
+ * The title can contain color codes such as `&c` and `&#RRGGBB`.
  */
 class BossBarBuilder(private var title: String) {
 
@@ -41,7 +42,7 @@ class BossBarBuilder(private var title: String) {
      */
     fun build(): ServerBossEvent {
         val bossEvent = ServerBossEvent(
-            Component.literal(title),
+            TextUtils.format(title),
             color,
             overlay
         )

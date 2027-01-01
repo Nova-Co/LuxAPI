@@ -1,5 +1,6 @@
 package com.novaco.luxapi.core.scoreboard
 
+import com.novaco.luxapi.core.text.TextUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientboundResetScorePacket
@@ -44,6 +45,7 @@ class LuxScoreboard(val id: String, title: Component) {
      * Sets or updates a specific line on the scoreboard. Several lines can have the same text.
      *
      * @param index The line's score. The highest index is at the top.
+     * @param text The text, which can contain color codes such as `&c` and `&#RRGGBB`.
      */
     fun setLine(index: Int, text: String, playersProvider: (UUID) -> ServerPlayer?) {
         lines[index] = text
@@ -98,7 +100,7 @@ class LuxScoreboard(val id: String, title: Component) {
         lineOwner(index),
         objective.name,
         index,
-        Optional.of(Component.literal(text)),
+        Optional.of(TextUtils.format(text)),
         Optional.empty()
     )
 
