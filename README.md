@@ -62,6 +62,7 @@ This command class runs unchanged on all three platforms.
 | Players | Teleport, titles, action bar, sounds, inventory snapshots, `&` and hex colors |
 | Data | Save plain Kotlin classes to SQLite, H2, MySQL, MariaDB or Redis |
 | Config | YAML files as Kotlin classes, with rules, migrations and safe reload |
+| Rules | Conditions such as `level > 50 and biome == plains`, with your own variables |
 | Discord | Webhooks and slash commands |
 
 ## Modules
@@ -684,6 +685,41 @@ override fun migrations() = listOf(
 
 </details>
 
+### Rules in config files
+
+Server owners write a rule such as `level > 50 and biome == plains` in a config file, and you turn it into a function. You decide which variables a rule may use:
+
+```kotlin
+val shopRules = ConditionParser<ServerPlayer> {
+    number("level") { it.experienceLevel }
+    text("biome") { biomeOf(it) }
+    flag("sneaking") { it.isShiftKeyDown }
+}
+
+@Config("shop.yml")
+class ShopConfig : LuxConfig() {
+    var legendaryShop: String = "level > 50 and biome == plains"
+
+    override fun validate() {
+        shopRules.parse(legendaryShop)
+    }
+}
+
+val config = ConfigService.load(ShopConfig::class.java, dataFolder)
+var canBuy = shopRules.parse(config.legendaryShop)
+config.onReload { canBuy = shopRules.parse(config.legendaryShop) }
+
+if (canBuy(player)) openShop(player)
+```
+
+- A mistake throws a `ConditionException` that names the problem and its position. Parsing in `validate` refuses the file, so a typo never reaches a player.
+- Numbers compare with `==`, `!=`, `>`, `>=`, `<` and `<=`, and texts with `==` and `!=`. A flag stands alone: `sneaking` or `not sneaking`.
+- `not` binds before `and`, and `and` before `or`. Use parentheses to group: `(sneaking or level > 5) and biome == plains`.
+- Put a value with spaces in quotes: `biome == "dark forest"`. Upper and lower case are the same everywhere.
+- A text variable that returns `null` has no value: `==` is false and `!=` is true.
+
+`biomeOf` and `openShop` stand for your own code.
+
 ### Database
 
 SQLite is the default and needs no setup.
@@ -1136,9 +1172,9 @@ The build needs JDK 21. Point `JAVA_HOME` at it if your default is older.
 
 | Area | State |
 |---|---|
-| Core, commands, GUIs, players, data, config, Cobblemon coverage, testing support | Done |
+| Core, commands, GUIs, players, data, config, rule conditions, Cobblemon coverage, testing support | Done |
 | Live server checks for the newest GUI, data, command, player and Cobblemon work | In progress |
-| More events, diagnostics | Planned |
+| More events | Planned |
 | API reference, example mod, starter template | Planned |
 
 [`TODO.md`](TODO.md) has the full roadmap and known gaps. [`CHANGELOG.md`](CHANGELOG.md) lists changes.
