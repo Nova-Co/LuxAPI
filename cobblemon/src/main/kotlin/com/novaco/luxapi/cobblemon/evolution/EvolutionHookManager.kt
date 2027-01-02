@@ -1,6 +1,7 @@
 package com.novaco.luxapi.cobblemon.evolution
 
 import com.cobblemon.mod.common.api.events.CobblemonEvents
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -9,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object EvolutionHookManager {
 
-    private val hooks = mutableListOf<EvolutionHook>()
+    private val hooks = CopyOnWriteArrayList<EvolutionHook>()
     private val initialized = AtomicBoolean()
 
     /**

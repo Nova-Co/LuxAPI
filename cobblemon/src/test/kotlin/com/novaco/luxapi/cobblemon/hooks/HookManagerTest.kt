@@ -135,4 +135,23 @@ class HookManagerTest {
 
         assertTrue(nextFired)
     }
+
+    @Test
+    fun `unregistering a hook during broadcast does not stop remaining hooks`() {
+        var nextFired = false
+        lateinit var selfRemoving: Hook<Pokemon>
+        selfRemoving = hook { _, _ -> HookManager.unregisterCatchHook(selfRemoving) }
+        val follower = hook<Pokemon> { _, _ -> nextFired = true }
+
+        HookManager.registerCatchHook(selfRemoving)
+        HookManager.registerCatchHook(follower)
+        try {
+            HookManager.broadcastCatch(mock(), mock())
+        } finally {
+            HookManager.unregisterCatchHook(selfRemoving)
+            HookManager.unregisterCatchHook(follower)
+        }
+
+        assertTrue(nextFired)
+    }
 }

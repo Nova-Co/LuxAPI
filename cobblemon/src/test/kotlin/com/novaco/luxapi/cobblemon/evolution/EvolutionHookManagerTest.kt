@@ -115,4 +115,30 @@ class EvolutionHookManagerTest {
 
         assertEquals(1, checks)
     }
+
+    @Test
+    fun `registering a hook during evaluation does not throw`() {
+        net.minecraft.SharedConstants.tryDetectVersion()
+        net.minecraft.server.Bootstrap.bootStrap()
+        var ran = false
+        EvolutionHookManager.register(object : EvolutionHook("eevee") {
+            override fun checkConditions(pokemon: Pokemon, player: ServerPlayer): Boolean {
+                ran = true
+                EvolutionHookManager.register(TestHook("eevee", true))
+                return true
+            }
+        })
+        val species = mock<Species>()
+        val pokemon = mock<Pokemon>()
+        val event = mock<EvolutionAcceptedEvent>()
+        whenever(species.name).thenReturn("eevee")
+        whenever(pokemon.species).thenReturn(species)
+        whenever(pokemon.getOwnerPlayer()).thenReturn(mock())
+        whenever(event.pokemon).thenReturn(pokemon)
+
+        EvolutionHookManager.register()
+        assertDoesNotThrow { CobblemonEvents.EVOLUTION_ACCEPTED.post(event) }
+
+        assertTrue(ran)
+    }
 }

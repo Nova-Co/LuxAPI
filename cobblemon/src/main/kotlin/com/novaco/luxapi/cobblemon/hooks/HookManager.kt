@@ -6,6 +6,7 @@ import com.cobblemon.mod.common.api.events.pokemon.evolution.EvolutionEvent
 import com.cobblemon.mod.common.api.events.pokemon.HatchEggEvent
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.novaco.luxapi.commons.player.LuxPlayer
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A centralized manager for registering and broadcasting custom game event hooks.
@@ -14,11 +15,11 @@ import com.novaco.luxapi.commons.player.LuxPlayer
  * A hook that throws is logged and does not stop the others.
  */
 object HookManager {
-    private val catchHooks = mutableListOf<Hook<Pokemon>>()
-    private val defeatHooks = mutableListOf<Hook<BattleVictoryEvent>>()
-    private val levelUpHooks = mutableListOf<Hook<LevelUpEvent>>()
-    private val evolutionHooks = mutableListOf<Hook<EvolutionEvent>>()
-    private val eggHatchHooks = mutableListOf<Hook<HatchEggEvent>>()
+    private val catchHooks = CopyOnWriteArrayList<Hook<Pokemon>>()
+    private val defeatHooks = CopyOnWriteArrayList<Hook<BattleVictoryEvent>>()
+    private val levelUpHooks = CopyOnWriteArrayList<Hook<LevelUpEvent>>()
+    private val evolutionHooks = CopyOnWriteArrayList<Hook<EvolutionEvent>>()
+    private val eggHatchHooks = CopyOnWriteArrayList<Hook<HatchEggEvent>>()
 
     /** Registers a hook to be triggered when a Pokémon is caught. */
     fun registerCatchHook(hook: Hook<Pokemon>) = catchHooks.add(hook)
