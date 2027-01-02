@@ -443,7 +443,17 @@ All 102 entries of `CobblemonEvents`: 24 have an event hook, 11 are used by anot
 - [x] ~~**Fixed messages in `LuxBattleBuilder` and `BattleManager`**~~ **Fixed 2026-12-28:** `tryStartAgainst*` returns Cobblemon's `BattleStartResult` and `runTurnSafely` returns `TurnResult`. The methods that send messages are deprecated.
 - [x] ~~**Boss damage scoreboard: fixed text and top 5**~~ **Fixed 2026-12-28:** `BossDamageListener.scoreboardLines` and `scoreboardLineFormat`.
 - [x] ~~**Boss minions: fixed 0.8 scale**~~ **Fixed 2026-12-28:** `summonMinions` takes a `scale`.
-- [ ] **In 2.0:** move `gts/` to an optional module, and remove the deprecated API above.
+- [ ] **In 2.0:** remove `gts/` from LuxAPI (to be built as a standalone Cobblemon mod) and remove the deprecated API above.
+
+## 🟡 Phase 28: GUI Engine Uplift v2 (planned 2027-01-02)
+*Goal: close the remaining cross-platform GUI gaps needed for production sidemods (such as a standalone GTS, shop, or auction house) without introducing any Mixin.*
+- [x] **28.1 `GuiItem` visual options (`amount`, `glowing`, `skullTexture`):** add cross-platform `amount` (1..64), `glowing` (enchant glint), and `skullTexture` (base64 skin texture) to `commons/gui/GuiItem` and DSL `item(...)`, rendered on `fabric`, `neoforge`, `bukkit` and recorded in `testing`. **Done 2027-01-02:** fluent `amount(1..64)`, `glowing()`, `skullTexture(base64)` on `GuiItem`, rendered on Fabric, NeoForge and Bukkit with unit tests.
+- [ ] **28.2 In-place slot & page updates (`removeItem`, `clear`, `replaceItems`, `PaginatedGui.setPagedItems`):** allow removing/clearing slots, replacing static items in-place without sending a new open-screen packet, and replacing paged items live (for filter, sort, and live removal) while keeping each viewer's page clamped in bounds and refreshing all viewers.
+- [x] **28.3 Cooldown feedback:** add an optional `onCooldown: ((LuxPlayer, Long) -> Unit)?` callback to `GuiItem.cooldown(millis, onCooldown)` so consumers can notify players with remaining time instead of failing silently. **Done 2027-01-02:** overload `GuiItem.cooldown(millis, onCooldown)` wired in `AbstractGui.click` with unit test.
+- [ ] **28.4 Player inventory clicks (`onPlayerInventoryClick`):** add an opt-in handler on `GuiBuilder` / `AbstractGui` that receives clicks on the player's own inventory slots while the GUI is open (slot index, click type, cancelled by default) across `fabric`, `neoforge`, `bukkit` and `testing`.
+- [ ] **28.5 Idle open (`Gui.openWhenIdle(player, timeoutMillis)`):** wait until the player has no other container open before opening the GUI (equivalent to GooeyLibs' `openUIPassively`, without Mixins), cancelling automatically on timeout, disconnect, or a newer `openWhenIdle` call.
+- [ ] **28.6 Text input (`GuiScreens.textInput`):** cross-platform text prompt helper (closes any open GUI, prompts the player, captures the next chat line via `PlayerChatEvent` without broadcasting it, supports cancel keyword and timeout, and delivers the result on the server thread).
+- [ ] **28.7 Docs & live checks:** unit tests on `commons`/`fabric`/`neoforge`/`bukkit`/`testing`, update `guides/guis.md`, and live check with real Fabric, NeoForge and Spigot clients.
 
 ## ⚪ Phase 25: Backlog, Deferred by Decision (2026-11-03)
 *Deliberately not scheduled. Revisit only when a real consumer asks.*
