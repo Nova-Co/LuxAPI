@@ -46,7 +46,10 @@ class BukkitGuiFlowTest {
             val itemFactory = mock<ItemFactory>()
             whenever(server.logger).thenReturn(Logger.getLogger("test"))
             whenever(server.itemFactory).thenReturn(itemFactory)
-            whenever(itemFactory.getItemMeta(any())).thenAnswer { mock<ItemMeta>() }
+            whenever(itemFactory.getItemMeta(any())).thenAnswer {
+                mock<ItemMeta>().also { m -> whenever(m.clone()).thenReturn(m) }
+            }
+            whenever(itemFactory.asMetaFor(any<ItemMeta>(), any<Material>())).thenAnswer { it.getArgument<ItemMeta>(0) }
             whenever(itemFactory.isApplicable(any<ItemMeta>(), any<Material>())).thenReturn(true)
             whenever(server.createInventory(anyOrNull(), any<Int>(), any<String>())).thenAnswer { call ->
                 fakeInventory(call.getArgument(0), call.getArgument(1))
@@ -258,6 +261,16 @@ class BukkitGuiFlowTest {
 
         verify(viewer.native, never()).updateInventory()
         verify(viewer.playerInventory, never()).setItemInOffHand(any())
+    }
+
+    @Test
+    fun `amount and glowing reach the bukkit item`() {
+        val item = GuiItem("minecraft:diamond").amount(9).glowing()
+        val gui = BukkitGui("Visual", 1, mapOf(0 to item))
+        val stack = gui.inventory.getItem(0)!!
+
+        assertEquals(9, stack.amount)
+        verify(stack.itemMeta!!).setEnchantmentGlintOverride(true)
     }
 
     @Test

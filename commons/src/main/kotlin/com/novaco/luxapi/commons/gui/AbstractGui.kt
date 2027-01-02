@@ -173,7 +173,10 @@ abstract class AbstractGui<S : Any>(
         val itemPage = if (slot in cells) pageBefore else 0
 
         val cooldownKey = CooldownKey(player.uniqueId, slot, itemPage)
-        if (item.cooldownMillis > 0 && cooldowns.isOnCooldown(cooldownKey)) return false
+        if (item.cooldownMillis > 0 && cooldowns.isOnCooldown(cooldownKey)) {
+            item.onCooldownHandler?.invoke(player, cooldowns.remainingMillis(cooldownKey))
+            return false
+        }
         if (item.isSingleClick && !session.spentCells.add(slot to itemPage)) return false
         if (item.cooldownMillis > 0) cooldowns.setCooldown(cooldownKey, item.cooldownMillis)
 

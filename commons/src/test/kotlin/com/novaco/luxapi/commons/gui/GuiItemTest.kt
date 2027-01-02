@@ -73,4 +73,27 @@ class GuiItemTest {
         assertEquals(nativeStack, item.stack)
         assertEquals("Custom", item.displayName)
     }
+
+    @Test
+    fun `visual options and cooldown feedback are stored and copied by withHandler`() {
+        val item = GuiItem("minecraft:player_head")
+            .amount(12)
+            .glowing()
+            .skullTexture("base64tex")
+            .cooldown(500) { _, _ -> }
+
+        val copied = item.withHandler { }
+
+        assertEquals(12, copied.amount)
+        assertTrue(copied.isGlowing)
+        assertEquals("base64tex", copied.skullTexture)
+        assertEquals(500L, copied.cooldownMillis)
+        assertNotNull(copied.onCooldownHandler)
+    }
+
+    @Test
+    fun `amount rejects values outside 1 to 64`() {
+        assertThrows(IllegalArgumentException::class.java) { GuiItem("minecraft:stone").amount(0) }
+        assertThrows(IllegalArgumentException::class.java) { GuiItem("minecraft:stone").amount(65) }
+    }
 }

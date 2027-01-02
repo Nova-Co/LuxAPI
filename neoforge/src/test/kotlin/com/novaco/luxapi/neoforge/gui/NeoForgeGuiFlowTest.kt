@@ -261,4 +261,15 @@ class NeoForgeGuiFlowTest {
 
         assertEquals(42, gui.container.getItem(0).get(DataComponents.CUSTOM_MODEL_DATA)?.value())
     }
+
+    @Test
+    fun `amount, glowing and skullTexture reach the native item`() {
+        val item = GuiItem("minecraft:player_head").amount(7).glowing().skullTexture("abc123")
+        val gui = NeoForgeGui("Visual", 1, mapOf(0 to item))
+        val stack = gui.container.getItem(0)
+
+        assertEquals(7, stack.count)
+        assertEquals(true, stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
+        assertEquals("abc123", stack.get(DataComponents.PROFILE)?.properties()?.get("textures")?.firstOrNull()?.value())
+    }
 }

@@ -1,5 +1,7 @@
 package com.novaco.luxapi.fabric.gui
 
+import com.mojang.authlib.properties.Property
+import com.mojang.authlib.properties.PropertyMap
 import com.novaco.luxapi.commons.gui.AbstractGui
 import com.novaco.luxapi.commons.gui.GuiItem
 import com.novaco.luxapi.commons.gui.GuiPane
@@ -13,6 +15,8 @@ import net.minecraft.world.SimpleContainer
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomModelData
 import net.minecraft.world.item.component.ItemLore
+import net.minecraft.world.item.component.ResolvableProfile
+import java.util.Optional
 
 /**
  * The Fabric side of a GUI: draws items on a native container and opens it. Paging, clicks and
@@ -72,6 +76,10 @@ open class FabricGui @JvmOverloads constructor(
             ItemStack(BuiltInRegistries.ITEM.get(resourceLocation))
         }
 
+        if (guiItem.amount != 1) {
+            itemStack.count = guiItem.amount
+        }
+
         if (guiItem.displayName.isNotEmpty()) {
             itemStack.set(DataComponents.CUSTOM_NAME, TextUtils.format(guiItem.displayName))
         }
@@ -83,6 +91,19 @@ open class FabricGui @JvmOverloads constructor(
 
         if (guiItem.customModelData != 0) {
             itemStack.set(DataComponents.CUSTOM_MODEL_DATA, CustomModelData(guiItem.customModelData))
+        }
+
+        if (guiItem.isGlowing) {
+            itemStack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
+        }
+
+        guiItem.skullTexture?.let { base64 ->
+            val properties = PropertyMap()
+            properties.put("textures", Property("textures", base64))
+            itemStack.set(
+                DataComponents.PROFILE,
+                ResolvableProfile(Optional.empty(), Optional.empty(), properties)
+            )
         }
 
         return itemStack

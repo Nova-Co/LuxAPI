@@ -1,5 +1,6 @@
 package com.novaco.luxapi.bukkit.gui
 
+import com.novaco.luxapi.bukkit.item.BukkitItemBuilder
 import com.novaco.luxapi.commons.extensions.colorize
 import com.novaco.luxapi.commons.gui.AbstractGui
 import com.novaco.luxapi.commons.gui.GuiItem
@@ -10,6 +11,8 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.SkullMeta
+import java.util.UUID
 
 /**
  * The Bukkit side of a GUI: draws items on a native [Inventory] and opens it. Paging, clicks and
@@ -70,6 +73,10 @@ open class BukkitGui @JvmOverloads constructor(
             ItemStack(material)
         }
 
+        if (guiItem.amount != 1) {
+            itemStack.amount = guiItem.amount
+        }
+
         val meta = itemStack.itemMeta
         if (meta != null) {
             if (guiItem.displayName.isNotEmpty()) {
@@ -80,6 +87,21 @@ open class BukkitGui @JvmOverloads constructor(
             }
             if (guiItem.customModelData != 0) {
                 meta.setCustomModelData(guiItem.customModelData)
+            }
+            if (guiItem.isGlowing) {
+                meta.setEnchantmentGlintOverride(true)
+            }
+            val skullMeta = meta as? SkullMeta
+            val texture = guiItem.skullTexture
+            if (skullMeta != null && texture != null) {
+                BukkitItemBuilder.parseSkin(texture)?.let { (url, model) ->
+                    val profile = Bukkit.createPlayerProfile(UUID.nameUUIDFromBytes(url.toString().toByteArray()))
+                    try {
+                        profile.setTextures(profile.textures.apply { setSkin(url, model) })
+                        skullMeta.ownerProfile = profile
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
             }
             itemStack.itemMeta = meta
         }

@@ -1,5 +1,7 @@
 package com.novaco.luxapi.commons.gui
 
+import com.novaco.luxapi.commons.player.LuxPlayer
+
 /**
  * Represents a functional item displayed within a graphical user interface.
  *
@@ -41,9 +43,34 @@ class GuiItem private constructor(
     }
 
     /**
+     * Stack size displayed for this item, from 1 to 64. Defaults to 1.
+     */
+    var amount: Int = 1
+        private set
+
+    /**
+     * Whether the item displays the enchantment glint effect.
+     */
+    var isGlowing: Boolean = false
+        private set
+
+    /**
+     * Base64 skin texture value applied when the item is a player head, or null if none.
+     */
+    var skullTexture: String? = null
+        private set
+
+    /**
      * How long a player must wait between two clicks on this item, in milliseconds. 0 means no wait.
      */
     var cooldownMillis: Long = 0
+        private set
+
+    /**
+     * Optional callback invoked when a player clicks this item while its cooldown is still active,
+     * receiving the player and the remaining time in milliseconds.
+     */
+    var onCooldownHandler: ((LuxPlayer, Long) -> Unit)? = null
         private set
 
     /**
@@ -59,12 +86,52 @@ class GuiItem private constructor(
         private set
 
     /**
+     * Sets the stack size displayed for this item.
+     *
+     * @param count Stack size from 1 to 64.
+     */
+    fun amount(count: Int): GuiItem {
+        require(count in 1..64) { "The item amount must be between 1 and 64" }
+        amount = count
+        return this
+    }
+
+    /**
+     * Controls whether this item displays the enchantment glint effect.
+     */
+    fun glowing(glowing: Boolean = true): GuiItem {
+        isGlowing = glowing
+        return this
+    }
+
+    /**
+     * Sets a base64 skin texture value for a player head item.
+     * Ignored when the underlying item is not a player head or the value is not a valid skin.
+     */
+    fun skullTexture(base64Texture: String): GuiItem {
+        skullTexture = base64Texture
+        return this
+    }
+
+    /**
      * Ignores further clicks by the same player for [millis] milliseconds. The wait belongs to the
      * GUI this item is in, so it also holds when that same GUI is closed and opened again.
      */
     fun cooldown(millis: Long): GuiItem {
         require(millis >= 0) { "The cooldown must not be negative" }
         cooldownMillis = millis
+        onCooldownHandler = null
+        return this
+    }
+
+    /**
+     * Ignores further clicks by the same player for [millis] milliseconds and calls [onCooldown]
+     * with the player and the remaining milliseconds whenever a click is blocked by the cooldown.
+     */
+    fun cooldown(millis: Long, onCooldown: (LuxPlayer, Long) -> Unit): GuiItem {
+        require(millis >= 0) { "The cooldown must not be negative" }
+        cooldownMillis = millis
+        onCooldownHandler = onCooldown
         return this
     }
 
@@ -92,8 +159,13 @@ class GuiItem private constructor(
      */
     internal fun withHandler(handler: (GuiClickEvent) -> Unit): GuiItem {
         val copy = GuiItem(material, stack, displayName, lore, customModelData)
+        copy.amount = amount
+        copy.isGlowing = isGlowing
+        copy.skullTexture = skullTexture
         copy.cooldownMillis = cooldownMillis
+        copy.onCooldownHandler = onCooldownHandler
         copy.isSingleClick = isSingleClick
+        copy.isAsync = isAsync
         copy.clickHandler = handler
         return copy
     }

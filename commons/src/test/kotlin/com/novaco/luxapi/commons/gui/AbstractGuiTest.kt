@@ -348,4 +348,27 @@ class AbstractGuiTest {
 
         assertTrue(gui.surface.isEmpty())
     }
+
+    @Test
+    fun `clicking an item on cooldown invokes its cooldown callback with remaining time`() {
+        var clicks = 0
+        var blockedPlayer: LuxPlayer? = null
+        var remaining = -1L
+        val item = GuiItem("clock")
+            .onClick { clicks++ }
+            .cooldown(1_000L) { p, ms ->
+                blockedPlayer = p
+                remaining = ms
+            }
+        val gui = TestGui("Cooldown", 1, mapOf(0 to item))
+        val player = FakeLuxPlayer()
+        gui.open(player)
+
+        gui.click(player, 0, ClickType.LEFT)
+        gui.click(player, 0, ClickType.LEFT)
+
+        assertEquals(1, clicks)
+        assertSame(player, blockedPlayer)
+        assertTrue(remaining in 1..1_000L)
+    }
 }
