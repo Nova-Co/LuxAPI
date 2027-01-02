@@ -26,7 +26,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 
 ### Added
 
-- A shared GUI engine with a `gui(...) { }` DSL, panes and ready-made `GuiScreens`.
+- A shared GUI engine with a `gui(...) { }` DSL, panes, in-place slot/page updates, `onPlayerInventoryClick`, `openWhenIdle`, item `amount`/`glowing`/`skullTexture`, cooldown feedback, and ready-made `GuiScreens` (including `textInput`).
 - `Attributes`, which saves plain Kotlin classes without SQL, plus H2, Redis and custom database dialects.
 - Upgrade steps for the saved data of `Attributes`.
 - Nested sub-commands, `@Arg`, `@Async`, more argument types and translatable messages.
