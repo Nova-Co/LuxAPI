@@ -11,8 +11,6 @@ Players, commands, GUIs and data work the same way on Fabric, NeoForge and Bukki
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/4b03f29fdb4f4e278523332a0861fef8)](https://app.codacy.com/gh/Nova-Co/LuxAPI/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)
-![Cobblemon 1.8.4](https://img.shields.io/badge/Cobblemon-1.8.4-red)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
 ![Kotlin 2.1.10](https://img.shields.io/badge/Kotlin-2.1.10-blueviolet)
 
@@ -85,28 +83,26 @@ Everything is optional except `commons`.
 
 ## Installation
 
-**Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4. Its NeoForge client does not start on NeoForge 21.1.192 or older, because those versions bundle MixinExtras 0.4.1. Use 21.1.197 or newer on the client.
+![Fabric 1.21.1](https://img.shields.io/badge/Fabric-1.21.1-dbcaab?style=for-the-badge&logo=curseforge&logoColor=black)
+![NeoForge 1.21.1](https://img.shields.io/badge/NeoForge-1.21.1-e08328?style=for-the-badge&logo=curseforge&logoColor=white)
+![Bukkit 1.21.1](https://img.shields.io/badge/Bukkit-1.21.1-4CAF50?style=for-the-badge)
+![Cobblemon 1.8.4](https://img.shields.io/badge/Cobblemon-1.8.4-cb303c?style=for-the-badge&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAFMUlEQVR42l2Ua0xTdxjGn%2F85p6elhQIiNykXUbHCLlEUWBiXKCJbHHM6mRjn0Ew347LNmZksLiHu25LNaLbEbM44PygRkiVuS3RTE%2BuVGBiUW4GWS0ul9EJP7z29nP%2FZh6EzPl%2FevG%2BePO%2BXJz8WL6izs5NpbGwkBsNdeelUCCANQPAFK3k2CXm2kRfiGOAUfWrU5aw681pd%2FUGP25OcmZq87Be8f7Asr48nIq6AKHQRQgAQyDIFgLLCrMIQ%2B%2F%2B3SgXQJelyS09UlK8%2FSyhzdM8HHa3vdbzPp2qzVRMmc9XadWX7Pv7ieIuC0%2BwKCL6EP%2Bi9B8gpK3X683V1LRf8gcBGDgAa0MAaiCGhyyn9cvvOXd9ue6sV506fxZp1FdTjdJOJsUlwnEJu3t6KwpIiiVOmMiyr%2BKZmU9N%2BQqDc0fZuyYLDiweG230sAGKFlQJsU1Hh6h8Of36M9wt%2BacI0hRHjEJORuYL4BS8JB7ykqLSc3Lx%2Bm50aH2H2HtjPNDS1LKeyKkPBq6Ubv%2Fc4Z%2B2mfRwAeXla%2Fmc79rSfcTxZkC799DPhVcu4cDgKq8WIWNCHxaAfwYCAXsMtWCyTqK6twfpN1XI0EpBdLldydMjIB4TFXwC4OQDZpWvXdW5rfZtKySS5cvEKGe6%2FByolIUlJ%2FGMeRYmCRybD4l7%2FfWgkCQtz85izPiGJeIwU6HIZFU9hNUsOAIQDoCkoLNZotRrG2G%2BU8wpKYLdOwrVgB8sr8aE2Eye0yyBTCd%2BF%2FbgiRjA0OgC2W43s%2FALwvASP2w2OV2gAyAyAyLzdNtd7vx%2B9D42yeXwMIZ8XgXgCx%2FlMnM7SIez3QUow%2BD6rBL9qs5EDwGqzQAz7ZH15ORMMhBAI%2BYYAgAUQjociK22z1hpRFCXBM8f4BA869h8Cl5MHw8gIBja8DIM2DV53AHXqdCxG%2FRggMqgowuX0MGI0jHHzwNcA%2FFwKn9ba2Lz9aEPzVnrt6lXOMeeFDIKmxibkFZfgVNiLNza%2FiWGLGTcifVDOmMEreIihALw0IbE8y82axy8CDfMNAMcoWXVRZU0Vp6%2FQyzX1W5GWng2AIhgOQsOy0BIGNvMkRI8btkUnfPEYUgkDChlKVQpRKtVISPQhYEiGECJMksaTToeThEOibJmcBiAjmUjA5xWQl5%2BLjgMfgVNxSFOrUfzqBlzLzMDjhAiaSGJZ1nI5b4VOlpIxHQCgEmA5ibG73a6qYCC2cmJ0kMbECFGlqNHbex8My6OxfjNer20ApRQZ2kyYBQ%2FuzliQwrF4ZWM1Zi1TjOB1ng%2BLoWGHw8GwCSRCFPHfHFbb3votm9Prt7TIXm%2BEuF12%2FP3XnxifHMeaNWUwjZvQdfUSJsaMSEvRoLRML%2BsrKjA3OxM0mQe%2FAuAHAK67u5tta2sLvFS7aWFne3uxy%2BmJKVUapUKhQn5BIQx3b6G%2FvxdUpojFYlCp1MjNz8Peg4fphR%2FPsWPG3mMAbEuNkVhXj4u1wopoJBm2TluaE3FZbbdO0KraOmRllyIWE6FJTSElq%2FTwCwIOHDlCxTiR7ty8zilVisWJ6eGTAHxL1JLZ%2F8AAhKP%2BYYvF1DXc1xdYoStsPPTpJ8TxxEWmLVNkZ%2Fs7dPXaSmqz2qFNz2BiMcIMDzx6NDTW20wImV3iqvy02E%2FFEEKEuCTeoXEadc7PV%2FsEtzg5NpjkWFYpRqPMnHWWjA0%2BfiB4HaZ4PHLSHxRGljLoixh%2FFrobu0kPeiQAOgBMcW4xEwzG6jklq%2BIVbNjusl1%2B3v98GAD8C%2BifgT9SlCcDAAAAAElFTkSuQmCC)
 
-LuxAPI is published on **Maven Central** under `io.github.nova-co` (latest: `1.11.0`). Add `mavenCentral()` to your repositories.
+**Repository:** `mavenCentral()` · **Group:** `io.github.nova-co` · **Version:** `1.11.0`
 
-### Mods (Fabric and NeoForge)
+### Fabric & NeoForge (Jar-in-Jar)
 
-Put the LuxAPI jars into your jar as they are, with the `include` of Loom or Architectury Loom. The loader then keeps one copy of LuxAPI for all mods on the server. [`examples/daily-reward`](examples/daily-reward) is a complete mod for both loaders that does this.
-
-> **Test with the finished jar** in the `mods` folder of a server. On NeoForge, `runServer` and `runClient` do not find LuxAPI with this setup.
-
-> **Do not unpack LuxAPI into your jar** with a shading plugin. On NeoForge the server does not start as soon as two mods do that. Nesting the jars on NeoForge needs LuxAPI 1.11.0 or newer.
-
-LuxAPI needs these libraries, and `include` does not add them by itself:
+Nest LuxAPI with Loom's `include` — **do not shade/unpack** (two shaded mods will fail to boot on NeoForge). See [`examples/daily-reward`](examples/daily-reward) for a complete working setup.
 
 ```groovy
+def luxVersion = '1.11.0'
 def luxLibraries = [
         'org.spongepowered:configurate-yaml:4.1.2',
         'org.spongepowered:configurate-core:4.1.2',
         'org.yaml:snakeyaml:1.28',
         'io.leangen.geantyref:geantyref:1.3.15',
-        'com.zaxxer:HikariCP:5.1.0',
-        'org.xerial:sqlite-jdbc:3.45.1.0'
+        'com.zaxxer:HikariCP:5.1.0',           // optional: only with database
+        'org.xerial:sqlite-jdbc:3.45.1.0'      // optional: only with database
 ]
 ```
 
@@ -115,26 +111,21 @@ def luxLibraries = [
 
 ```groovy
 dependencies {
-    modImplementation("io.github.nova-co:fabric:1.11.0") { transitive = false }
-    implementation("io.github.nova-co:core:1.11.0:official") { transitive = false }
-    implementation("io.github.nova-co:cobblemon:1.11.0:official") { transitive = false }
-    implementation("io.github.nova-co:commons:1.11.0") { transitive = false }
-    implementation("io.github.nova-co:database:1.11.0") { transitive = false }
+    modImplementation("io.github.nova-co:fabric:$luxVersion") { transitive = false }
+    implementation("io.github.nova-co:core:$luxVersion:official") { transitive = false }
+    implementation("io.github.nova-co:cobblemon:$luxVersion:official") { transitive = false }
+    implementation("io.github.nova-co:commons:$luxVersion") { transitive = false }
+    implementation("io.github.nova-co:database:$luxVersion") { transitive = false }
 
-    include "io.github.nova-co:fabric:1.11.0"
-    include "io.github.nova-co:core:1.11.0"
-    include "io.github.nova-co:cobblemon:1.11.0"
-    include "io.github.nova-co:commons:1.11.0"
-    include "io.github.nova-co:database:1.11.0"
+    include "io.github.nova-co:fabric:$luxVersion"
+    include "io.github.nova-co:core:$luxVersion"
+    include "io.github.nova-co:cobblemon:$luxVersion"
+    include "io.github.nova-co:commons:$luxVersion"
+    include "io.github.nova-co:database:$luxVersion"
 
-    luxLibraries.each {
-        implementation it
-        include it
-    }
+    luxLibraries.each { implementation it; include it }
 }
 ```
-
-You compile against the `official` jars of `core` and `cobblemon`, but nest the ones without a classifier: those have the class names that Fabric uses at runtime.
 
 </details>
 
@@ -143,54 +134,36 @@ You compile against the `official` jars of `core` and `cobblemon`, but nest the 
 
 ```groovy
 dependencies {
-    modImplementation("io.github.nova-co:neoforge:1.11.0") { transitive = false }
-    implementation("io.github.nova-co:core:1.11.0:official") { transitive = false }
-    implementation("io.github.nova-co:cobblemon:1.11.0:official") { transitive = false }
-    implementation("io.github.nova-co:commons:1.11.0") { transitive = false }
-    implementation("io.github.nova-co:database:1.11.0") { transitive = false }
+    modImplementation("io.github.nova-co:neoforge:$luxVersion") { transitive = false }
+    implementation("io.github.nova-co:core:$luxVersion:official") { transitive = false }
+    implementation("io.github.nova-co:cobblemon:$luxVersion:official") { transitive = false }
+    implementation("io.github.nova-co:commons:$luxVersion") { transitive = false }
+    implementation("io.github.nova-co:database:$luxVersion") { transitive = false }
 
-    include "io.github.nova-co:neoforge:1.11.0"
-    include "io.github.nova-co:core:1.11.0:official"
-    include "io.github.nova-co:cobblemon:1.11.0:official"
-    include "io.github.nova-co:commons:1.11.0"
-    include "io.github.nova-co:database:1.11.0"
+    include "io.github.nova-co:neoforge:$luxVersion"
+    include "io.github.nova-co:core:$luxVersion:official"
+    include "io.github.nova-co:cobblemon:$luxVersion:official"
+    include "io.github.nova-co:commons:$luxVersion"
+    include "io.github.nova-co:database:$luxVersion"
 
-    luxLibraries.each {
-        implementation it
-        include it
-    }
+    luxLibraries.each { implementation it; include it }
 }
 ```
 
-</details>
-
-<details>
-<summary><b>Details: what goes into the jar</b></summary>
-
-| Nested | Fabric | NeoForge |
-|---|---|---|
-| `commons`, `database` | yes | yes |
-| `core`, `cobblemon` | the default jar | the `official` jar |
-| Platform module | `fabric`, which brings `fabric-permissions-api` | `neoforge` |
-| `configurate-yaml`, `configurate-core`, `snakeyaml`, `geantyref` | yes | yes |
-| `HikariCP`, `sqlite-jdbc` | yes | yes |
-
-- Leave out Kotlin, Gson, SLF4J and Fabric API. The game or other mods bring them.
-- A mod without saved data can leave out `database`, `HikariCP` and `sqlite-jdbc`. That saves about 13 MB.
-- If several mods nest different versions of LuxAPI, the newest one is used for all of them.
+> Client requires NeoForge 21.1.197+. Test with the built jar in a server's `mods/` folder (`runServer`/`runClient` do not load nested LuxAPI on NeoForge).
 
 </details>
 
-### Plugins (Bukkit)
+### Bukkit / Spigot / Paper
 
 ```groovy
 dependencies {
-    implementation "io.github.nova-co:commons:1.11.0"
-    implementation "io.github.nova-co:bukkit:1.11.0"
+    compileOnly "io.github.nova-co:commons:1.11.0"
+    compileOnly "io.github.nova-co:bukkit:1.11.0"
 }
 ```
 
-Shade both into your plugin jar.
+Load at runtime via `plugin.yml` `libraries:` (recommended), or shade and relocate `com.novaco.luxapi`.
 
 ## Quick start
 
