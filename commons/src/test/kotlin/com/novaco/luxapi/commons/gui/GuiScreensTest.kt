@@ -1,9 +1,15 @@
 package com.novaco.luxapi.commons.gui
 
 import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.event.EventBus
+import com.novaco.luxapi.commons.event.player.PlayerChatEvent
+import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
+import com.novaco.luxapi.commons.scheduler.LuxScheduler
 import com.novaco.luxapi.testing.FakeLuxPlayer
+import com.novaco.luxapi.testing.ManualScheduler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -12,18 +18,25 @@ import org.junit.jupiter.api.Test
 class GuiScreensTest {
 
     private lateinit var originalProvider: () -> PaginatedGuiBuilder
+    private lateinit var originalScheduler: () -> LuxScheduler
+    private lateinit var scheduler: ManualScheduler
     private val player = FakeLuxPlayer()
     private lateinit var builder: TestPagedBuilder
 
     @BeforeEach
     fun setup() {
         originalProvider = LuxAPI.paginatedGuiProvider
+        originalScheduler = LuxAPI.schedulerProvider
+        scheduler = ManualScheduler()
         LuxAPI.paginatedGuiProvider = { TestPagedBuilder().also { builder = it } }
+        LuxAPI.schedulerProvider = { scheduler }
     }
 
     @AfterEach
     fun tearDown() {
+        EventBus.clear()
         LuxAPI.paginatedGuiProvider = originalProvider
+        LuxAPI.schedulerProvider = originalScheduler
     }
 
     private fun clickItem(material: String) {
@@ -127,5 +140,63 @@ class GuiScreensTest {
 
         assertEquals(setOf("chat"), on)
         assertEquals("pvp:false", player.screen!!.items[0]?.material)
+    }
+
+    @Test
+    fun `textInput closes open gui, prompts player, captures next chat without broadcast and delivers on main thread`() {
+        TestGui("Shop", 1, emptyMap()).open(player)
+        val received = mutableListOf<String>()
+        var cancelled = 0
+
+        GuiScreens.textInput(player, "Enter price:", onCancel = { cancelled++ }) { _, text -> received += text }
+
+        assertNull(player.screen)
+        assertEquals(listOf("Enter price:"), player.messages)
+
+        val other = FakeLuxPlayer(name = "Misty")
+        val otherChat = PlayerChatEvent(other, "hello", recipients = mutableSetOf(player, other))
+        EventBus.fire(otherChat)
+        assertFalse(otherChat.isCancelled)
+
+        val reply = PlayerChatEvent(player, "2500", recipients = mutableSetOf(player, other))
+        EventBus.fire(reply)
+        assertTrue(reply.isCancelled)
+        assertTrue(received.isEmpty())
+
+        scheduler.tick(1)
+        assertEquals(listOf("2500"), received)
+        assertEquals(0, cancelled)
+
+        val followUp = PlayerChatEvent(player, "normal chat", recipients = mutableSetOf(player, other))
+        EventBus.fire(followUp)
+        assertFalse(followUp.isCancelled)
+    }
+
+    @Test
+    fun `textInput cancels on keyword, timeout, quit, or newer prompt`() {
+        var cancelled = 0
+        var inputs = 0
+        GuiScreens.textInput(player, "Search:", cancelKeyword = "cancel", onCancel = { cancelled++ }) { _, _ -> inputs++ }
+        val cancelChat = PlayerChatEvent(player, " CANCEL ", recipients = mutableSetOf(player))
+        EventBus.fire(cancelChat)
+        assertTrue(cancelChat.isCancelled)
+        scheduler.tick(1)
+        assertEquals(1, cancelled)
+        assertEquals(0, inputs)
+
+        GuiScreens.textInput(player, "Search:", timeoutMillis = 200L, onCancel = { cancelled++ }) { _, _ -> inputs++ }
+        scheduler.tick(4)
+        assertEquals(2, cancelled)
+
+        GuiScreens.textInput(player, "Search:", onCancel = { cancelled++ }) { _, _ -> inputs++ }
+        EventBus.fire(PlayerQuitEvent(player))
+        assertEquals(3, cancelled)
+
+        GuiScreens.textInput(player, "First:", onCancel = { cancelled++ }) { _, _ -> inputs++ }
+        GuiScreens.textInput(player, "Second:", onCancel = { cancelled++ }) { _, _ -> inputs++ }
+        assertEquals(4, cancelled)
+        EventBus.fire(PlayerChatEvent(player, "pikachu", recipients = mutableSetOf(player)))
+        scheduler.tick(1)
+        assertEquals(1, inputs)
     }
 }

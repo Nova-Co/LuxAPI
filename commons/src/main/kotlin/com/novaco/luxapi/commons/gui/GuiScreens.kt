@@ -1,6 +1,14 @@
 package com.novaco.luxapi.commons.gui
 
+import com.novaco.luxapi.commons.LuxAPI
+import com.novaco.luxapi.commons.event.EventBus
+import com.novaco.luxapi.commons.event.EventSubscription
+import com.novaco.luxapi.commons.event.player.PlayerChatEvent
+import com.novaco.luxapi.commons.event.player.PlayerQuitEvent
 import com.novaco.luxapi.commons.player.LuxPlayer
+import com.novaco.luxapi.commons.scheduler.LuxTask
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -22,6 +30,7 @@ data class ScreenButtons(
 object GuiScreens {
 
     private const val MAX_CONTENT_ROWS = 5
+    private val pendingInputs = ConcurrentHashMap<UUID, PendingTextInput>()
 
     /**
      * Asks a yes or no question.
@@ -160,6 +169,59 @@ object GuiScreens {
         }
     }) {}.also { it.open(player) }
 
+    /**
+     * Asks [player] to type a line of text in chat. Closes any open container first, sends
+     * [prompt], and captures the player's next chat message without broadcasting it.
+     *
+     * Every prompt ends exactly once on the main server thread: with [onInput] when the player
+     * replies, or with [onCancel] when they type [cancelKeyword] (case-insensitive), disconnect,
+     * let [timeoutMillis] elapse, or start another [textInput] prompt.
+     *
+     * @param prompt The message sent to the player when the prompt starts.
+     * @param cancelKeyword Word that cancels the prompt, matched case-insensitively. Pass `null` to disable.
+     * @param timeoutMillis How long to wait before cancelling. Pass `0` for no timeout.
+     */
+    fun textInput(
+        player: LuxPlayer,
+        prompt: String,
+        cancelKeyword: String? = "cancel",
+        timeoutMillis: Long = 30_000L,
+        onCancel: (LuxPlayer) -> Unit = {},
+        onInput: (LuxPlayer, String) -> Unit
+    ) {
+        require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
+        val uuid = player.uniqueId
+        pendingInputs.remove(uuid)?.cancel(player)
+
+        if (player.hasOpenContainer) player.closeInventory()
+        if (prompt.isNotEmpty()) player.sendMessage(prompt)
+
+        val pending = PendingTextInput(uuid, onCancel)
+        pendingInputs[uuid] = pending
+
+        pending.chatSub = EventBus.subscribe<PlayerChatEvent> { event ->
+            if (event.player.uniqueId != uuid) return@subscribe
+            if (!pending.finish()) return@subscribe
+            event.isCancelled = true
+            val cancelled = cancelKeyword != null && event.message.trim().equals(cancelKeyword, ignoreCase = true)
+            LuxAPI.getScheduler().run {
+                if (cancelled) onCancel(event.player) else onInput(event.player, event.message)
+            }
+        }
+
+        pending.quitSub = EventBus.subscribe<PlayerQuitEvent> { event ->
+            if (event.player.uniqueId != uuid) return@subscribe
+            pending.cancel(event.player)
+        }
+
+        if (timeoutMillis > 0L) {
+            val delayTicks = ((timeoutMillis + 49L) / 50L).coerceAtLeast(1L)
+            pending.timeoutTask = LuxAPI.getScheduler().runLater(delayTicks) {
+                pending.cancel(player)
+            }
+        }
+    }
+
     private fun <T> optionsScreen(
         title: String,
         options: List<T>,
@@ -192,6 +254,35 @@ object GuiScreens {
 
         fun closed(player: LuxPlayer) {
             if (given.compareAndSet(false, true)) onCancel(player)
+        }
+    }
+
+    private class PendingTextInput(
+        private val uuid: UUID,
+        private val onCancel: (LuxPlayer) -> Unit
+    ) {
+        private val done = AtomicBoolean()
+
+        @Volatile
+        var chatSub: EventSubscription? = null
+
+        @Volatile
+        var quitSub: EventSubscription? = null
+
+        @Volatile
+        var timeoutTask: LuxTask? = null
+
+        fun finish(): Boolean {
+            if (!done.compareAndSet(false, true)) return false
+            pendingInputs.remove(uuid, this)
+            chatSub?.unsubscribe()
+            quitSub?.unsubscribe()
+            timeoutTask?.cancel()
+            return true
+        }
+
+        fun cancel(player: LuxPlayer) {
+            if (finish()) onCancel(player)
         }
     }
 }
