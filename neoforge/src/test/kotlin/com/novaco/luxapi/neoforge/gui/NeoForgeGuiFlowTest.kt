@@ -294,4 +294,16 @@ class NeoForgeGuiFlowTest {
         assertEquals(Items.DIAMOND, viewer.inventory.getItem(0).item)
         assertEquals(Items.APPLE, viewer.inventory.getItem(9).item)
     }
+
+    @Test
+    fun `hasOpenContainer reflects whether containerMenu differs from inventoryMenu`() {
+        val viewer = Viewer()
+        assertTrue(viewer.lux.hasOpenContainer)
+
+        viewer.native.closeContainer()
+        assertFalse(viewer.lux.hasOpenContainer)
+
+        NeoForgeGui("Open", 1, emptyMap()).open(viewer.lux)
+        assertTrue(viewer.lux.hasOpenContainer)
+    }
 }

@@ -14,6 +14,7 @@ import org.bukkit.World
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.inventory.ItemStack
 import java.util.UUID
 
@@ -41,6 +42,13 @@ class BukkitLuxPlayer(private val bukkitPlayer: Player) : LuxPlayer {
 
     override val isOnline: Boolean
         get() = bukkitPlayer.isOnline
+
+    override val hasOpenContainer: Boolean
+        get() {
+            val top = bukkitPlayer.openInventory.topInventory
+            val type = top.type
+            return type != InventoryType.CRAFTING && type != InventoryType.CREATIVE
+        }
 
     override val location: Location
         get() = bukkitPlayer.location.let {

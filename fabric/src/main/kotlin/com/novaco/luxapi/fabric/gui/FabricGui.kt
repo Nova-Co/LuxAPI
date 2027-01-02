@@ -46,6 +46,9 @@ open class FabricGui @JvmOverloads constructor(
     override fun isShowing(player: LuxPlayer): Boolean =
         ((player.handle as? ServerPlayer)?.containerMenu as? LuxMenu)?.gui === this
 
+    override fun hasOpenContainer(player: LuxPlayer): Boolean =
+        (player.handle as? ServerPlayer)?.let { it.containerMenu !== it.inventoryMenu } ?: player.hasOpenContainer
+
     override fun show(player: LuxPlayer, surface: SimpleContainer) {
         val provider = LuxMenuProvider(TextUtils.format(title)) { id, inventory -> LuxMenu(id, inventory, this, surface) }
         (player.handle as ServerPlayer).openMenu(provider)

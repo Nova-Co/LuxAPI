@@ -9,6 +9,7 @@ import com.novaco.luxapi.commons.player.LuxPlayer
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
@@ -49,6 +50,12 @@ open class BukkitGui @JvmOverloads constructor(
     override fun isShowing(player: LuxPlayer): Boolean {
         val holder = (player.handle as? Player)?.openInventory?.topInventory?.holder as? LuxGuiHolder
         return holder?.gui === this
+    }
+
+    override fun hasOpenContainer(player: LuxPlayer): Boolean {
+        val top = (player.handle as? Player)?.openInventory?.topInventory ?: return false
+        val type = top.type
+        return type != InventoryType.CRAFTING && type != InventoryType.CREATIVE
     }
 
     override fun show(player: LuxPlayer, surface: Inventory) {

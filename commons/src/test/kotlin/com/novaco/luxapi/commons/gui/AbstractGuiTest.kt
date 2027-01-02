@@ -429,4 +429,64 @@ class AbstractGuiTest {
         assertTrue(gui.clickPlayerInventory(player, 5, ClickType.RIGHT))
         assertEquals(listOf(0 to ClickType.LEFT, 5 to ClickType.RIGHT), clicks)
     }
+
+    @Test
+    fun `openWhenIdle opens immediately when player has no open container`() {
+        val gui = TestGui("Idle", 1, emptyMap())
+        val player = FakeLuxPlayer()
+
+        gui.openWhenIdle(player)
+
+        assertTrue(gui.isViewing(player))
+        assertTrue(repeating().isEmpty())
+    }
+
+    @Test
+    fun `openWhenIdle waits until current container closes then opens`() {
+        val first = TestGui("First", 1, emptyMap())
+        val second = TestGui("Second", 1, emptyMap())
+        val player = FakeLuxPlayer()
+        first.open(player)
+
+        second.openWhenIdle(player, timeoutMillis = 500L)
+        scheduler.tick(3)
+        assertTrue(first.isViewing(player))
+        assertFalse(second.isViewing(player))
+
+        first.close(player)
+        scheduler.tick(1)
+        assertTrue(second.isViewing(player))
+        assertTrue(repeating().all { it.isCancelled })
+    }
+
+    @Test
+    fun `openWhenIdle cancels on timeout, disconnect, or newer openWhenIdle`() {
+        val blocker = TestGui("Blocker", 1, emptyMap())
+        val timedOut = TestGui("TimedOut", 1, emptyMap())
+        val p1 = FakeLuxPlayer()
+        blocker.open(p1)
+        timedOut.openWhenIdle(p1, timeoutMillis = 150L)
+        scheduler.tick(5)
+        blocker.close(p1)
+        scheduler.tick(2)
+        assertFalse(timedOut.isViewing(p1))
+
+        val p2 = FakeLuxPlayer()
+        blocker.open(p2)
+        timedOut.openWhenIdle(p2, timeoutMillis = 1_000L)
+        p2.isOnline = false
+        scheduler.tick(2)
+        assertFalse(timedOut.isViewing(p2))
+
+        val firstQueued = TestGui("FirstQueued", 1, emptyMap())
+        val secondQueued = TestGui("SecondQueued", 1, emptyMap())
+        val p3 = FakeLuxPlayer()
+        blocker.open(p3)
+        firstQueued.openWhenIdle(p3, timeoutMillis = 1_000L)
+        secondQueued.openWhenIdle(p3, timeoutMillis = 1_000L)
+        blocker.close(p3)
+        scheduler.tick(1)
+        assertFalse(firstQueued.isViewing(p3))
+        assertTrue(secondQueued.isViewing(p3))
+    }
 }

@@ -58,6 +58,9 @@ abstract class MinecraftLuxPlayer(serverPlayer: ServerPlayer) : LuxPlayer {
     override val isOnline: Boolean
         get() = !serverPlayer.hasDisconnected()
 
+    override val hasOpenContainer: Boolean
+        get() = serverPlayer.let { it.containerMenu !== it.inventoryMenu }
+
     override val location: Location
         get() = serverPlayer.let {
             Location(it.serverLevel().dimension().location().toString(), it.x, it.y, it.z, it.yRot, it.xRot)

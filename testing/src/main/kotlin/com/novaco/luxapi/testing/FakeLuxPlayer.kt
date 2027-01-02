@@ -83,6 +83,8 @@ class FakeLuxPlayer @JvmOverloads constructor(
 
     override var isOnline: Boolean = true
 
+    override val hasOpenContainer: Boolean get() = screen != null
+
     override val handle: Any get() = this
 
     override val position: Vector3D get() = location.position

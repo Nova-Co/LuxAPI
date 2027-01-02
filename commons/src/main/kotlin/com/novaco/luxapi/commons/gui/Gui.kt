@@ -13,6 +13,16 @@ interface Gui {
     fun open(player: LuxPlayer)
 
     /**
+     * Opens this GUI as soon as [player] has no other container open. If they are already idle, it
+     * opens immediately; otherwise it waits until their current container closes, cancelling
+     * automatically if [timeoutMillis] elapses, the player disconnects, or another GUI is opened or
+     * queued for them.
+     */
+    fun openWhenIdle(player: LuxPlayer, timeoutMillis: Long = 10_000L) {
+        open(player)
+    }
+
+    /**
      * Closes this graphical user interface for the specified player.
      */
     fun close(player: LuxPlayer)

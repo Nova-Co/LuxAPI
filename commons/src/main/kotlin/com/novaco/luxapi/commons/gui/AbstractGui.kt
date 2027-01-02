@@ -93,6 +93,11 @@ abstract class AbstractGui<S : Any>(
     protected abstract fun isShowing(player: LuxPlayer): Boolean
 
     /**
+     * True if [player] currently has any container screen open other than their own inventory.
+     */
+    protected open fun hasOpenContainer(player: LuxPlayer): Boolean = player.hasOpenContainer
+
+    /**
      * Opens a new native screen for [surface] without closing the current one first, which is
      * what keeps the player's cursor in place.
      */
@@ -111,6 +116,7 @@ abstract class AbstractGui<S : Any>(
     override fun open(player: LuxPlayer) {
         if (!canView(player)) return
         val viewer = player.handle
+        pendingIdleOpens.remove(viewer)?.cancel()
         if (viewer in closingViewers) {
             LuxAPI.getScheduler().run { open(player) }
             return
@@ -131,6 +137,45 @@ abstract class AbstractGui<S : Any>(
         repaint(session)
         if (sessions.size == 1) restartAnimations()
         show(player, session.surface)
+    }
+
+    override fun openWhenIdle(player: LuxPlayer, timeoutMillis: Long) {
+        require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
+        if (!canView(player)) return
+        val viewer = player.handle
+        pendingIdleOpens.remove(viewer)?.cancel()
+        if (!hasOpenContainer(player)) {
+            open(player)
+            return
+        }
+        val maxTicks = timeoutMillis / 50L
+        if (maxTicks <= 0L) return
+
+        var elapsedTicks = 0L
+        lateinit var task: LuxTask
+        task = LuxAPI.getScheduler().runRepeating(1L, 1L) {
+            if (pendingIdleOpens[viewer] !== task) {
+                task.cancel()
+                return@runRepeating
+            }
+            if (!canView(player)) {
+                pendingIdleOpens.remove(viewer, task)
+                task.cancel()
+                return@runRepeating
+            }
+            if (!hasOpenContainer(player)) {
+                pendingIdleOpens.remove(viewer, task)
+                task.cancel()
+                open(player)
+                return@runRepeating
+            }
+            elapsedTicks++
+            if (elapsedTicks >= maxTicks) {
+                pendingIdleOpens.remove(viewer, task)
+                task.cancel()
+            }
+        }
+        pendingIdleOpens[viewer] = task
     }
 
     override fun close(player: LuxPlayer) {
@@ -360,5 +405,6 @@ abstract class AbstractGui<S : Any>(
     private companion object {
         val logger = LoggerFactory.getLogger(AbstractGui::class.java)
         val closingViewers: MutableSet<Any> = ConcurrentHashMap.newKeySet()
+        val pendingIdleOpens = ConcurrentHashMap<Any, LuxTask>()
     }
 }

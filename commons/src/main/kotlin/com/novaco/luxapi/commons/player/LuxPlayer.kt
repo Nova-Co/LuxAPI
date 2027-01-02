@@ -55,6 +55,12 @@ interface LuxPlayer : CommandSender {
         get() = unsupported("isOnline")
 
     /**
+     * True if the player currently has a container screen open other than their own inventory.
+     */
+    val hasOpenContainer: Boolean
+        get() = false
+
+    /**
      * The world, coordinates and look direction of the player.
      */
     val location: Location

@@ -316,4 +316,14 @@ class BukkitGuiFlowTest {
             clicked
         )
     }
+
+    @Test
+    fun `openWhenIdle opens immediately when player has no open container`() {
+        val gui = BukkitGui("Idle", 1, emptyMap())
+        val viewer = Viewer()
+
+        gui.openWhenIdle(viewer.lux)
+
+        assertTrue(gui.isViewing(viewer.lux))
+    }
 }
