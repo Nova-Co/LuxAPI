@@ -4,13 +4,20 @@ import com.cobblemon.mod.common.Cobblemon
 import com.cobblemon.mod.common.api.npc.NPCClass
 import com.cobblemon.mod.common.api.npc.NPCPartyProvider
 import com.cobblemon.mod.common.api.npc.partyproviders.SimplePartyProvider
+import com.cobblemon.mod.common.api.storage.party.NPCPartyStore
 import com.cobblemon.mod.common.config.CobblemonConfig
 import com.cobblemon.mod.common.entity.npc.NPCEntity
 import com.novaco.luxapi.cobblemon.npc.NPCBuilder
+import com.novaco.luxapi.cobblemon.npc.manager.NPCManager
+import com.novaco.luxapi.cobblemon.util.LuxTags
+import com.novaco.luxapi.commons.player.LuxPlayer
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -23,8 +30,12 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doCallRealMethod
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 @Suppress("DEPRECATION")
 class NPCBuilderTest {
@@ -143,14 +154,102 @@ class NPCBuilderTest {
         assertSame(provider, NPCBuilder(mock()).party(provider).addPokemon("level=10").resolveParty())
     }
 
+    @Test
+    fun `dynamic party provider leaves entity party null so each battle rolls fresh`() {
+        val npc = npcEntity()
+        npc.npc = NPCClass()
+        val provider = mock<NPCPartyProvider>()
+        whenever(provider.isStatic).thenReturn(false)
+
+        NPCBuilder(mock()).party(provider).applyParty(npc)
+
+        assertSame(provider, npc.npc.party)
+        assertNull(npc.party)
+        verify(provider, never()).provide(any(), any(), any())
+    }
+
+    @Test
+    fun `static party provider populates entity party at spawn`() {
+        val npc = npcEntity()
+        npc.npc = NPCClass()
+        val store = mock<NPCPartyStore>()
+        val provider = mock<NPCPartyProvider>()
+        whenever(provider.isStatic).thenReturn(true)
+        whenever(provider.provide(eq(npc), any(), any())).thenReturn(store)
+
+        NPCBuilder(mock()).party(provider).applyParty(npc)
+
+        assertSame(provider, npc.npc.party)
+        assertSame(store, npc.party)
+    }
+
+    @Test
+    fun `spawn places and registers the npc when the world accepts it`() {
+        val level = mock<ServerLevel>()
+        val serverPlayer = mock<ServerPlayer>()
+        val spawner = mock<LuxPlayer>()
+        val npc = npcEntity()
+        val id = UUID.randomUUID()
+        val customId = "test_npc_$id"
+        whenever(spawner.handle).thenReturn(serverPlayer)
+        whenever(serverPlayer.serverLevel()).thenReturn(level)
+        whenever(serverPlayer.position()).thenReturn(Vec3(10.0, 64.0, 20.0))
+        whenever(serverPlayer.yRot).thenReturn(0f)
+        whenever(npc.uuid).thenReturn(id)
+        whenever(level.addFreshEntity(npc)).thenReturn(true)
+
+        try {
+            val spawned = NPCBuilder(spawner)
+                .id(customId)
+                .name("&aGuide")
+                .scale(1.5f)
+                .enableBattle()
+                .spawn { npc }
+
+            assertSame(npc, spawned)
+            verify(npc).setPos(10.0, 64.0, 22.0)
+            verify(npc).customName = Component.literal("§aGuide")
+            verify(npc).renderScale = 1.5f
+            verify(npc).setPersistenceRequired()
+            verify(npc).addTag(LuxTags.LOOK_AT_INTERACTOR)
+            assertTrue(customId in NPCManager.getRegisteredIds())
+        } finally {
+            NPCManager.unregisterNPC(customId)
+        }
+    }
+
+    @Test
+    fun `spawn returns null and skips registration when the world refuses the entity`() {
+        val level = mock<ServerLevel>()
+        val serverPlayer = mock<ServerPlayer>()
+        val spawner = mock<LuxPlayer>()
+        val npc = npcEntity()
+        val id = UUID.randomUUID()
+        val customId = "refused_npc_$id"
+        whenever(spawner.handle).thenReturn(serverPlayer)
+        whenever(serverPlayer.serverLevel()).thenReturn(level)
+        whenever(serverPlayer.position()).thenReturn(Vec3.ZERO)
+        whenever(serverPlayer.yRot).thenReturn(0f)
+        whenever(npc.uuid).thenReturn(id)
+        whenever(level.addFreshEntity(npc)).thenReturn(false)
+
+        val spawned = NPCBuilder(spawner).id(customId).spawn { npc }
+
+        assertNull(spawned)
+        assertFalse(customId in NPCManager.getRegisteredIds())
+    }
+
     private fun levelsOf(builder: NPCBuilder): List<Int?> =
         (builder.resolveParty() as SimplePartyProvider).pokemon.map { it.level }
 
     private fun npcEntity(): NPCEntity {
         val entity = mock<NPCEntity>()
         val npcField = NPCEntity::class.java.getDeclaredField("npc").apply { isAccessible = true }
+        val partyField = NPCEntity::class.java.getDeclaredField("party").apply { isAccessible = true }
         doAnswer { npcField.set(entity, it.getArgument(0)) }.whenever(entity).npc = any()
         doCallRealMethod().whenever(entity).npc
+        doAnswer { partyField.set(entity, it.getArgument(0)) }.whenever(entity).party = anyOrNull()
+        doCallRealMethod().whenever(entity).party
         doCallRealMethod().whenever(entity).battle = anyOrNull()
         doCallRealMethod().whenever(entity).battle
         doCallRealMethod().whenever(entity).getBattleConfiguration()

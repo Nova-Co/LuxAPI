@@ -172,14 +172,16 @@ class NPCBuilder(private val spawner: LuxPlayer) {
      * Constructs and spawns the NPC in the world in front of the spawner.
      * @return The spawned [NPCEntity], or null if spawning failed.
      */
-    fun spawn(): NPCEntity? {
+    fun spawn(): NPCEntity? = spawn { CobblemonEntities.NPC.create(it) }
+
+    internal fun spawn(createEntity: (net.minecraft.server.level.ServerLevel) -> NPCEntity?): NPCEntity? {
         val serverPlayer = spawner.handle as ServerPlayer
         val serverLevel = serverPlayer.serverLevel()
 
         val flatLookVector = Vec3.directionFromRotation(0.0f, serverPlayer.yRot)
         val spawnPos = serverPlayer.position().add(flatLookVector.scale(2.0))
 
-        val npcEntity = CobblemonEntities.NPC.create(serverLevel) ?: return null
+        val npcEntity = createEntity(serverLevel) ?: return null
 
         val baseClass = NPCClasses.getByIdentifier(ResourceLocation.parse(npcClassId))
             ?: NPCClasses.getByName("standard")
@@ -205,13 +207,8 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         npcEntity.yRot = serverPlayer.yRot + 180.0f
         npcEntity.yHeadRot = npcEntity.yRot
 
-        // Evaluate Party Assignment Priority
-        resolveParty()?.let { provider ->
-            npcEntity.npc.party = provider
-            npcEntity.party = provider.provide(npcEntity, npcEntity.level)
-        }
+        applyParty(npcEntity)
 
-        // Apply updated interaction states safely
         if (interactionConfiguration != null) npcEntity.interaction = interactionConfiguration
         if (registeredInteractionId != null) npcEntity.addTag(LuxTags.INTERACT_PREFIX + registeredInteractionId)
 
@@ -238,6 +235,17 @@ class NPCBuilder(private val spawner: LuxPlayer) {
         }
 
         return if (success) npcEntity else null
+    }
+
+    /**
+     * Applies the configured party provider to [npcEntity], populating its stored party only when
+     * the provider is static so dynamic pool providers roll fresh for each challenge.
+     */
+    internal fun applyParty(npcEntity: NPCEntity) {
+        resolveParty()?.let { provider ->
+            npcEntity.npc.party = provider
+            npcEntity.party = provider.takeIf { it.isStatic }?.provide(npcEntity, npcEntity.level)
+        }
     }
 
     /**
