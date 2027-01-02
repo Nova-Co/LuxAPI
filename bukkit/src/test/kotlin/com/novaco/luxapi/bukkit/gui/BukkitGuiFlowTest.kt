@@ -17,6 +17,7 @@ import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.InventoryView
 import org.bukkit.inventory.ItemFactory
 import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.PlayerInventory
 import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -69,18 +70,23 @@ class BukkitGuiFlowTest {
 
     private inner class Viewer {
         val native: Player = mock()
+        val playerInventory: PlayerInventory = mock()
+        val offhandItem: ItemStack = mock()
         val lux get() = BukkitLuxPlayer(native)
         var top: Inventory? = null
 
         init {
             whenever(native.uniqueId).thenReturn(UUID.randomUUID())
             whenever(native.isOnline).thenReturn(true)
+            whenever(native.inventory).thenReturn(playerInventory)
+            whenever(playerInventory.itemInOffHand).thenReturn(offhandItem)
             whenever(native.openInventory).thenAnswer { view() }
             whenever(native.openInventory(any<Inventory>())).thenAnswer { call ->
                 closeCurrent()
                 top = call.getArgument(0)
                 view()
             }
+            doAnswer { closeCurrent(); null }.whenever(native).closeInventory()
         }
 
         private fun view(): InventoryView {
@@ -217,6 +223,41 @@ class BukkitGuiFlowTest {
 
         assertFalse(gui.hasViewers())
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun `an offhand swap the gui blocks resends the offhand slot`() {
+        val gui = BukkitGui("Safe", 1, mapOf(0 to GuiItem("minecraft:diamond")))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        assertTrue(viewer.click(0, ClickType.SWAP_OFFHAND, InventoryAction.HOTBAR_SWAP))
+
+        verify(viewer.playerInventory).setItemInOffHand(viewer.offhandItem)
+    }
+
+    @Test
+    fun `a blocked click that closes the gui resends the player inventory`() {
+        val gui = BukkitGui("Close", 1, mapOf(0 to GuiItem("minecraft:barrier").onClick { it.gui.close(it.player) }))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        assertTrue(viewer.click(0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY))
+
+        verify(viewer.native).updateInventory()
+    }
+
+    @Test
+    fun `a blocked click while the gui stays open sends no extra inventory sync`() {
+        val gui = BukkitGui("Safe", 1, mapOf(0 to GuiItem("minecraft:diamond")))
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        assertTrue(viewer.click(0, ClickType.LEFT))
+        assertTrue(viewer.click(0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY))
+
+        verify(viewer.native, never()).updateInventory()
+        verify(viewer.playerInventory, never()).setItemInOffHand(any())
     }
 
     @Test

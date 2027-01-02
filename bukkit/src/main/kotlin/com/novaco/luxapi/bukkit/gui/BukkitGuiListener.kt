@@ -31,6 +31,9 @@ class BukkitGuiListener(private val plugin: Plugin) : Listener {
     /**
      * Sends clicks on the GUI's own slots to the GUI, and cancels clicks in the player's inventory
      * that would move items into or out of it.
+     *
+     * The client shows the result of a click before the server answers. When a blocked click swaps
+     * with the offhand or closes the menu, the player's inventory is sent again so no ghost item remains.
      */
     @EventHandler
     fun onClick(event: InventoryClickEvent) {
@@ -48,7 +51,16 @@ class BukkitGuiListener(private val plugin: Plugin) : Listener {
         event.isCancelled = true
         if (event.click == NativeClickType.DOUBLE_CLICK) return
         val player = event.whoClicked as? Player ?: return
-        event.isCancelled = !gui.click(BukkitLuxPlayer(player), slot, mapClickType(event.click))
+        val mayMove = gui.click(BukkitLuxPlayer(player), slot, mapClickType(event.click))
+        event.isCancelled = !mayMove
+        if (!mayMove) {
+            if (event.click == NativeClickType.SWAP_OFFHAND) {
+                player.inventory.setItemInOffHand(player.inventory.itemInOffHand)
+            }
+            if (player.openInventory.topInventory !== event.inventory) {
+                player.updateInventory()
+            }
+        }
     }
 
     /**
