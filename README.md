@@ -7,6 +7,7 @@ A Kotlin API for writing [Cobblemon](https://cobblemon.com/) mods and sidemods.
 Players, commands, GUIs and data work the same way on Fabric, NeoForge and Bukkit.
 
 [![Build](https://github.com/Nova-Co/LuxAPI/actions/workflows/build.yml/badge.svg)](https://github.com/Nova-Co/LuxAPI/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.nova-co/commons?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.nova-co/commons)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/4b03f29fdb4f4e278523332a0861fef8)](https://app.codacy.com/gh/Nova-Co/LuxAPI/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -15,7 +16,7 @@ Players, commands, GUIs and data work the same way on Fabric, NeoForge and Bukki
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
 ![Kotlin 2.1.10](https://img.shields.io/badge/Kotlin-2.1.10-blueviolet)
 
-[Features](#features) · [Modules](#modules) · [Installation](#installation) · [Quick start](#quick-start) · [Guides](#guides) · [API reference](https://nova-co.github.io/LuxAPI/) · [Status](#project-status)
+[Features](#features) · [Modules](#modules) · [Installation](#installation) · [Quick start](#quick-start) · [Guides](#guides) · [API reference](https://nova-co.github.io/LuxAPI/) · [Changelog](CHANGELOG.md)
 
 <img src=".github/assets/luxapi-promo.webp" width="960" alt="Animation: a player types a LuxAPI raid command on a laptop, runs /raid in Minecraft, picks Charizard from the Raid Night menu, and the boss spawns in a burst of particles with a boss bar">
 
@@ -58,7 +59,7 @@ This command class runs unchanged on all three platforms.
 | | |
 |---|---|
 | Commands | Annotation based, with suggestions, permissions and async support |
-| GUIs | Chest menus with panes, pages and ready-made confirm, select and number screens |
+| GUIs | Chest menus with panes, pages, in-place updates, player inventory clicks, idle open, and ready-made confirm, select, number, toggle and text input screens |
 | Players | Teleport, titles, action bar, sounds, inventory snapshots, `&` and hex colors |
 | Data | Save plain Kotlin classes to SQLite, H2, MySQL, MariaDB or Redis |
 | Config | YAML files as Kotlin classes, with rules, migrations and safe reload |
@@ -86,10 +87,7 @@ Everything is optional except `commons`.
 
 **Requirements:** Java 21 and Minecraft 1.21.1. The `cobblemon` module targets Cobblemon 1.8.4. Its NeoForge client does not start on NeoForge 21.1.192 or older, because those versions bundle MixinExtras 0.4.1. Use 21.1.197 or newer on the client.
 
-LuxAPI is on Maven Central under `io.github.nova-co`. This page and the guides describe `1.11.0`, which is not released yet. Until it is, use one of these:
-
-- **Released version:** depend on `1.10.0`. Some features described here are not in it.
-- **This version:** run `./gradlew publishToMavenLocal` in this repository and add `mavenLocal()` to your repositories.
+LuxAPI is published on **Maven Central** under `io.github.nova-co` (latest: `1.11.0`). Add `mavenCentral()` to your repositories.
 
 ### Mods (Fabric and NeoForge)
 
@@ -275,7 +273,7 @@ On NeoForge use `LuxNeoForgeInitializer.commandManager`. On Bukkit use `BukkitCo
 |---|---|
 | [Players](guides/players.md) | `LuxPlayer`, inventory snapshots, titles, join, leave and chat events |
 | [Commands and permissions](guides/commands.md) | Command classes, sub-commands, arguments, suggestions, permission backends |
-| [GUIs](guides/guis.md) | Menus, panes, pages, and ready-made confirm, select and number screens |
+| [GUIs](guides/guis.md) | Menus, panes, pages, in-place updates, and ready-made confirm, select, number and text input screens |
 | [Config files](guides/config.md) | YAML files as classes, rules for values, migrations, conditions such as `level > 50` |
 | [Database](guides/database.md) | Saved player data, your own SQL, choosing a database, Redis |
 | [Cobblemon](guides/cobblemon.md) | Party and PC, spawning, events, bosses, battles, prices, trades, control hooks |
@@ -298,21 +296,9 @@ On NeoForge use `LuxNeoForgeInitializer.commandManager`. On Bukkit use `BukkitCo
 
 The build needs JDK 21. Point `JAVA_HOME` at it if your default is older.
 
-## Project status
-
-| Area | State |
-|---|---|
-| Core, commands, GUIs, players, data, config, rule conditions, Cobblemon coverage, testing support | Done |
-| Live server checks for the newest GUI, data, command, player and Cobblemon work | In progress |
-| More events | Planned |
-| API reference, example mod | Done |
-| Starter template | Planned, after the 1.11.0 release |
-
-[`TODO.md`](TODO.md) has the full roadmap and known gaps. [`CHANGELOG.md`](CHANGELOG.md) lists changes.
-
 ## Contributing
 
-There's no formal process yet. If you have an idea, open an issue.
+There's no formal process yet. If you have an idea, open an issue. See [`CHANGELOG.md`](CHANGELOG.md) for release history and [`TODO.md`](TODO.md) for the roadmap.
 
 ## License
 
