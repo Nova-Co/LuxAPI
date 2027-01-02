@@ -24,4 +24,6 @@ class FabricPaginatedGui(
         pagedItems: List<GuiItem>,
         contentSlots: List<Int>
     ) : this(title, rows, staticItems, listOf(GuiPane.of(contentSlots, pagedItems)))
+
+    override fun setPagedItems(items: List<GuiItem>) = super<FabricGui>.setPagedItems(items)
 }

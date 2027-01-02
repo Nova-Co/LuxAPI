@@ -24,4 +24,6 @@ class BukkitPaginatedGui(
         pagedItems: List<GuiItem>,
         contentSlots: List<Int>
     ) : this(title, rows, staticItems, listOf(GuiPane.of(contentSlots, pagedItems)))
+
+    override fun setPagedItems(items: List<GuiItem>) = super<BukkitGui>.setPagedItems(items)
 }

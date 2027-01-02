@@ -82,6 +82,12 @@ class GuiPane internal constructor(slots: List<Int>, private val width: Int) {
         return this
     }
 
+    internal fun replaceItems(items: List<GuiItem>) {
+        val snapshot = items.toList()
+        entryCount = { snapshot.size }
+        entryAt = { index -> snapshot.getOrNull(index) }
+    }
+
     internal fun itemAt(index: Int, page: Int): GuiItem? = entryAt(page * slots.size + index) ?: fixedItems[index]
 
     internal fun fixedItemsBySlot(): Map<Int, GuiItem> = fixedItems.mapKeys { (index, _) -> slots[index] }

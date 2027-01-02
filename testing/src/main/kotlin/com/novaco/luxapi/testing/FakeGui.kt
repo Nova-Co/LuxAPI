@@ -36,4 +36,6 @@ open class FakeGui @JvmOverloads constructor(
     override fun sync(player: LuxPlayer) = Unit
 
     override fun hide(player: LuxPlayer) = (player.handle as FakeLuxPlayer).closeInventory()
+
+    override fun setPagedItems(items: List<GuiItem>) = super<AbstractGui>.setPagedItems(items)
 }

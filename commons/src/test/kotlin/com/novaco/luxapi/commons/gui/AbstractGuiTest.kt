@@ -371,4 +371,45 @@ class AbstractGuiTest {
         assertSame(player, blockedPlayer)
         assertTrue(remaining in 1..1_000L)
     }
+
+    @Test
+    fun `removeItem, clear and replaceItems update viewers in place without reopening`() {
+        val gui = TestGui("Live", 1, mapOf(0 to GuiItem("stone"), 1 to GuiItem("dirt")))
+        val player = FakeLuxPlayer()
+        gui.open(player)
+        assertEquals(1, gui.showCount)
+
+        gui.removeItem(0)
+        assertNull(gui.getItem(0))
+        assertNull(gui.surface[0])
+        assertEquals("dirt", gui.surface[1]?.material)
+
+        gui.clear()
+        assertTrue(gui.surface.isEmpty())
+
+        gui.replaceItems(mapOf(2 to GuiItem("diamond"), 4 to GuiItem("emerald")))
+        assertEquals(1, gui.showCount)
+        assertNull(gui.surface[1])
+        assertEquals("diamond", gui.surface[2]?.material)
+        assertEquals("emerald", gui.surface[4]?.material)
+    }
+
+    @Test
+    fun `setPagedItems updates items live, clamps viewer page and does not reopen`() {
+        val gui = paged(6)
+        val player = FakeLuxPlayer()
+        gui.open(player)
+        gui.setPage(player, 2)
+        assertEquals(2, gui.getCurrentPage(player))
+        assertEquals(3, gui.getTotalPages())
+        val showsBefore = gui.showCount
+
+        gui.setPagedItems(listOf(GuiItem("shiny_0"), GuiItem("shiny_1")))
+
+        assertEquals(showsBefore, gui.showCount)
+        assertEquals(1, gui.getTotalPages())
+        assertEquals(0, gui.getCurrentPage(player))
+        assertEquals("shiny_0", gui.shownTo[player]?.get(0)?.material)
+        assertEquals("shiny_1", gui.shownTo[player]?.get(1)?.material)
+    }
 }

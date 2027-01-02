@@ -22,4 +22,10 @@ interface PaginatedGui : Gui {
      * Calculates the total number of pages based on global item count.
      */
     fun getTotalPages(): Int
+
+    /**
+     * Replaces the paged items in place, clamps every viewer's current page into the new page
+     * range, and refreshes all active viewers without opening a new screen.
+     */
+    fun setPagedItems(items: List<GuiItem>) {}
 }

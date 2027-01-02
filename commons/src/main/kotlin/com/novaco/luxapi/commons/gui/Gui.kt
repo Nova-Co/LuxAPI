@@ -23,6 +23,27 @@ interface Gui {
     fun setItem(slot: Int, item: GuiItem)
 
     /**
+     * Removes any static item at [slot] and clears it on every active view.
+     * Slots outside the GUI or owned by a paged pane are ignored.
+     */
+    fun removeItem(slot: Int) {}
+
+    /**
+     * Removes every static item from this GUI and clears those slots on every active view.
+     */
+    fun clear() {}
+
+    /**
+     * Replaces all static items with [newItems] in place and refreshes every active viewer without
+     * opening a new screen.
+     */
+    fun replaceItems(newItems: Map<Int, GuiItem>) {
+        clear()
+        newItems.forEach(::setItem)
+        refreshAll()
+    }
+
+    /**
      * Retrieves the item currently set at the specified slot.
      */
     fun getItem(slot: Int): GuiItem?

@@ -224,6 +224,40 @@ abstract class AbstractGui<S : Any>(
         sessions.values.forEach { if (it.surface !== primarySurface) draw(it.surface, slot, item) }
     }
 
+    override fun removeItem(slot: Int) {
+        if (slot !in slots) return
+        items.remove(slot)
+        if (slot in cells) return
+        draw(primarySurface, slot, null)
+        sessions.values.forEach { if (it.surface !== primarySurface) draw(it.surface, slot, null) }
+    }
+
+    override fun clear() {
+        items.clear()
+        slots.forEach { slot ->
+            if (slot !in cells) {
+                draw(primarySurface, slot, null)
+                sessions.values.forEach { if (it.surface !== primarySurface) draw(it.surface, slot, null) }
+            }
+        }
+    }
+
+    override fun replaceItems(newItems: Map<Int, GuiItem>) {
+        items.clear()
+        newItems.forEach { (slot, item) -> if (slot in slots) items[slot] = item }
+        refreshAll()
+    }
+
+    /**
+     * Replaces the items of the primary paged pane in place, clamps every viewer's page into the
+     * new range, and refreshes all viewers without opening a new screen.
+     */
+    open fun setPagedItems(items: List<GuiItem>) {
+        val pane = pagedPanes.firstOrNull() ?: return
+        pane.replaceItems(items)
+        refreshAll()
+    }
+
     override fun getItem(slot: Int): GuiItem? = items[slot]
 
     override fun getItem(player: LuxPlayer, slot: Int): GuiItem? {
@@ -277,7 +311,7 @@ abstract class AbstractGui<S : Any>(
     }
 
     private fun paint(surface: S, page: Int): Map<Int, GuiItem> {
-        items.forEach { (slot, item) -> if (slot !in cells) draw(surface, slot, item) }
+        slots.forEach { slot -> if (slot !in cells) draw(surface, slot, items[slot]) }
         return buildMap {
             cells.forEach { (slot, cell) ->
                 val item = cell.pane.itemAt(cell.index, page)

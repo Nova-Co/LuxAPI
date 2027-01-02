@@ -24,4 +24,6 @@ class NeoForgePaginatedGui(
         pagedItems: List<GuiItem>,
         contentSlots: List<Int>
     ) : this(title, rows, staticItems, listOf(GuiPane.of(contentSlots, pagedItems)))
+
+    override fun setPagedItems(items: List<GuiItem>) = super<NeoForgeGui>.setPagedItems(items)
 }
