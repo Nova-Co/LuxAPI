@@ -47,4 +47,8 @@ tasks {
     jar {
         archiveBaseName.set("LuxEcoCore")
     }
+
+    matching { it.name.startsWith("generateMetadataFileFor") || it.name.startsWith("sign") }.configureEach {
+        mustRunAfter(shadowJar)
+    }
 }

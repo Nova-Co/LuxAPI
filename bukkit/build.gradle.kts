@@ -58,4 +58,8 @@ tasks {
     jar {
         archiveBaseName.set("LuxAPI-Bukkit")
     }
+
+    matching { it.name.startsWith("generateMetadataFileFor") || it.name.startsWith("sign") }.configureEach {
+        mustRunAfter(shadowJar)
+    }
 }
