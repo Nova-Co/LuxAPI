@@ -12,7 +12,9 @@ class CatchBonus(private val rewards: DailyRewards) : Hook<Pokemon> {
     /**
      * Adds the bonus and tells the player, unless there was nothing to add.
      */
-    override fun onTrigger(player: LuxPlayer, data: Pokemon) {
+    override fun onTrigger(player: LuxPlayer, data: Pokemon) = reward(player)
+
+    internal fun reward(player: LuxPlayer) {
         val coins = rewards.addCatchBonus(player)
         if (coins > 0) player.sendMessage("+$coins coins for your catch")
     }

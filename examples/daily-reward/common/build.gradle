@@ -13,6 +13,7 @@ dependencies {
     compileOnly("io.github.nova-co:cobblemon:$rootProject.luxapi_version:official") { transitive = false }
 
     testImplementation "io.github.nova-co:testing:$rootProject.luxapi_version"
+    testImplementation("io.github.nova-co:cobblemon:$rootProject.luxapi_version:official") { transitive = false }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
