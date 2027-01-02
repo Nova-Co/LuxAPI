@@ -26,6 +26,7 @@ abstract class GuiBuilder {
 
     private val animatedItems = mutableMapOf<Int, AnimatedSlot>()
     private val closeHandlers = mutableListOf<(LuxPlayer) -> Unit>()
+    private val playerInventoryClickHandlers = mutableListOf<(GuiClickEvent) -> Unit>()
 
     /**
      * How many pages each page button moves its viewer, by slot.
@@ -105,6 +106,17 @@ abstract class GuiBuilder {
     }
 
     /**
+     * Runs [handler] when a player clicks a slot in their own inventory (`0..8` hotbar, `9..35`
+     * main inventory) while this GUI is open. Clicks are cancelled by default while a handler is
+     * registered; set [GuiClickEvent.isCancelled] to `false` to allow moving the item within the
+     * player's inventory.
+     */
+    open fun onPlayerInventoryClick(handler: (GuiClickEvent) -> Unit): GuiBuilder {
+        playerInventoryClickHandlers += handler
+        return this
+    }
+
+    /**
      * Fills all empty slots in the current GUI layout with a specific item.
      */
     open fun fillEmpty(item: GuiItem): GuiBuilder {
@@ -148,7 +160,7 @@ abstract class GuiBuilder {
      * `build()` returns the result of this.
      */
     protected fun <G : AbstractGui<*>> finish(gui: G): G {
-        gui.configure(closeHandlers.toList(), pageSteps)
+        gui.configure(closeHandlers.toList(), pageSteps, playerInventoryClickHandlers.toList())
         startAnimations(gui)
         return gui
     }

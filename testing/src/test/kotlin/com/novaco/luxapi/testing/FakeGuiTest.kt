@@ -256,4 +256,20 @@ class FakeGuiTest {
         assertNull(ash.screen)
         assertFalse(menu.hasViewers())
     }
+
+    @Test
+    fun `clickPlayerInventory invokes registered handler and validates slot bounds`() {
+        val clicked = mutableListOf<Pair<Int, ClickType>>()
+        val menu = LuxAPI.createMenu().rows(1)
+            .onPlayerInventoryClick { event ->
+                clicked += event.slot to event.clickType
+                if (event.slot == 8) event.isCancelled = false
+            }
+            .build()
+        menu.open(ash)
+
+        assertFalse(ash.screen!!.clickPlayerInventory(0, ClickType.LEFT))
+        assertTrue(ash.screen!!.clickPlayerInventory(8, ClickType.RIGHT))
+        assertEquals(listOf(0 to ClickType.LEFT, 8 to ClickType.RIGHT), clicked)
+    }
 }

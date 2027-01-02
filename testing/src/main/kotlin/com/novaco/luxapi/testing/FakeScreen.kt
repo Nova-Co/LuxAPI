@@ -49,6 +49,21 @@ class FakeScreen internal constructor(
     }
 
     /**
+     * Clicks a slot (`0..8` hotbar, `9..35` main inventory) in the player's own inventory while
+     * this screen is open.
+     *
+     * @return Whether the player could move the item within their own inventory.
+     * @throws IllegalArgumentException If [slot] is outside `0..35`.
+     * @throws IllegalStateException If the player no longer has this screen open.
+     */
+    @JvmOverloads
+    fun clickPlayerInventory(slot: Int, type: ClickType = ClickType.LEFT): Boolean {
+        require(slot in 0..35) { "Player inventory slot $slot must be between 0 and 35" }
+        check(player.screen === this) { "${player.name} no longer has the GUI '$title' open" }
+        return gui.clickPlayerInventory(player, slot, type)
+    }
+
+    /**
      * Closes the screen as the Escape key does. Does nothing if it is not open anymore.
      */
     fun close() {

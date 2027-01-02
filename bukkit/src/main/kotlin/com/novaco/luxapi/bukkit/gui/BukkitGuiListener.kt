@@ -42,7 +42,23 @@ class BukkitGuiListener(private val plugin: Plugin) : Listener {
 
         if (slot < 0) return
         if (slot >= gui.rows * 9) {
-            if (event.action == InventoryAction.MOVE_TO_OTHER_INVENTORY || event.action == InventoryAction.COLLECT_TO_CURSOR) {
+            val protectTop = event.action == InventoryAction.MOVE_TO_OTHER_INVENTORY || event.action == InventoryAction.COLLECT_TO_CURSOR
+            if (gui.hasPlayerInventoryClickHandler) {
+                event.isCancelled = true
+                if (event.click == NativeClickType.DOUBLE_CLICK) return
+                val player = event.whoClicked as? Player ?: return
+                val mayMove = gui.clickPlayerInventory(BukkitLuxPlayer(player), event.slot, mapClickType(event.click))
+                val cancelled = !mayMove || protectTop
+                event.isCancelled = cancelled
+                if (cancelled) {
+                    if (event.click == NativeClickType.SWAP_OFFHAND) {
+                        player.inventory.setItemInOffHand(player.inventory.itemInOffHand)
+                    }
+                    if (player.openInventory.topInventory !== event.inventory) {
+                        player.updateInventory()
+                    }
+                }
+            } else if (protectTop) {
                 event.isCancelled = true
             }
             return

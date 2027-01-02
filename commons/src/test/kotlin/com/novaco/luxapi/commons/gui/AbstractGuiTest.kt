@@ -412,4 +412,21 @@ class AbstractGuiTest {
         assertEquals("shiny_0", gui.shownTo[player]?.get(0)?.material)
         assertEquals("shiny_1", gui.shownTo[player]?.get(1)?.material)
     }
+
+    @Test
+    fun `onPlayerInventoryClick cancels by default and can allow movement`() {
+        val clicks = mutableListOf<Pair<Int, ClickType>>()
+        val gui = TestPagedBuilder().rows(1)
+            .onPlayerInventoryClick { event ->
+                clicks += event.slot to event.clickType
+                if (event.slot == 5) event.isCancelled = false
+            }
+            .build() as TestGui
+        val player = FakeLuxPlayer()
+        gui.open(player)
+
+        assertFalse(gui.clickPlayerInventory(player, 0, ClickType.LEFT))
+        assertTrue(gui.clickPlayerInventory(player, 5, ClickType.RIGHT))
+        assertEquals(listOf(0 to ClickType.LEFT, 5 to ClickType.RIGHT), clicks)
+    }
 }

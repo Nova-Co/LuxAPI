@@ -56,6 +56,7 @@ abstract class AbstractGui<S : Any>(
     private val sessions = ConcurrentHashMap<Any, Session<S>>()
     private val cooldowns = CooldownManager<CooldownKey>()
     private val closeHandlers = CopyOnWriteArrayList<(LuxPlayer) -> Unit>()
+    private val playerInventoryClickHandlers = CopyOnWriteArrayList<(GuiClickEvent) -> Unit>()
 
     @Volatile
     private var pageSteps: Map<Int, Int> = emptyMap()
@@ -196,6 +197,26 @@ abstract class AbstractGui<S : Any>(
     }
 
     /**
+     * True if at least one player-inventory click handler is registered on this GUI.
+     */
+    val hasPlayerInventoryClickHandler: Boolean
+        get() = playerInventoryClickHandlers.isNotEmpty()
+
+    /**
+     * Handles a click on [slot] (`0..35`) of [player]'s own inventory while this GUI is open.
+     *
+     * @return True if the platform may let the item move within the player's inventory, false if
+     * the click must be cancelled.
+     */
+    fun clickPlayerInventory(player: LuxPlayer, slot: Int, clickType: ClickType): Boolean {
+        if (!sessions.containsKey(player.handle)) return false
+        if (playerInventoryClickHandlers.isEmpty()) return true
+        val event = GuiClickEvent(player, slot, clickType, this)
+        playerInventoryClickHandlers.forEach { it(event) }
+        return !event.isCancelled
+    }
+
+    /**
      * Moves [player] to [page], counted from 0 and kept within the existing pages. Does nothing if
      * they are not viewing this GUI.
      */
@@ -288,9 +309,14 @@ abstract class AbstractGui<S : Any>(
 
     override fun isViewing(player: LuxPlayer): Boolean = sessions.containsKey(player.handle)
 
-    internal fun configure(closeHandlers: List<(LuxPlayer) -> Unit>, pageSteps: Map<Int, Int>) {
+    internal fun configure(
+        closeHandlers: List<(LuxPlayer) -> Unit>,
+        pageSteps: Map<Int, Int>,
+        playerInventoryClickHandlers: List<(GuiClickEvent) -> Unit> = emptyList()
+    ) {
         this.closeHandlers.addAll(closeHandlers)
         this.pageSteps = pageSteps
+        this.playerInventoryClickHandlers.addAll(playerInventoryClickHandlers)
     }
 
     internal fun animateWith(starter: () -> List<LuxTask>) {

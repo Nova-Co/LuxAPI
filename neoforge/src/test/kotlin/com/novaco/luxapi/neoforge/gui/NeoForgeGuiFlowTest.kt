@@ -272,4 +272,26 @@ class NeoForgeGuiFlowTest {
         assertEquals(true, stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
         assertEquals("abc123", stack.get(DataComponents.PROFILE)?.properties()?.get("textures")?.firstOrNull()?.value())
     }
+
+    @Test
+    fun `onPlayerInventoryClick intercepts player inventory slots with player slot index`() {
+        val clicked = mutableListOf<Pair<Int, com.novaco.luxapi.commons.gui.ClickType>>()
+        val gui = NeoForgeGuiBuilder().rows(1)
+            .onPlayerInventoryClick { event -> clicked += event.slot to event.clickType }
+            .build() as NeoForgeGui
+        val viewer = Viewer()
+        viewer.inventory.setItem(0, ItemStack(Items.DIAMOND))
+        viewer.inventory.setItem(9, ItemStack(Items.APPLE))
+        gui.open(viewer.lux)
+
+        viewer.click(36, ClickType.PICKUP, 0)
+        viewer.click(9, ClickType.PICKUP, 1)
+
+        assertEquals(
+            listOf(0 to com.novaco.luxapi.commons.gui.ClickType.LEFT, 9 to com.novaco.luxapi.commons.gui.ClickType.RIGHT),
+            clicked
+        )
+        assertEquals(Items.DIAMOND, viewer.inventory.getItem(0).item)
+        assertEquals(Items.APPLE, viewer.inventory.getItem(9).item)
+    }
 }

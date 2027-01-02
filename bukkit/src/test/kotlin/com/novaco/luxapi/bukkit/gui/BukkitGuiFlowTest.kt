@@ -107,11 +107,17 @@ class BukkitGuiFlowTest {
         }
 
         /** Clicks and returns whether the server was told to cancel the move. */
-        fun click(slot: Int, click: ClickType = ClickType.LEFT, action: InventoryAction = InventoryAction.PICKUP_ALL): Boolean {
+        fun click(
+            slot: Int,
+            click: ClickType = ClickType.LEFT,
+            action: InventoryAction = InventoryAction.PICKUP_ALL,
+            inventorySlot: Int = slot
+        ): Boolean {
             var cancelled = false
             val event = mock<InventoryClickEvent>()
             whenever(event.inventory).thenReturn(top)
             whenever(event.rawSlot).thenReturn(slot)
+            whenever(event.slot).thenReturn(inventorySlot)
             whenever(event.click).thenReturn(click)
             whenever(event.action).thenReturn(action)
             whenever(event.whoClicked).thenReturn(native)
@@ -288,5 +294,26 @@ class BukkitGuiFlowTest {
         ClickType.entries.forEach { click ->
             assertEquals(expected[click] ?: LuxClickType.UNKNOWN, BukkitGuiListener.mapClickType(click), click.name)
         }
+    }
+
+    @Test
+    fun `onPlayerInventoryClick cancels by default and passes player inventory slot`() {
+        val clicked = mutableListOf<Pair<Int, LuxClickType>>()
+        val gui = BukkitGuiBuilder().rows(1)
+            .onPlayerInventoryClick { event ->
+                clicked += event.slot to event.clickType
+                if (event.slot == 4) event.isCancelled = false
+            }
+            .build() as BukkitGui
+        val viewer = Viewer()
+        gui.open(viewer.lux)
+
+        assertTrue(viewer.click(36, ClickType.LEFT, InventoryAction.PICKUP_ALL, inventorySlot = 0))
+        assertFalse(viewer.click(40, ClickType.RIGHT, InventoryAction.PICKUP_HALF, inventorySlot = 4))
+        assertTrue(viewer.click(40, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY, inventorySlot = 4))
+        assertEquals(
+            listOf(0 to LuxClickType.LEFT, 4 to LuxClickType.RIGHT, 4 to LuxClickType.SHIFT_LEFT),
+            clicked
+        )
     }
 }

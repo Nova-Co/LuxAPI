@@ -68,6 +68,11 @@ abstract class PaginatedGuiBuilder : GuiBuilder() {
         return this
     }
 
+    override fun onPlayerInventoryClick(handler: (GuiClickEvent) -> Unit): PaginatedGuiBuilder {
+        super.onPlayerInventoryClick(handler)
+        return this
+    }
+
     /**
      * Adds a rectangular area with its own coordinates. Set the number of rows first. Panes with
      * pages all follow the same page number.

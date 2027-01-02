@@ -51,6 +51,20 @@ class NeoForgeMenu @JvmOverloads constructor(
                 if (offhandSwap || player.containerMenu === player.inventoryMenu) player.inventoryMenu.sendAllDataToRemote()
                 return
             }
+        } else if (slotId in (gui.rows * 9) until slots.size) {
+            if (gui.hasPlayerInventoryClickHandler) {
+                if (clickType == NativeClickType.PICKUP_ALL) return
+                val luxPlayer = NeoForgeLuxPlayer(player as ServerPlayer)
+                val playerSlot = getSlot(slotId).containerSlot
+                val mayMove = gui.clickPlayerInventory(luxPlayer, playerSlot, mapClickType(clickType, button))
+                if (!mayMove || clickType == NativeClickType.QUICK_MOVE || player.containerMenu !== this) {
+                    val offhandSwap = clickType == NativeClickType.SWAP && button == Inventory.SLOT_OFFHAND
+                    if (offhandSwap || player.containerMenu === player.inventoryMenu) player.inventoryMenu.sendAllDataToRemote()
+                    return
+                }
+            } else if (clickType == NativeClickType.QUICK_MOVE) {
+                return
+            }
         } else if (clickType == NativeClickType.QUICK_MOVE) {
             return
         }
