@@ -65,8 +65,8 @@ The installed permission provider (for example LuckPerms) is asked first. If it 
 
 | Platform | Backend | Notes |
 |---|---|---|
-| Fabric | `fabric-permissions-api` (comes with the nested `fabric` jar. If you unpack LuxAPI, see [Start LuxAPI](../README.md#1-start-luxapi)) | Provider rules apply to players, console and command blocks |
-| NeoForge | `PermissionAPI` | Console and command blocks use operator level 2 |
+| Fabric | `fabric-permissions-api` (comes with the nested `fabric` jar. If you unpack LuxAPI, see [Start LuxAPI](../README.md#1-start-luxapi)) | Provider rules apply to players, console and command blocks. With LuckPerms on Fabric, implicit wildcards are enabled by default, so granting `mymod.shop` also grants `mymod.shop.npc` unless denied. |
+| NeoForge | `PermissionAPI` | Console and command blocks use operator level 2. For LuckPerms on NeoForge 1.21.1, use `5.4.150` (`5.4.140` rejects player joins; `5.4.158+` do not start on 1.21.1). |
 | Bukkit | `hasPermission` | Honours any installed permission plugin |
 
 On NeoForge, nodes can only be added while the server initializes its permission handler. LuxAPI collects every `permission` on `@Command` and `@SubCommand` at registration, so register commands during mod startup. An undeclared node falls back to the operator level and logs one warning.
