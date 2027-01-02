@@ -47,6 +47,7 @@ Some changes need action when you upgrade. See the upgrade notes in [`changelogs
 - Bosses lost damage dealt outside battle, and their boss bar and phases when their chunk unloaded.
 - A boss that despawned left its raid scoreboard and its minions behind.
 - Boss bars, scoreboard lines and the names of Pokemon and NPCs showed color codes such as `&c` as text.
+- A menu item swapped into the offhand, or moved by the click that closed the menu, stayed visible in the player's inventory as a ghost item.
 - `ToastUtils.sendToast` never showed a toast.
 - Battles could freeze on the first turn or trap players after a crashed turn.
 - `PersistentAttribute` could lose player data.
